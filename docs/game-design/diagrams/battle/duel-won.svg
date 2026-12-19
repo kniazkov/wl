@@ -13,7 +13,7 @@
     .panel { fill: #fffdf6; stroke: #30474a; stroke-width: 2; }
     .rule { stroke: #bbcac4; stroke-width: 1.5; }
     .glyph { stroke: currentColor; stroke-linejoin: round; stroke-linecap: round; fill: none; stroke-width: 2.3; }
-    .pict { stroke: #283f44; stroke-width: 2.1; fill: #fff7de; stroke-linejoin: round; stroke-linecap: round; }
+    .troop { stroke: #283f44; stroke-width: 2.1; stroke-linejoin: round; stroke-linecap: round; }
   </style>
   <defs>
     <clipPath id="view">
@@ -73,10 +73,11 @@
       <ellipse cx="1" cy="1.83" rx=".93" ry=".13" fill="#788269" opacity=".34" stroke="none"/>
       <path d="M1 .09v.9"/>
       <path d="M1 .09h.79l-.15.17.15.17H1Z" fill="currentColor"/>
-      <path d="M.57 1.39V.62h.18v.14h.16V.62h.18v.14h.16V.62h.18v.77Z" fill="#fffbed"/>
-      <path d="M.13 1.06h1.74v.74H.13Z" fill="#e9dfc2"/>
+      <path d="M.57 1.39V.62h.18v.14h.16V.62h.18v.14h.16V.62h.18v.77Z"/>
+      <path d="M.13 1.06h1.74v.74H.13Z"/>
+      <path d="M.14 1.24h1.72v.53H.14Z" fill="currentColor" fill-opacity=".22" stroke="none"/>
       <path d="M.11 1.07h1.78v.17H.11Z" fill="currentColor" stroke="none"/>
-      <path id="tower" d="M.1 1.8V1.2L.03 1.1V.82h.15v.13h.12V.82h.14v.13h.12V.82h.14v.28l-.08.1v.6Z" fill="#fffbee"/>
+      <path id="tower" d="M.1 1.8V1.2L.03 1.1V.82h.15v.13h.12V.82h.14v.13h.12V.82h.14v.28l-.08.1v.6Z"/>
       <use xlink:href="#tower" x="1.26"/>
       <path d="M.81 1.8v-.21a.19.19 0 0 1 .38 0v.21Z" fill="#3b5054"/>
       <path d="M.36 1.26v.21M1.62 1.26v.21M1 .84v.13" stroke-width=".085"/>
@@ -93,10 +94,10 @@
     <g id="temple" class="glyph">
       <path d="M1 10l13-8 13 8ZM5 13v9m6-9v9m6-9v9m6-9v9M2 25h24"/>
     </g>
-    <g id="knight" class="pict">
+    <g id="knight" class="troop">
       <path d="M21 11Q18-3 34 3L42 16 34 15 28 10Z" fill="currentColor"/>
-      <path d="M8 37L13 29 10 16Q13 8 23 8T36 17L33 30 38 39H8Z" fill="#aac0c4"/>
-      <path d="M6 20L35 16 33 28 18 35 7 28Z"/>
+      <path d="M8 37L13 29 10 16Q13 8 23 8T36 17L33 30 38 39H8Z"/>
+      <path d="M6 20L35 16 33 28 18 35 7 28Z" fill="#fcfcf5" fill-opacity=".36"/>
       <path d="M9 21l19-2-4 4-13 1Z" fill="#30474a"/>
       <path d="M13 27v3m5-3v4m5-5v3"/>
     </g>
@@ -171,9 +172,9 @@
           <use xlink:href="#mount" x="23.5" y="14.5"/>
         </g>
         <g id="castles">
-          <use xlink:href="#fort" x="4" y="6" color="#c84939"/>
-          <use xlink:href="#fort" x="19" y="3" color="#c84939"/>
-          <use xlink:href="#fort" x="21" y="11" color="#326db4"/>
+          <use xlink:href="#fort" x="4" y="6" color="#c84939" fill="#f5c7c0"/>
+          <use xlink:href="#fort" x="19" y="3" color="#c84939" fill="#f5c7c0"/>
+          <use xlink:href="#fort" x="21" y="11" color="#326db4" fill="#c0d7f2"/>
         </g>
         <use xlink:href="#detachment" x="8.5" y="8.5" color="#c84939"/>
         <use xlink:href="#detachment" x="21.5" y="9.5" color="#326db4"/>
@@ -193,7 +194,7 @@
     </g>
     <g transform="translate(83 217)" class="attackers">
       <g transform="translate(0 0)" class="position">
-        <use xlink:href="#knight" transform="translate(0 0) scale(2.29545) translate(-22 -22)" color="#c74936" class="fighter"/>
+        <use xlink:href="#knight" transform="translate(0 0) scale(2.29545) translate(-22 -22)" class="fighter" color="#c84939" fill="#f5c7c0"/>
       </g>
     </g>
   </g>

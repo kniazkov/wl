@@ -12,7 +12,8 @@
     .panel { fill: #fffdf6; stroke: #30474a; stroke-width: 2; }
     .rule { stroke: #bbcac4; stroke-width: 1.5; }
     .glyph { stroke: currentColor; stroke-linejoin: round; stroke-linecap: round; fill: none; stroke-width: 2.3; }
-    .pict { stroke: #283f44; stroke-width: 2.1; fill: #fff7de; stroke-linejoin: round; stroke-linecap: round; }
+    .pict { fill: #fff7de; }
+    .pict, .troop { stroke: #283f44; stroke-width: 2.1; stroke-linejoin: round; stroke-linecap: round; }
   </style>
   <defs>
     <!-- Координаты местности заданы в клетках. Оба вида используют один рельеф. -->
@@ -107,10 +108,11 @@
       <ellipse cx="1" cy="1.83" rx=".93" ry=".13" fill="#788269" opacity=".34" stroke="none"/>
       <path d="M1 .09v.9"/>
       <path d="M1 .09h.79l-.15.17.15.17H1Z" fill="currentColor"/>
-      <path d="M.57 1.39V.62h.18v.14h.16V.62h.18v.14h.16V.62h.18v.77Z" fill="#fffbed"/>
-      <path d="M.13 1.06h1.74v.74H.13Z" fill="#e9dfc2"/>
+      <path d="M.57 1.39V.62h.18v.14h.16V.62h.18v.14h.16V.62h.18v.77Z"/>
+      <path d="M.13 1.06h1.74v.74H.13Z"/>
+      <path d="M.14 1.24h1.72v.53H.14Z" fill="currentColor" fill-opacity=".22" stroke="none"/>
       <path d="M.11 1.07h1.78v.17H.11Z" fill="currentColor" stroke="none"/>
-      <path id="tower" d="M.1 1.8V1.2L.03 1.1V.82h.15v.13h.12V.82h.14v.13h.12V.82h.14v.28l-.08.1v.6Z" fill="#fffbee"/>
+      <path id="tower" d="M.1 1.8V1.2L.03 1.1V.82h.15v.13h.12V.82h.14v.13h.12V.82h.14v.28l-.08.1v.6Z"/>
       <use xlink:href="#tower" x="1.26"/>
       <path d="M.81 1.8v-.21a.19.19 0 0 1 .38 0v.21Z" fill="#3b5054"/>
       <path d="M.36 1.26v.21M1.62 1.26v.21M1 .84v.13" stroke-width=".085"/>
@@ -180,39 +182,40 @@
       <circle cy="-6" r="2.2" fill="#fffdf6"/>
     </g>
     <!-- Условные обозначения воинов, 44 × 44 -->
-    <g id="spear" class="pict">
+    <g id="spear" class="troop">
       <path d="M9 40L32 12" stroke-width="4"/>
-      <path d="M24 14L33 5 41 2 38 12 30 19Z" fill="#b7c7ca"/>
+      <path d="M24 14L33 5 41 2 38 12 30 19Z"/>
       <path d="M21 18l6 5M18 21l6 5"/>
-      <path d="M26 20L11 15 6 19l-2-8 5 1 1-5 16 11Z" fill="#c95444"/>
+      <path d="M26 20L11 15 6 19l-2-8 5 1 1-5 16 11Z" fill="currentColor"/>
     </g>
-    <g id="bow" class="pict">
-      <path d="M8 3Q47 21 8 41Q35 21 8 3Z" fill="#d3a865"/>
+    <g id="bow" class="troop">
+      <path d="M8 3Q47 21 8 41Q35 21 8 3Z"/>
       <path d="M8 3L4 22 8 41M2 22H40M3 18l6 4-6 4" fill="none"/>
-      <path d="M31 18l11 4-11 4Z" fill="#c95444"/>
+      <path d="M31 18l11 4-11 4Z" fill="currentColor"/>
     </g>
-    <g id="axe" class="pict">
+    <g id="axe" class="troop">
       <path d="M9 41L29 4" stroke-width="5"/>
-      <path d="M21 5Q31 19 41 13Q41 26 30 31Q30 21 20 19L17 14Z" fill="#9eb5ba"/>
+      <path d="M21 5Q31 19 41 13Q41 26 30 31Q30 21 20 19L17 14Z"/>
       <path d="M41 13Q38 22 29 26M9 32l6 4M7 36l6 4" fill="none"/>
-      <circle cx="25" cy="13" r="3" fill="#ecd18f"/>
+      <circle cx="25" cy="13" r="3" fill="currentColor"/>
     </g>
-    <g id="horse" class="pict">
+    <g id="horse" class="troop">
       <path d="M8 40V36L20 28 22 22 15 24 10 29 3 24 10 14 15 10 14 3 21 8 26 3 27 9Q39 14 39 40Z"/>
-      <path d="M28 10L21 17Q32 18 33 40H40Q39 14 28 10Z" fill="#455d61"/>
+      <path d="M28 10L21 17Q32 18 33 40H40Q39 14 28 10Z" fill="currentColor"/>
       <path d="M8 19L15 24M10 29L24 32 33 24" fill="none"/>
       <circle cx="17" cy="15.5" r="1.25" fill="#273e43"/>
     </g>
-    <g id="griffin" class="pict">
+    <g id="griffin" class="troop">
       <path d="M16 9L12 3 24 7Q36 8 38 24l3 8-8-2 2 9-10-5-3 7-4-7-9 4L15 24 10 21 4 24Q3 14 11 13Z"/>
+      <path d="M24 8Q35 10 37 24L33 22 31 24Q30 15 24 8Z" fill="currentColor" stroke="none"/>
       <path d="M13 13Q1 14 4 25L10 21 21 23 15 18Z" fill="#dca85c"/>
       <path d="M14 10l11 5-4 3m5 6 6 4m-12-2 4 4" fill="none"/>
       <circle cx="18" cy="14" r="1.3" fill="#273e43"/>
     </g>
-    <g id="knight" class="pict">
-      <path d="M21 11Q18-3 34 3L42 16 34 15 28 10Z" fill="#c95444"/>
-      <path d="M8 37L13 29 10 16Q13 8 23 8T36 17L33 30 38 39H8Z" fill="#aac0c4"/>
-      <path d="M6 20L35 16 33 28 18 35 7 28Z"/>
+    <g id="knight" class="troop">
+      <path d="M21 11Q18-3 34 3L42 16 34 15 28 10Z" fill="currentColor"/>
+      <path d="M8 37L13 29 10 16Q13 8 23 8T36 17L33 30 38 39H8Z"/>
+      <path d="M6 20L35 16 33 28 18 35 7 28Z" fill="#fcfcf5" fill-opacity=".36"/>
       <path d="M9 21l19-2-4 4-13 1Z" fill="#30474a"/>
       <path d="M13 27v3m5-3v4m5-5v3"/>
     </g>
@@ -228,23 +231,23 @@
     <use xlink:href="#blade" transform="rotate(-44 22 22)"/>
     <use xlink:href="#blade" transform="rotate(44 22 22)"/>
   </g>
-  <g id="heavy" class="pict">
-    <path d="M4 9L22 3 40 9V22Q39 33 22 42Q5 33 4 22Z" fill="#a7bfc0"/>
-    <path d="M9 13L22 8 35 13V21Q34 30 22 36Q10 30 9 21Z" fill="#fff5dc"/>
+  <g id="heavy" class="troop">
+    <path d="M4 9L22 3 40 9V22Q39 33 22 42Q5 33 4 22Z" fill="currentColor"/>
+    <path d="M9 13L22 8 35 13V21Q34 30 22 36Q10 30 9 21Z"/>
     <path d="M22 9V35M10 20H34" stroke-width="4"/>
     <circle cx="22" cy="20" r="4.2" fill="#e8b762"/>
   </g>
-  <g id="wyrm" class="pict">
-    <path d="M10 42L18 32 23 29 15 26 9 28 3 25 5 20 13 12 8 4 20 8 36 2 30 11 41 10 35 18 42 24 37 25 42 37 35 34 36 42Z" fill="#629377"/>
+  <g id="wyrm" class="troop">
+    <path d="M10 42L18 32 23 29 15 26 9 28 3 25 5 20 13 12 8 4 20 8 36 2 30 11 41 10 35 18 42 24 37 25 42 37 35 34 36 42Z"/>
     <path d="M15 26L9 28 4 24 15 22 20 19 24 22 22 27 16 28Z" fill="#fff6dc"/>
-    <path d="M12 42L18 34 26 31 26 37 23 42Z" fill="#ddc071"/>
+    <path d="M12 42L18 34 26 31 26 37 23 42Z" fill="currentColor"/>
     <path d="M16 13L25 11 20 17 16 16Z" fill="#f4c64b"/>
     <path d="M6 20L10 21M32 20L36 23M31 27L35 30M14 31L6 33" fill="none"/>
   </g>
-  <g id="wizard" class="pict">
-   <path d="M9 28L17 3 31 7 37 15 26 12 35 27Z" fill="#79a1a7"/>
-   <path d="M10 28L12 36 22 42 32 36 34 28Z"/>
-   <path d="M7 24Q22 20 35 24L42 30Q21 34 2 30Z" fill="#b4c9c9"/>
+  <g id="wizard" class="troop">
+   <path d="M9 28L17 3 31 7 37 15 26 12 35 27Z"/>
+   <path d="M10 28L12 36 22 42 32 36 34 28Z" fill="#fff7de"/>
+   <path d="M7 24Q22 20 35 24L42 30Q21 34 2 30Z" fill="currentColor"/>
    <path d="M19 12L21 15 24 16 21 17 19 20 18 17 15 16 18 15Z" fill="#f3cb73" stroke-width=".8"/>
   </g>
   <g id="book" class="pict">
@@ -325,9 +328,9 @@
           <use xlink:href="#mount" x="23.5" y="14.5"/>
         </g>
         <g id="castles">
-          <use xlink:href="#fort" x="4" y="6" color="#c84939"/>
-          <use xlink:href="#fort" x="19" y="3" color="#c84939"/>
-          <use xlink:href="#fort" x="21" y="11" color="#326db4"/>
+          <use xlink:href="#fort" x="4" y="6" color="#c84939" fill="#f5c7c0"/>
+          <use xlink:href="#fort" x="19" y="3" color="#c84939" fill="#f5c7c0"/>
+          <use xlink:href="#fort" x="21" y="11" color="#326db4" fill="#c0d7f2"/>
         </g>
         
         
@@ -341,7 +344,7 @@
 <rect x="0" y="0" width="914" height="600" fill="#fffdf6" stroke="#233e40" stroke-width="3" rx="0" />
 <g transform="translate(29 25)" class="slot available">
 <rect x="0" y="0" width="100" height="114" fill="#d5dbd4" stroke="#8e9e97" stroke-width="1.4" rx="6" />
-<use xlink:href="#spear" transform="translate(50 40) scale(1.38636) translate(-22 -22)" color="#213b40" opacity=".58"/>
+<use xlink:href="#spear" transform="translate(50 40) scale(1.38636) translate(-22 -22)" opacity=".58" color="#c84939" fill="#f5c7c0"/>
 <text x="24" y="98" font-size="20" font-weight="700" text-anchor="middle" style="fill:#213b40">3</text>
 <path d="M43 82V100" stroke="#a9bbae" stroke-width="1.5" fill="none" stroke-linejoin="round" stroke-linecap="round" />
 <text x="70" y="100" font-size="27" font-weight="700" text-anchor="middle" style="fill:#27594f">12</text>
@@ -349,7 +352,7 @@
 </g>
 <g transform="translate(137 25)" class="slot available">
 <rect x="0" y="0" width="100" height="114" fill="#d5dbd4" stroke="#8e9e97" stroke-width="1.4" rx="6" />
-<use xlink:href="#spear" transform="translate(50 40) scale(1.38636) translate(-22 -22)" color="#213b40" opacity=".58"/>
+<use xlink:href="#spear" transform="translate(50 40) scale(1.38636) translate(-22 -22)" opacity=".58" color="#c84939" fill="#f5c7c0"/>
 <text x="24" y="98" font-size="20" font-weight="700" text-anchor="middle" style="fill:#213b40">3</text>
 <path d="M43 82V100" stroke="#a9bbae" stroke-width="1.5" fill="none" stroke-linejoin="round" stroke-linecap="round" />
 <text x="70" y="100" font-size="27" font-weight="700" text-anchor="middle" style="fill:#27594f">12</text>
@@ -357,7 +360,7 @@
 </g>
 <g transform="translate(245 25)" class="slot available">
 <rect x="0" y="0" width="100" height="114" fill="#d5dbd4" stroke="#8e9e97" stroke-width="1.4" rx="6" />
-<use xlink:href="#spear" transform="translate(50 40) scale(1.38636) translate(-22 -22)" color="#213b40" opacity=".58"/>
+<use xlink:href="#spear" transform="translate(50 40) scale(1.38636) translate(-22 -22)" opacity=".58" color="#c84939" fill="#f5c7c0"/>
 <text x="24" y="98" font-size="20" font-weight="700" text-anchor="middle" style="fill:#213b40">3</text>
 <path d="M43 82V100" stroke="#a9bbae" stroke-width="1.5" fill="none" stroke-linejoin="round" stroke-linecap="round" />
 <text x="70" y="100" font-size="27" font-weight="700" text-anchor="middle" style="fill:#27594f">12</text>
@@ -365,7 +368,7 @@
 </g>
 <g transform="translate(353 25)" class="slot available">
 <rect x="0" y="0" width="100" height="114" fill="#d5dbd4" stroke="#8e9e97" stroke-width="1.4" rx="6" />
-<use xlink:href="#spear" transform="translate(50 40) scale(1.38636) translate(-22 -22)" color="#213b40" opacity=".58"/>
+<use xlink:href="#spear" transform="translate(50 40) scale(1.38636) translate(-22 -22)" opacity=".58" color="#c84939" fill="#f5c7c0"/>
 <text x="24" y="98" font-size="20" font-weight="700" text-anchor="middle" style="fill:#213b40">3</text>
 <path d="M43 82V100" stroke="#a9bbae" stroke-width="1.5" fill="none" stroke-linejoin="round" stroke-linecap="round" />
 <text x="70" y="100" font-size="27" font-weight="700" text-anchor="middle" style="fill:#27594f">12</text>
@@ -373,7 +376,7 @@
 </g>
 <g transform="translate(461 25)" class="slot available">
 <rect x="0" y="0" width="100" height="114" fill="#d5dbd4" stroke="#8e9e97" stroke-width="1.4" rx="6" />
-<use xlink:href="#bow" transform="translate(50 40) scale(1.38636) translate(-22 -22)" color="#213b40" opacity=".58"/>
+<use xlink:href="#bow" transform="translate(50 40) scale(1.38636) translate(-22 -22)" opacity=".58" color="#c84939" fill="#f5c7c0"/>
 <text x="24" y="98" font-size="20" font-weight="700" text-anchor="middle" style="fill:#213b40">4</text>
 <path d="M43 82V100" stroke="#a9bbae" stroke-width="1.5" fill="none" stroke-linejoin="round" stroke-linecap="round" />
 <text x="70" y="100" font-size="27" font-weight="700" text-anchor="middle" style="fill:#27594f">12</text>
@@ -381,7 +384,7 @@
 </g>
 <g transform="translate(569 25)" class="slot available">
 <rect x="0" y="0" width="100" height="114" fill="#d5dbd4" stroke="#8e9e97" stroke-width="1.4" rx="6" />
-<use xlink:href="#bow" transform="translate(50 40) scale(1.38636) translate(-22 -22)" color="#213b40" opacity=".58"/>
+<use xlink:href="#bow" transform="translate(50 40) scale(1.38636) translate(-22 -22)" opacity=".58" color="#c84939" fill="#f5c7c0"/>
 <text x="24" y="98" font-size="20" font-weight="700" text-anchor="middle" style="fill:#213b40">4</text>
 <path d="M43 82V100" stroke="#a9bbae" stroke-width="1.5" fill="none" stroke-linejoin="round" stroke-linecap="round" />
 <text x="70" y="100" font-size="27" font-weight="700" text-anchor="middle" style="fill:#27594f">12</text>
@@ -389,7 +392,7 @@
 </g>
 <g transform="translate(677 25)" class="slot available">
 <rect x="0" y="0" width="100" height="114" fill="#d5dbd4" stroke="#8e9e97" stroke-width="1.4" rx="6" />
-<use xlink:href="#bow" transform="translate(50 40) scale(1.38636) translate(-22 -22)" color="#213b40" opacity=".58"/>
+<use xlink:href="#bow" transform="translate(50 40) scale(1.38636) translate(-22 -22)" opacity=".58" color="#c84939" fill="#f5c7c0"/>
 <text x="24" y="98" font-size="20" font-weight="700" text-anchor="middle" style="fill:#213b40">4</text>
 <path d="M43 82V100" stroke="#a9bbae" stroke-width="1.5" fill="none" stroke-linejoin="round" stroke-linecap="round" />
 <text x="70" y="100" font-size="27" font-weight="700" text-anchor="middle" style="fill:#27594f">12</text>
@@ -397,7 +400,7 @@
 </g>
 <g transform="translate(785 25)" class="slot available">
 <rect x="0" y="0" width="100" height="114" fill="#d5dbd4" stroke="#8e9e97" stroke-width="1.4" rx="6" />
-<use xlink:href="#bow" transform="translate(50 40) scale(1.38636) translate(-22 -22)" color="#213b40" opacity=".58"/>
+<use xlink:href="#bow" transform="translate(50 40) scale(1.38636) translate(-22 -22)" opacity=".58" color="#c84939" fill="#f5c7c0"/>
 <text x="24" y="98" font-size="20" font-weight="700" text-anchor="middle" style="fill:#213b40">4</text>
 <path d="M43 82V100" stroke="#a9bbae" stroke-width="1.5" fill="none" stroke-linejoin="round" stroke-linecap="round" />
 <text x="70" y="100" font-size="27" font-weight="700" text-anchor="middle" style="fill:#27594f">12</text>
@@ -405,7 +408,7 @@
 </g>
 <g transform="translate(29 148)" class="slot available">
 <rect x="0" y="0" width="100" height="114" fill="#d5dbd4" stroke="#8e9e97" stroke-width="1.4" rx="6" />
-<use xlink:href="#heavy" transform="translate(50 40) scale(1.38636) translate(-22 -22)" color="#213b40" opacity=".58"/>
+<use xlink:href="#heavy" transform="translate(50 40) scale(1.38636) translate(-22 -22)" opacity=".58" color="#c84939" fill="#f5c7c0"/>
 <text x="24" y="98" font-size="20" font-weight="700" text-anchor="middle" style="fill:#213b40">5</text>
 <path d="M43 82V100" stroke="#a9bbae" stroke-width="1.5" fill="none" stroke-linejoin="round" stroke-linecap="round" />
 <text x="70" y="100" font-size="27" font-weight="700" text-anchor="middle" style="fill:#27594f">8</text>
@@ -413,7 +416,7 @@
 </g>
 <g transform="translate(137 148)" class="slot available">
 <rect x="0" y="0" width="100" height="114" fill="#d5dbd4" stroke="#8e9e97" stroke-width="1.4" rx="6" />
-<use xlink:href="#heavy" transform="translate(50 40) scale(1.38636) translate(-22 -22)" color="#213b40" opacity=".58"/>
+<use xlink:href="#heavy" transform="translate(50 40) scale(1.38636) translate(-22 -22)" opacity=".58" color="#c84939" fill="#f5c7c0"/>
 <text x="24" y="98" font-size="20" font-weight="700" text-anchor="middle" style="fill:#213b40">5</text>
 <path d="M43 82V100" stroke="#a9bbae" stroke-width="1.5" fill="none" stroke-linejoin="round" stroke-linecap="round" />
 <text x="70" y="100" font-size="27" font-weight="700" text-anchor="middle" style="fill:#27594f">8</text>
@@ -421,7 +424,7 @@
 </g>
 <g transform="translate(245 148)" class="slot available">
 <rect x="0" y="0" width="100" height="114" fill="#d5dbd4" stroke="#8e9e97" stroke-width="1.4" rx="6" />
-<use xlink:href="#heavy" transform="translate(50 40) scale(1.38636) translate(-22 -22)" color="#213b40" opacity=".58"/>
+<use xlink:href="#heavy" transform="translate(50 40) scale(1.38636) translate(-22 -22)" opacity=".58" color="#c84939" fill="#f5c7c0"/>
 <text x="24" y="98" font-size="20" font-weight="700" text-anchor="middle" style="fill:#213b40">5</text>
 <path d="M43 82V100" stroke="#a9bbae" stroke-width="1.5" fill="none" stroke-linejoin="round" stroke-linecap="round" />
 <text x="70" y="100" font-size="27" font-weight="700" text-anchor="middle" style="fill:#27594f">8</text>
@@ -429,7 +432,7 @@
 </g>
 <g transform="translate(353 148)" class="slot available">
 <rect x="0" y="0" width="100" height="114" fill="#d5dbd4" stroke="#8e9e97" stroke-width="1.4" rx="6" />
-<use xlink:href="#axe" transform="translate(50 40) scale(1.38636) translate(-22 -22)" color="#213b40" opacity=".58"/>
+<use xlink:href="#axe" transform="translate(50 40) scale(1.38636) translate(-22 -22)" opacity=".58" color="#c84939" fill="#f5c7c0"/>
 <text x="24" y="98" font-size="20" font-weight="700" text-anchor="middle" style="fill:#213b40">5</text>
 <path d="M43 82V100" stroke="#a9bbae" stroke-width="1.5" fill="none" stroke-linejoin="round" stroke-linecap="round" />
 <text x="70" y="100" font-size="27" font-weight="700" text-anchor="middle" style="fill:#27594f">12</text>
@@ -437,7 +440,7 @@
 </g>
 <g transform="translate(461 148)" class="slot available">
 <rect x="0" y="0" width="100" height="114" fill="#d5dbd4" stroke="#8e9e97" stroke-width="1.4" rx="6" />
-<use xlink:href="#horse" transform="translate(50 40) scale(1.38636) translate(-22 -22)" color="#213b40" opacity=".58"/>
+<use xlink:href="#horse" transform="translate(50 40) scale(1.38636) translate(-22 -22)" opacity=".58" color="#c84939" fill="#f5c7c0"/>
 <text x="24" y="98" font-size="20" font-weight="700" text-anchor="middle" style="fill:#213b40">6</text>
 <path d="M43 82V100" stroke="#a9bbae" stroke-width="1.5" fill="none" stroke-linejoin="round" stroke-linecap="round" />
 <text x="70" y="100" font-size="27" font-weight="700" text-anchor="middle" style="fill:#27594f">20</text>
@@ -445,7 +448,7 @@
 </g>
 <g transform="translate(569 148)" class="slot available">
 <rect x="0" y="0" width="100" height="114" fill="#d5dbd4" stroke="#8e9e97" stroke-width="1.4" rx="6" />
-<use xlink:href="#horse" transform="translate(50 40) scale(1.38636) translate(-22 -22)" color="#213b40" opacity=".58"/>
+<use xlink:href="#horse" transform="translate(50 40) scale(1.38636) translate(-22 -22)" opacity=".58" color="#c84939" fill="#f5c7c0"/>
 <text x="24" y="98" font-size="20" font-weight="700" text-anchor="middle" style="fill:#213b40">6</text>
 <path d="M43 82V100" stroke="#a9bbae" stroke-width="1.5" fill="none" stroke-linejoin="round" stroke-linecap="round" />
 <text x="70" y="100" font-size="27" font-weight="700" text-anchor="middle" style="fill:#27594f">20</text>
@@ -453,7 +456,7 @@
 </g>
 <g transform="translate(677 148)" class="slot available">
 <rect x="0" y="0" width="100" height="114" fill="#d5dbd4" stroke="#8e9e97" stroke-width="1.4" rx="6" />
-<use xlink:href="#horse" transform="translate(50 40) scale(1.38636) translate(-22 -22)" color="#213b40" opacity=".58"/>
+<use xlink:href="#horse" transform="translate(50 40) scale(1.38636) translate(-22 -22)" opacity=".58" color="#c84939" fill="#f5c7c0"/>
 <text x="24" y="98" font-size="20" font-weight="700" text-anchor="middle" style="fill:#213b40">6</text>
 <path d="M43 82V100" stroke="#a9bbae" stroke-width="1.5" fill="none" stroke-linejoin="round" stroke-linecap="round" />
 <text x="70" y="100" font-size="27" font-weight="700" text-anchor="middle" style="fill:#27594f">20</text>
@@ -461,7 +464,7 @@
 </g>
 <g transform="translate(785 148)" class="slot available">
 <rect x="0" y="0" width="100" height="114" fill="#d5dbd4" stroke="#8e9e97" stroke-width="1.4" rx="6" />
-<use xlink:href="#griffin" transform="translate(50 40) scale(1.38636) translate(-22 -22)" color="#213b40" opacity=".58"/>
+<use xlink:href="#griffin" transform="translate(50 40) scale(1.38636) translate(-22 -22)" opacity=".58" color="#c84939" fill="#f5c7c0"/>
 <text x="24" y="98" font-size="20" font-weight="700" text-anchor="middle" style="fill:#213b40">6</text>
 <path d="M43 82V100" stroke="#a9bbae" stroke-width="1.5" fill="none" stroke-linejoin="round" stroke-linecap="round" />
 <text x="70" y="100" font-size="27" font-weight="700" text-anchor="middle" style="fill:#27594f">16</text>
@@ -469,7 +472,7 @@
 </g>
 <g transform="translate(29 271)" class="slot available">
 <rect x="0" y="0" width="100" height="114" fill="#d5dbd4" stroke="#8e9e97" stroke-width="1.4" rx="6" />
-<use xlink:href="#griffin" transform="translate(50 40) scale(1.38636) translate(-22 -22)" color="#213b40" opacity=".58"/>
+<use xlink:href="#griffin" transform="translate(50 40) scale(1.38636) translate(-22 -22)" opacity=".58" color="#c84939" fill="#f5c7c0"/>
 <text x="24" y="98" font-size="20" font-weight="700" text-anchor="middle" style="fill:#213b40">6</text>
 <path d="M43 82V100" stroke="#a9bbae" stroke-width="1.5" fill="none" stroke-linejoin="round" stroke-linecap="round" />
 <text x="70" y="100" font-size="27" font-weight="700" text-anchor="middle" style="fill:#27594f">16</text>
@@ -477,7 +480,7 @@
 </g>
 <g transform="translate(137 271)" class="slot available">
 <rect x="0" y="0" width="100" height="114" fill="#d5dbd4" stroke="#8e9e97" stroke-width="1.4" rx="6" />
-<use xlink:href="#knight" transform="translate(50 40) scale(1.38636) translate(-22 -22)" color="#213b40" opacity=".58"/>
+<use xlink:href="#knight" transform="translate(50 40) scale(1.38636) translate(-22 -22)" opacity=".58" color="#c84939" fill="#f5c7c0"/>
 <text x="24" y="98" font-size="20" font-weight="700" text-anchor="middle" style="fill:#213b40">6</text>
 <path d="M43 82V100" stroke="#a9bbae" stroke-width="1.5" fill="none" stroke-linejoin="round" stroke-linecap="round" />
 <text x="70" y="100" font-size="27" font-weight="700" text-anchor="middle" style="fill:#27594f">12</text>
