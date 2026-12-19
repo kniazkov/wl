@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="760" viewBox="0 0 1200 760" role="img" aria-labelledby="title desc">
 <title id="title">Управление своим замком</title>
-<desc id="desc">Красный замок, уровень укреплений 4. Выбрана кавалерия. До выпуска всадника осталось два раунда.</desc>
+<desc id="desc">Красный замок, уровень укреплений 4. У песочных часов виден срок, справа вверху — сила, снизу — очки движения. Выбрана кавалерия. До выпуска всадника осталось два раунда.</desc>
 <style>
     text { font-family: "Arial", "Liberation Sans", sans-serif; fill: #233a40; }
     .counter { font-size: 20px; font-weight: bold; text-anchor: middle; }
@@ -340,40 +340,54 @@
       </g>
     </g>
     </g><rect x="0" y="0" width="1200" height="760" fill="#102d32" stroke="none" stroke-width="0" rx="0" opacity=".56"/>
-<g transform="translate(183 303)" id="window">
-<rect x="0" y="0" width="834" height="154" fill="#fffdf6" stroke="#233e40" stroke-width="3" rx="0"/>
-<rect x="1.5" y="1.5" width="132.5" height="151" fill="#eef2ec" stroke="none" stroke-width="0" rx="0"/>
-<path d="M134 1.5V152.5" stroke="#b4c3b9" fill="none" stroke-width="1.5" stroke-linecap="round"/>
-<use xlink:href="#fort" transform="translate(67 50) scale(39.00000) translate(-1 -1)" color="#c84939" fill="#f5c7c0"/>
-<g transform="translate(16 96)" id="fortification">
+<g transform="translate(183 297)" id="window">
+<rect x="0" y="0" width="834" height="166" fill="#fffdf6" stroke="#233e40" stroke-width="3" rx="0"/>
+<rect x="1.5" y="1.5" width="132.5" height="163" fill="#eef2ec" stroke="none" stroke-width="0" rx="0"/>
+<path d="M134 1.5V164.5" stroke="#b4c3b9" fill="none" stroke-width="1.5" stroke-linecap="round"/>
+<use xlink:href="#fort" transform="translate(67 56) scale(39.00000) translate(-1 -1)" color="#c84939" fill="#f5c7c0"/>
+<g transform="translate(16 102)" id="fortification">
 <rect x="0" y="0" width="102" height="42" fill="#fffdf6" stroke="#94aaa2" stroke-width="1.5" rx="6"/>
 <use xlink:href="#shield" transform="translate(22 21) scale(0.92857) translate(-14 -14)" color="#27594f"/>
 <text x="48" y="30" font-size="25" font-weight="700" text-anchor="middle" style="fill:#213b40">4</text>
 <path d="M73 21h16M81 13v16" stroke="#27594f" fill="none" stroke-width="2.8" stroke-linecap="round"/>
 </g>
-<use xlink:href="#hammer" transform="translate(176 77) scale(1.46429) translate(-14 -14)" color="#27594f"/>
-<g transform="translate(211 24)" id="production">
-<g transform="translate(0 0)" class="option" aria-label="Копейщики">
-<rect x="0" y="0" width="112" height="106" fill="#f6f7ef" stroke="#a1b5aa" stroke-width="1.5" rx="7"/>
-<use xlink:href="#spear" transform="translate(56 53) scale(1.31818) translate(-22 -22)" color="#c84939" fill="#f5c7c0" class="unit-type"/>
+<use xlink:href="#hammer" transform="translate(176 83) scale(1.46429) translate(-14 -14)" color="#27594f"/>
+<g transform="translate(211 16)" id="production">
+<g transform="translate(0 0)" class="option" aria-label="Копейщики, сила 3, очки движения 12, раундов на подготовку 1">
+<rect x="0" y="0" width="112" height="134" fill="#f6f7ef" stroke="#a1b5aa" stroke-width="1.5" rx="7"/>
+<use xlink:href="#spear" transform="translate(56 66) scale(1.36364) translate(-22 -22)" color="#c84939" fill="#f5c7c0" class="unit-type"/>
+<use xlink:href="#hourglass" transform="translate(19 19) scale(0.73077) translate(0 0)" color="#27594f"/>
+<text class="duration" x="34" y="26" font-size="20" font-weight="700" text-anchor="start" style="fill:#705224">1</text>
+<text class="strength" x="101" y="26" font-size="20" font-weight="700" text-anchor="end" style="fill:#213b40">3</text>
+<text class="movement" x="56" y="123" font-size="34" font-weight="700" text-anchor="middle" style="fill:#27594f">12</text>
 </g>
-<g transform="translate(122 0)" class="option" aria-label="Лучники">
-<rect x="0" y="0" width="112" height="106" fill="#f6f7ef" stroke="#a1b5aa" stroke-width="1.5" rx="7"/>
-<use xlink:href="#bow" transform="translate(56 53) scale(1.31818) translate(-22 -22)" color="#c84939" fill="#f5c7c0" class="unit-type"/>
+<g transform="translate(122 0)" class="option" aria-label="Лучники, сила 4, очки движения 12, раундов на подготовку 1">
+<rect x="0" y="0" width="112" height="134" fill="#f6f7ef" stroke="#a1b5aa" stroke-width="1.5" rx="7"/>
+<use xlink:href="#bow" transform="translate(56 66) scale(1.36364) translate(-22 -22)" color="#c84939" fill="#f5c7c0" class="unit-type"/>
+<use xlink:href="#hourglass" transform="translate(19 19) scale(0.73077) translate(0 0)" color="#27594f"/>
+<text class="duration" x="34" y="26" font-size="20" font-weight="700" text-anchor="start" style="fill:#705224">1</text>
+<text class="strength" x="101" y="26" font-size="20" font-weight="700" text-anchor="end" style="fill:#213b40">4</text>
+<text class="movement" x="56" y="123" font-size="34" font-weight="700" text-anchor="middle" style="fill:#27594f">12</text>
 </g>
-<g transform="translate(244 0)" class="option selected" aria-label="Кавалерия">
-<rect x="0" y="0" width="112" height="106" fill="#d6ebdb" stroke="#236452" stroke-width="3" rx="7"/>
-<use xlink:href="#horse" transform="translate(56 37) scale(1.31818) translate(-22 -22)" color="#c84939" fill="#f5c7c0" class="unit-type"/>
-<use xlink:href="#hourglass" transform="translate(43 83) scale(0.88462) translate(0 0)" color="#27594f"/>
-<text x="72" y="92" font-size="26" font-weight="700" text-anchor="middle" style="fill:#27594f">2</text>
+<g transform="translate(244 0)" class="option selected" aria-label="Кавалерия, сила 6, очки движения 20, осталось раундов до выпуска 2, выбрано">
+<rect x="0" y="0" width="112" height="134" fill="#d6ebdb" stroke="#236452" stroke-width="3" rx="7"/>
+<use xlink:href="#horse" transform="translate(56 66) scale(1.36364) translate(-22 -22)" color="#c84939" fill="#f5c7c0" class="unit-type"/>
+<use xlink:href="#hourglass" transform="translate(19 19) scale(0.73077) translate(0 0)" color="#27594f"/>
+<text class="remaining" x="34" y="26" font-size="20" font-weight="700" text-anchor="start" style="fill:#174f3b">2</text>
+<text class="strength" x="101" y="26" font-size="20" font-weight="700" text-anchor="end" style="fill:#213b40">6</text>
+<text class="movement" x="56" y="123" font-size="34" font-weight="700" text-anchor="middle" style="fill:#27594f">20</text>
 </g>
-<g transform="translate(366 0)" class="option" aria-label="Грифоны">
-<rect x="0" y="0" width="112" height="106" fill="#f6f7ef" stroke="#a1b5aa" stroke-width="1.5" rx="7"/>
-<use xlink:href="#griffin" transform="translate(56 53) scale(1.31818) translate(-22 -22)" color="#c84939" fill="#f5c7c0" class="unit-type"/>
+<g transform="translate(366 0)" class="option" aria-label="Грифоны, сила 6, очки движения 16, раундов на подготовку 5">
+<rect x="0" y="0" width="112" height="134" fill="#f6f7ef" stroke="#a1b5aa" stroke-width="1.5" rx="7"/>
+<use xlink:href="#griffin" transform="translate(56 66) scale(1.36364) translate(-22 -22)" color="#c84939" fill="#f5c7c0" class="unit-type"/>
+<use xlink:href="#hourglass" transform="translate(19 19) scale(0.73077) translate(0 0)" color="#27594f"/>
+<text class="duration" x="34" y="26" font-size="20" font-weight="700" text-anchor="start" style="fill:#705224">5</text>
+<text class="strength" x="101" y="26" font-size="20" font-weight="700" text-anchor="end" style="fill:#213b40">6</text>
+<text class="movement" x="56" y="123" font-size="34" font-weight="700" text-anchor="middle" style="fill:#27594f">16</text>
 </g>
 <g transform="translate(488 0)" class="option" aria-label="Без производства">
-<rect x="0" y="0" width="112" height="106" fill="#f6f7ef" stroke="#a1b5aa" stroke-width="1.5" rx="7"/>
-<g transform="translate(56 53)" class="no-production">
+<rect x="0" y="0" width="112" height="134" fill="#f6f7ef" stroke="#a1b5aa" stroke-width="1.5" rx="7"/>
+<g transform="translate(56 67)" class="no-production">
 <circle r="20.5" fill="none" stroke="#213b40" stroke-width="4.5"/>
 <path d="M-14.25 -14.25L14.25 14.25" stroke="#213b40" fill="none" stroke-width="4.5" stroke-linecap="round"/>
 </g>
