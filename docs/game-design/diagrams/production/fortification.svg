@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="760" viewBox="0 0 1200 760" role="img" aria-labelledby="title desc">
 <title id="title">Усиление укреплений</title>
-<desc id="desc">Игрок нажал плюс возле щита. Показаны текущий и следующий уровни укреплений и стоимость улучшения. Цена в 100 золотых приведена для примера. Производство кавалерии продолжается.</desc>
+<desc id="desc">Игрок нажал плюс возле щита. Показаны текущий и следующий уровни укреплений и стоимость улучшения. Повышение с уровня 4 до 5 стоит 100 золотых. Производство кавалерии продолжается.</desc>
 <style>
     text { font-family: "Arial", "Liberation Sans", sans-serif; fill: #233a40; }
     .counter { font-size: 20px; font-weight: bold; text-anchor: middle; }
