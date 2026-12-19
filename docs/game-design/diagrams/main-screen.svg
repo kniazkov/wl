@@ -1,12 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
      width="1440" height="810" viewBox="0 0 1440 810" role="img" aria-labelledby="title desc">
   <title id="title">Схема основного игрового экрана</title>
-  <desc id="desc">Слева основная карта с маршрутом отряда. Справа миникарта с рамкой области обзора, под ней финансовая сводка. Внизу под картой восемь воинов с силой и остатком очков движения.</desc>
+  <desc id="desc">В правом верхнем углу основной карты видны раунд 12, казна 420, налоги +105, жалование −90 и баланс +15. Справа миникарта с рамкой обзора, под ней кнопки управления. Внизу под картой восемь воинов с силой и остатком очков движения.</desc>
   <style>
     text { font-family: "Arial", "Liberation Sans", sans-serif; fill: #233a40; }
     .heading { font-size: 25px; font-weight: bold; }
-    .label { font-size: 21px; }
-    .value { font-size: 24px; font-weight: bold; text-anchor: end; }
+    .counter { font-size: 19px; font-weight: bold; text-anchor: middle; }
+    .command { font-size: 19px; font-weight: bold; }
+    .key-face { fill: #f1f3ea; stroke: #8ca39c; stroke-width: 1.4; }
     .name { font-size: 17px; font-weight: bold; }
     .stat { font-size: 21px; font-weight: bold; }
     .panel { fill: #fffdf6; stroke: #30474a; stroke-width: 2; }
@@ -145,6 +146,32 @@
       <path d="M11 9L6 3q4 2 8-1 4 3 8 1l-5 6q9 6 8 12-1 5-11 5T3 21Q2 15 11 9ZM8 9h12"/>
       <circle cx="14" cy="18" r="3"/>
     </g>
+    <!-- Значки строки раунда и финансов. Начало координат в центре каждого значка. -->
+    <g id="hourglass" fill="none" stroke="#fff9e8" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M-8-11H8M-8 11H8M-6-11V-8Q-6-3 0 0Q6 3 6 8V11M6-11V-8Q6-3 0 0Q-6 3-6 8V11"/>
+      <path fill="#f7d07f" stroke="none" d="M-4-6H4L0-2ZM-4 9L0 4 4 9Z"/>
+    </g>
+    <g id="coins" fill="#f1ca6b" stroke="#765321" stroke-width="1.5">
+      <path d="M-11-5V6C-11 12 11 12 11 6V-5Z" fill="#d9a94b"/>
+      <path d="M-11-1.5C-11 4 11 4 11-1.5M-11 2.5C-11 8 11 8 11 2.5" fill="none"/>
+      <ellipse cy="-5.5" rx="11" ry="4.5"/>
+      <path d="M-6-6Q-2-8 4-7" fill="none" stroke="#fff1b2" stroke-linecap="round"/>
+    </g>
+    <g id="tax-castle" stroke="#324e48" stroke-width="1.7" stroke-linejoin="round">
+      <path d="M0-2V-12H8L6-9 8-6H0" fill="#3c8068"/>
+      <path d="M-10 10V0L-11-1V-6H-8V-3H-5V-6H-3V0H3V-6H5V-3H8V-6H11V-1L10 0V10Z" fill="#f1dfb1"/>
+      <path d="M-3 10V6a3 3 0 0 1 6 0v4Z" fill="#435e56"/>
+    </g>
+    <g id="pay-helmet" stroke="#2c4349" stroke-width="1.7" stroke-linejoin="round">
+      <path d="M-4-8Q-4-14 4-11L10-6 3-6Z" fill="#c55340"/>
+      <path d="M-9 1Q-9-8 0-8T9 1L11 7 4 10 0 3H-5V8H-9Z" fill="#9cb5bb"/>
+      <path d="M-11 0H7L4 3H-11Z" fill="#fdf2d4"/>
+    </g>
+    <g id="balance" stroke="#27594e" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M0-10V10M-6 10H6M-9-6H9M-8-6-12 3H-4ZM8-6 4 3H12Z"/>
+      <path d="M-12 3a4 3.5 0 0 0 8 0ZM4 3a4 3.5 0 0 0 8 0Z" fill="#dcb65e"/>
+      <circle cy="-6" r="2.2" fill="#fffdf6"/>
+    </g>
     <!-- Условные обозначения воинов, 44 × 44 -->
     <g id="spear" class="pict">
       <path d="M9 40L32 12" stroke-width="4"/>
@@ -244,13 +271,48 @@
       </g>
     </g>
     <rect x="16" y="16" width="1040" height="600" fill="none" stroke="#30474a" stroke-width="2"/>
-    <path d="M16 16H294V60L282 72H16Z" fill="#fffdf6" stroke="#30474a" stroke-width="2"/>
-    <g transform="translate(47 44)" stroke="#294948" stroke-linejoin="round">
+    <path d="M16 16H246V46L236 56H16Z" fill="#fffdf6" stroke="#30474a" stroke-width="2"/>
+    <g transform="translate(40 36) scale(.8)" stroke="#294948" stroke-linejoin="round">
       <circle r="12" fill="none" stroke-width="1.8"/>
       <path d="M0-17L4-4 16 0 4 4 0 17-4 4-16 0-4-4Z" fill="#407767"/>
       <path d="M0-17V17L-4 4-16 0-4-4Z" fill="#fffcf2"/>
     </g>
-    <text x="73" y="52" class="heading">Основная карта</text>
+    <text x="62" y="43" font-size="21" font-weight="bold">Основная карта</text>
+
+    <!-- Одна строка высотой в клетку, привязанная к правому верхнему углу карты. -->
+    <g id="status" transform="translate(616 16)" class="counter">
+      <path d="M0 0H440V40H10L0 30Z" fill="#fffdf6"/>
+      <g id="round">
+        <title>Текущий раунд</title>
+        <path d="M0 0H76V40H10L0 30Z" fill="#28594f"/>
+        <use xlink:href="#hourglass" x="24" y="20"/>
+        <text x="53" y="27" style="fill:#fffdf6">12</text>
+      </g>
+      <g id="finances">
+        <path class="rule" d="M160 8V32M256 8V32M344 8V32"/>
+        <g id="treasury">
+          <title>Казна</title>
+          <use xlink:href="#coins" x="99" y="20"/>
+          <text x="133" y="27">420</text>
+        </g>
+        <g id="taxes">
+          <title>Ожидаемые налоги</title>
+          <use xlink:href="#tax-castle" x="181" y="20"/>
+          <text x="222" y="27">+105</text>
+        </g>
+        <g id="wages">
+          <title>Жалование войскам</title>
+          <use xlink:href="#pay-helmet" x="277" y="20"/>
+          <text x="314" y="27">−90</text>
+        </g>
+        <g id="net">
+          <title>Баланс за раунд</title>
+          <use xlink:href="#balance" x="368" y="20"/>
+          <text x="409" y="27" style="fill:#1c634d">+15</text>
+        </g>
+      </g>
+      <path d="M0 0H440V40H10L0 30Z" fill="none" stroke="#30474a" stroke-width="2"/>
+    </g>
   </g>
 
   <!-- Справа миникарта 64 × 64. В режиме владельцев показаны 16 замков. -->
@@ -307,24 +369,47 @@
     </g>
   </g>
 
-  <!-- Под миникартой показан текущий запас золота и прогноз на раунд. -->
-  <g id="finances" transform="translate(1072 480)">
+  <!-- Вариант расположения команд под миникартой. -->
+  <g id="commands" transform="translate(1072 480)" class="command">
     <rect class="panel" width="352" height="314"/>
-    <text x="19" y="40" class="heading">Финансы</text>
-    <g transform="translate(308 14)" fill="#efd184" stroke="#805f2a" stroke-width="1.6">
-      <ellipse cx="9" cy="20" rx="13" ry="5"/><ellipse cx="9" cy="15" rx="13" ry="5"/>
-      <ellipse cx="9" cy="10" rx="13" ry="5"/><ellipse cx="9" cy="5" rx="13" ry="5"/>
+    <text x="16" y="36" class="heading">Команды</text>
+    <g id="go" transform="translate(16 54)">
+      <rect width="320" height="52" rx="6" fill="#28594f"/>
+      <g transform="translate(113 26)" fill="#fffdf6">
+        <circle r="2.3"/><circle cx="8" r="2.3"/>
+        <path d="M16 0H32M24-8L32 0 24 8" fill="none" stroke="#fffdf6" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+      </g>
+      <text x="157" y="33" font-size="21" style="fill:#fffdf6">Идти</text>
     </g>
-    <path class="rule" d="M18 58H334M18 116H334M18 173H334"/>
-    <text x="20" y="95" class="label">Казна</text>
-    <text x="331" y="96" class="value">420</text>
-    <text x="20" y="152" class="label">Налоги</text>
-    <text x="331" y="153" class="value">+105</text>
-    <text x="20" y="209" class="label">Жалование</text>
-    <text x="331" y="210" class="value">−90</text>
-    <rect x="16" y="234" width="320" height="64" rx="5" fill="#e0ecde"/>
-    <text x="30" y="274" font-size="22" font-weight="bold">За раунд</text>
-    <text x="321" y="275" text-anchor="end" font-size="28" font-weight="bold" style="fill:#1c634d">+15</text>
+    <g id="cancel-order" transform="translate(16 116)">
+      <rect class="key-face" width="320" height="48" rx="6"/>
+      <g transform="translate(54 13)" stroke-width="2.4" stroke-linecap="round" fill="none">
+        <circle cx="3" cy="18" r="3" stroke="#375556"/>
+        <path d="M8 18H19Q24 18 24 13M3 15V9" stroke="#375556" stroke-dasharray="1 5"/>
+        <path d="M18 0L28 10M18 10L28 0" stroke="#9e4534"/>
+      </g>
+      <text x="93" y="31">Отменить задание</text>
+    </g>
+    <g id="knights" transform="translate(16 174)">
+      <rect class="key-face" width="155" height="48" rx="6"/>
+      <use xlink:href="#knight" transform="translate(14 8) scale(.76)"/>
+      <text x="57" y="31">Рыцари</text>
+    </g>
+    <g id="dismiss" transform="translate(181 174)">
+      <rect class="key-face" width="155" height="48" rx="6"/>
+      <g transform="translate(17 10)" class="glyph" color="#375556">
+        <circle cx="9" cy="8" r="5"/>
+        <path d="M1 25v-3a8 7 0 0 1 16 0v3Z"/>
+        <path d="M19 12h9" color="#9e4534" stroke-width="3"/>
+      </g>
+      <text x="55" y="31">Уволить</text>
+    </g>
+    <path class="rule" d="M16 236H336"/>
+    <g id="end-turn" transform="translate(16 250)">
+      <rect width="320" height="48" rx="6" fill="#f6ebce" stroke="#ae9154" stroke-width="1.4"/>
+      <path d="M87 24H105M98 17L105 24 98 31M112 14V34" stroke="#634f2d" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      <text x="125" y="31" style="fill:#563f21">Конец хода</text>
+    </g>
   </g>
 
   <!-- Панель стека. Числа под воинами обозначают силу и оставшиеся очки движения. -->
