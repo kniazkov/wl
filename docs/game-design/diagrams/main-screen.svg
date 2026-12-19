@@ -1,15 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
      width="1440" height="810" viewBox="0 0 1440 810" role="img" aria-labelledby="title desc">
   <title id="title">Схема основного игрового экрана</title>
-  <desc id="desc">В правом верхнем углу основной карты видны раунд 12, казна 420, налоги +105, жалование −90 и баланс +15. Справа миникарта с рамкой обзора, под ней кнопки управления. Внизу под картой восемь воинов с силой и остатком очков движения.</desc>
+  <desc id="desc">В правом верхнем углу основной карты видны раунд 12, казна 420, налоги +105, жалование −90 и баланс +15. Справа миникарта с рамкой обзора, под ней кнопки управления. Внизу восемь карточек воинов. На каждой сила указана справа вверху, оставшиеся очки движения крупнее внизу по центру.</desc>
   <style>
     text { font-family: "Arial", "Liberation Sans", sans-serif; fill: #233a40; }
-    .heading { font-size: 25px; font-weight: bold; }
     .counter { font-size: 20px; font-weight: bold; text-anchor: middle; }
     .command { font-size: 19px; font-weight: bold; }
     .key-face { fill: #f1f3ea; stroke: #8ca39c; stroke-width: 1.4; }
-    .name { font-size: 17px; font-weight: bold; }
-    .stat { font-size: 21px; font-weight: bold; }
+    .unit { fill: #fffdf6; stroke: #30695b; stroke-width: 2.5; }
+    .strength { font-size: 20px; font-weight: bold; text-anchor: end; }
+    .movement { font-size: 34px; font-weight: bold; text-anchor: middle; fill: #245b4f; }
     .panel { fill: #fffdf6; stroke: #30474a; stroke-width: 2; }
     .rule { stroke: #bbcac4; stroke-width: 1.5; }
     .glyph { stroke: currentColor; stroke-linejoin: round; stroke-linecap: round; fill: none; stroke-width: 2.3; }
@@ -367,91 +367,94 @@
   <!-- Вариант расположения команд под миникартой. -->
   <g id="commands" transform="translate(1072 480)" class="command">
     <rect class="panel" width="352" height="314"/>
-    <text x="16" y="36" class="heading">Команды</text>
-    <g id="go" transform="translate(16 54)">
-      <rect width="320" height="52" rx="6" fill="#28594f"/>
-      <g transform="translate(113 26)" fill="#fffdf6">
+    <g id="go" transform="translate(16 16)">
+      <rect width="320" height="60" rx="6" fill="#28594f"/>
+      <g transform="translate(113 30)" fill="#fffdf6">
         <circle r="2.3"/><circle cx="8" r="2.3"/>
         <path d="M16 0H32M24-8L32 0 24 8" fill="none" stroke="#fffdf6" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
       </g>
-      <text x="157" y="33" font-size="21" style="fill:#fffdf6">Идти</text>
+      <text x="157" y="37" font-size="21" style="fill:#fffdf6">Идти</text>
     </g>
-    <g id="cancel-order" transform="translate(16 116)">
-      <rect class="key-face" width="320" height="48" rx="6"/>
-      <g transform="translate(54 13)" stroke-width="2.4" stroke-linecap="round" fill="none">
+    <g id="cancel-order" transform="translate(16 88)">
+      <rect class="key-face" width="320" height="56" rx="6"/>
+      <g transform="translate(54 17)" stroke-width="2.4" stroke-linecap="round" fill="none">
         <circle cx="3" cy="18" r="3" stroke="#375556"/>
         <path d="M8 18H19Q24 18 24 13M3 15V9" stroke="#375556" stroke-dasharray="1 5"/>
         <path d="M18 0L28 10M18 10L28 0" stroke="#9e4534"/>
       </g>
-      <text x="93" y="31">Отменить задание</text>
+      <text x="93" y="35">Отменить задание</text>
     </g>
-    <g id="knights" transform="translate(16 174)">
-      <rect class="key-face" width="155" height="48" rx="6"/>
-      <use xlink:href="#knight" transform="translate(14 8) scale(.76)"/>
-      <text x="57" y="31">Рыцари</text>
+    <g id="knights" transform="translate(16 156)">
+      <rect class="key-face" width="155" height="56" rx="6"/>
+      <use xlink:href="#knight" transform="translate(14 12) scale(.76)"/>
+      <text x="57" y="35">Рыцари</text>
     </g>
-    <g id="dismiss" transform="translate(181 174)">
-      <rect class="key-face" width="155" height="48" rx="6"/>
-      <g transform="translate(17 10)" class="glyph" color="#375556">
+    <g id="dismiss" transform="translate(181 156)">
+      <rect class="key-face" width="155" height="56" rx="6"/>
+      <g transform="translate(17 14)" class="glyph" color="#375556">
         <circle cx="9" cy="8" r="5"/>
         <path d="M1 25v-3a8 7 0 0 1 16 0v3Z"/>
         <path d="M19 12h9" color="#9e4534" stroke-width="3"/>
       </g>
-      <text x="55" y="31">Уволить</text>
+      <text x="55" y="35">Уволить</text>
     </g>
-    <path class="rule" d="M16 236H336"/>
-    <g id="end-turn" transform="translate(16 250)">
-      <rect width="320" height="48" rx="6" fill="#f6ebce" stroke="#ae9154" stroke-width="1.4"/>
-      <path d="M87 24H105M98 17L105 24 98 31M112 14V34" stroke="#634f2d" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-      <text x="125" y="31" style="fill:#563f21">Конец хода</text>
+    <path class="rule" d="M16 227H336"/>
+    <g id="end-turn" transform="translate(16 242)">
+      <rect width="320" height="56" rx="6" fill="#f6ebce" stroke="#ae9154" stroke-width="1.4"/>
+      <path d="M87 28H105M98 21L105 28 98 35M112 18V38" stroke="#634f2d" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      <text x="125" y="35" style="fill:#563f21">Конец хода</text>
     </g>
   </g>
 
-  <!-- Панель стека. Числа под воинами обозначают силу и оставшиеся очки движения. -->
+  <!-- Панель стека. Восемь карточек по 123 × 162 с шагом 131. -->
   <g id="stack" transform="translate(16 632)">
-    <rect class="panel" width="1040" height="162"/>
-    <rect x="1" y="1" width="158" height="160" fill="#f0f2e9"/>
-    <path class="rule" d="M160 0V162M270 0V162M380 0V162M490 0V162M600 0V162M710 0V162M820 0V162M930 0V162M0 79H1040M0 120H1040"/>
-    <g stroke="#377263" stroke-width="5">
-      <path d="M166 5H264M276 5H374M386 5H484M496 5H594M606 5H704M716 5H814M826 5H924M936 5H1034"/>
+    <g transform="translate(0 0)" aria-label="Копейщик, сила 3, осталось очков движения 12">
+      <rect class="unit" width="123" height="162" rx="6"/>
+      <use xlink:href="#spear" transform="translate(26.3 28) scale(1.6)"/>
+      <text class="strength" x="111" y="26">3</text>
+      <text class="movement" x="61.5" y="142">12</text>
     </g>
-    <use xlink:href="#detachment" color="#c84939" transform="translate(33 39) scale(37)"/>
-    <text x="60" y="48" class="heading">Стек</text>
-    <text x="17" y="107" font-size="19">Сила</text>
-    <text x="17" y="148" font-size="19">Движение</text>
-    <g text-anchor="middle">
-      <g transform="translate(215)">
-        <use xlink:href="#spear" x="-22" y="10"/>
-        <text y="71" class="name">Копейщик</text><text y="108" class="stat">3</text><text y="149" class="stat">12</text>
-      </g>
-      <g transform="translate(325)">
-        <use xlink:href="#spear" x="-22" y="10"/>
-        <text y="71" class="name">Копейщик</text><text y="108" class="stat">3</text><text y="149" class="stat">12</text>
-      </g>
-      <g transform="translate(435)">
-        <use xlink:href="#bow" x="-22" y="10"/>
-        <text y="71" class="name">Лучник</text><text y="108" class="stat">4</text><text y="149" class="stat">12</text>
-      </g>
-      <g transform="translate(545)">
-        <use xlink:href="#bow" x="-22" y="10"/>
-        <text y="71" class="name">Лучник</text><text y="108" class="stat">4</text><text y="149" class="stat">12</text>
-      </g>
-      <g transform="translate(655)">
-        <use xlink:href="#axe" x="-22" y="10"/>
-        <text y="71" class="name">Орк</text><text y="108" class="stat">5</text><text y="149" class="stat">12</text>
-      </g>
-      <g transform="translate(765)">
-        <use xlink:href="#horse" x="-22" y="10"/>
-        <text y="71" class="name">Кавалерия</text><text y="108" class="stat">6</text><text y="149" class="stat">20</text>
-      </g>
-      <g transform="translate(875)">
-        <use xlink:href="#griffin" x="-22" y="10"/>
-        <text y="71" class="name">Грифон</text><text y="108" class="stat">6</text><text y="149" class="stat">16</text>
-      </g>
-      <g transform="translate(985)">
-        <use xlink:href="#knight" x="-22" y="10"/>
-        <text y="71" class="name">Рыцарь</text><text y="108" class="stat">6</text><text y="149" class="stat">12</text>
-      </g>
+    <g transform="translate(131 0)" aria-label="Копейщик, сила 3, осталось очков движения 12">
+      <rect class="unit" width="123" height="162" rx="6"/>
+      <use xlink:href="#spear" transform="translate(26.3 28) scale(1.6)"/>
+      <text class="strength" x="111" y="26">3</text>
+      <text class="movement" x="61.5" y="142">12</text>
+    </g>
+    <g transform="translate(262 0)" aria-label="Лучник, сила 4, осталось очков движения 12">
+      <rect class="unit" width="123" height="162" rx="6"/>
+      <use xlink:href="#bow" transform="translate(26.3 28) scale(1.6)"/>
+      <text class="strength" x="111" y="26">4</text>
+      <text class="movement" x="61.5" y="142">12</text>
+    </g>
+    <g transform="translate(393 0)" aria-label="Лучник, сила 4, осталось очков движения 12">
+      <rect class="unit" width="123" height="162" rx="6"/>
+      <use xlink:href="#bow" transform="translate(26.3 28) scale(1.6)"/>
+      <text class="strength" x="111" y="26">4</text>
+      <text class="movement" x="61.5" y="142">12</text>
+    </g>
+    <g transform="translate(524 0)" aria-label="Орк, сила 5, осталось очков движения 12">
+      <rect class="unit" width="123" height="162" rx="6"/>
+      <use xlink:href="#axe" transform="translate(26.3 28) scale(1.6)"/>
+      <text class="strength" x="111" y="26">5</text>
+      <text class="movement" x="61.5" y="142">12</text>
+    </g>
+    <g transform="translate(655 0)" aria-label="Кавалерия, сила 6, осталось очков движения 20">
+      <rect class="unit" width="123" height="162" rx="6"/>
+      <use xlink:href="#horse" transform="translate(26.3 28) scale(1.6)"/>
+      <text class="strength" x="111" y="26">6</text>
+      <text class="movement" x="61.5" y="142">20</text>
+    </g>
+    <g transform="translate(786 0)" aria-label="Грифон, сила 6, осталось очков движения 16">
+      <rect class="unit" width="123" height="162" rx="6"/>
+      <use xlink:href="#griffin" transform="translate(26.3 28) scale(1.6)"/>
+      <text class="strength" x="111" y="26">6</text>
+      <text class="movement" x="61.5" y="142">16</text>
+    </g>
+    <g transform="translate(917 0)" aria-label="Рыцарь, сила 6, осталось очков движения 12">
+      <rect class="unit" width="123" height="162" rx="6"/>
+      <use xlink:href="#knight" transform="translate(26.3 28) scale(1.6)"/>
+      <text class="strength" x="111" y="26">6</text>
+      <text class="movement" x="61.5" y="142">12</text>
     </g>
   </g>
 </svg>
