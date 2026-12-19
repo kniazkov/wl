@@ -5,7 +5,7 @@
   <style>
     text { font-family: "Arial", "Liberation Sans", sans-serif; fill: #233a40; }
     .heading { font-size: 25px; font-weight: bold; }
-    .counter { font-size: 19px; font-weight: bold; text-anchor: middle; }
+    .counter { font-size: 20px; font-weight: bold; text-anchor: middle; }
     .command { font-size: 19px; font-weight: bold; }
     .key-face { fill: #f1f3ea; stroke: #8ca39c; stroke-width: 1.4; }
     .name { font-size: 17px; font-weight: bold; }
@@ -18,7 +18,15 @@
   <defs>
     <!-- Координаты местности заданы в клетках. Оба вида используют один рельеф. -->
     <clipPath id="view"><rect x="16" y="16" width="1040" height="600"/></clipPath>
-    <clipPath id="mini"><rect x="1088" y="72" width="320" height="320"/></clipPath>
+    <clipPath id="mini"><rect x="1072" y="16" width="352" height="352"/></clipPath>
+    <!-- Тонкий светлый контур повторяет форму цифр и значков поверх рельефа. -->
+    <filter id="contrast" x="-10%" y="-40%" width="120%" height="180%" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="1.25"/>
+      <feComponentTransfer result="halo"><feFuncA type="linear" slope="3.2"/></feComponentTransfer>
+      <feFlood flood-color="#fffdf0"/>
+      <feComposite in2="halo" operator="in"/>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
     <pattern id="grid" patternUnits="userSpaceOnUse" width="40" height="40">
       <path d="M0 40V0H40" stroke="#38584d" stroke-width="1.4" stroke-opacity=".29" fill="none"/>
     </pattern>
@@ -147,9 +155,9 @@
       <circle cx="14" cy="18" r="3"/>
     </g>
     <!-- Значки строки раунда и финансов. Начало координат в центре каждого значка. -->
-    <g id="hourglass" fill="none" stroke="#fff9e8" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">
-      <path d="M-8-11H8M-8 11H8M-6-11V-8Q-6-3 0 0Q6 3 6 8V11M6-11V-8Q6-3 0 0Q-6 3-6 8V11"/>
-      <path fill="#f7d07f" stroke="none" d="M-4-6H4L0-2ZM-4 9L0 4 4 9Z"/>
+    <g id="hourglass" fill="#fff9e8" stroke="#213e40" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M-8-11H8M-8 11H8M-6-11V-8Q-6-3 0 0Q6 3 6 8V11H-6V8Q-6 3 0 0Q6-3 6-8V-11Z"/>
+      <path fill="#c18728" stroke="none" d="M-4-6H4L0-2ZM-4 9L0 4 4 9Z"/>
     </g>
     <g id="coins" fill="#f1ca6b" stroke="#765321" stroke-width="1.5">
       <path d="M-11-5V6C-11 12 11 12 11 6V-5Z" fill="#d9a94b"/>
@@ -271,25 +279,14 @@
       </g>
     </g>
     <rect x="16" y="16" width="1040" height="600" fill="none" stroke="#30474a" stroke-width="2"/>
-    <path d="M16 16H246V46L236 56H16Z" fill="#fffdf6" stroke="#30474a" stroke-width="2"/>
-    <g transform="translate(40 36) scale(.8)" stroke="#294948" stroke-linejoin="round">
-      <circle r="12" fill="none" stroke-width="1.8"/>
-      <path d="M0-17L4-4 16 0 4 4 0 17-4 4-16 0-4-4Z" fill="#407767"/>
-      <path d="M0-17V17L-4 4-16 0-4-4Z" fill="#fffcf2"/>
-    </g>
-    <text x="62" y="43" font-size="21" font-weight="bold">Основная карта</text>
-
-    <!-- Одна строка высотой в клетку, привязанная к правому верхнему углу карты. -->
-    <g id="status" transform="translate(616 16)" class="counter">
-      <path d="M0 0H440V40H10L0 30Z" fill="#fffdf6"/>
+    <!-- Пиктограммы и числа поверх карты без рамки, фона и разделителей. -->
+    <g id="status" transform="translate(616 16)" class="counter" filter="url(#contrast)" pointer-events="none">
       <g id="round">
         <title>Текущий раунд</title>
-        <path d="M0 0H76V40H10L0 30Z" fill="#28594f"/>
         <use xlink:href="#hourglass" x="24" y="20"/>
-        <text x="53" y="27" style="fill:#fffdf6">12</text>
+        <text x="53" y="27">12</text>
       </g>
       <g id="finances">
-        <path class="rule" d="M160 8V32M256 8V32M344 8V32"/>
         <g id="treasury">
           <title>Казна</title>
           <use xlink:href="#coins" x="99" y="20"/>
@@ -311,17 +308,15 @@
           <text x="409" y="27" style="fill:#1c634d">+15</text>
         </g>
       </g>
-      <path d="M0 0H440V40H10L0 30Z" fill="none" stroke="#30474a" stroke-width="2"/>
     </g>
   </g>
 
   <!-- Справа миникарта 64 × 64. В режиме владельцев показаны 16 замков. -->
   <g id="minimap">
+    <title>Карта мира, 64 × 64 клетки</title>
     <rect class="panel" x="1072" y="16" width="352" height="448"/>
-    <text x="1088" y="52" class="heading">Миникарта</text>
-    <text x="1408" y="51" font-size="19" text-anchor="end">64 × 64</text>
     <g clip-path="url(#mini)">
-      <g transform="translate(1178 187) scale(5)">
+      <g transform="translate(1171 142.5) scale(5.5)">
         <use xlink:href="#landscape"/>
         <use xlink:href="#ways" stroke="#bfa675" stroke-width=".33"/>
         <g color="#919696">
@@ -348,24 +343,24 @@
         </g>
       </g>
     </g>
-    <rect x="1088" y="72" width="320" height="320" stroke="#617678" fill="none" stroke-width="1.5"/>
-    <rect x="1178" y="187" width="130" height="75" fill="none" stroke="#fffefa" stroke-width="6"/>
-    <rect id="viewport" x="1178" y="187" width="130" height="75" fill="none" stroke="#243e43" stroke-width="2.5"/>
-    <g id="modes" transform="translate(1088 406)" color="#30494e">
+    <rect x="1072" y="16" width="352" height="352" stroke="#30474a" fill="none" stroke-width="2"/>
+    <rect x="1171" y="142.5" width="143" height="82.5" fill="none" stroke="#fffefa" stroke-width="6"/>
+    <rect id="viewport" x="1171" y="142.5" width="143" height="82.5" fill="none" stroke="#243e43" stroke-width="2.5"/>
+    <g id="modes" transform="translate(1088 391)" color="#30494e">
       <g><title>Владельцы замков</title>
-        <rect width="50" height="42" rx="5" fill="#28594f"/>
-        <use xlink:href="#flag" x="11" y="7" color="#fffdf6"/>
+        <rect width="50" height="50" rx="5" fill="#28594f"/>
+        <use xlink:href="#flag" x="11" y="11" color="#fffdf6"/>
       </g>
       <g fill="#f2f2e9" stroke="#9baea9" stroke-width="1">
-        <rect id="key" x="54" width="50" height="42" rx="5"/>
+        <rect id="key" x="54" width="50" height="50" rx="5"/>
         <use xlink:href="#key" x="54"/><use xlink:href="#key" x="108"/>
         <use xlink:href="#key" x="162"/><use xlink:href="#key" x="216"/>
       </g>
-      <use xlink:href="#hammer" x="65" y="7"><title>Производство</title></use>
-      <use xlink:href="#forces" x="119" y="7"><title>Все отряды</title></use>
-      <use xlink:href="#temple" x="173" y="7"><title>Руины, библиотеки и храмы</title></use>
-      <use xlink:href="#shield" x="227" y="7"><title>Только свои отряды</title></use>
-      <use xlink:href="#sack" x="281" y="7"><title>Мешки</title></use>
+      <use xlink:href="#hammer" x="65" y="11"><title>Производство</title></use>
+      <use xlink:href="#forces" x="119" y="11"><title>Все отряды</title></use>
+      <use xlink:href="#temple" x="173" y="11"><title>Руины, библиотеки и храмы</title></use>
+      <use xlink:href="#shield" x="227" y="11"><title>Только свои отряды</title></use>
+      <use xlink:href="#sack" x="281" y="11"><title>Мешки</title></use>
     </g>
   </g>
 
