@@ -339,7 +339,7 @@
         <g class="glyph" color="#536260" transform="translate(2.15 8.16) scale(.025)"><use xlink:href="#temple"/></g>
       </g>
     </g>
-    </g><rect x="0" y="0" width="1200" height="760" fill="#102d32" stroke="none" stroke-width="0" rx="0" opacity=".56"/>
+    </g><rect id="backdrop" width="1200" height="760" fill="#ffffff" opacity="0.10"/>
 <g transform="translate(183 297)" id="window">
 <rect x="0" y="0" width="834" height="166" fill="#fffdf6" stroke="#233e40" stroke-width="3" rx="0"/>
 <rect x="1.5" y="1.5" width="132.5" height="163" fill="#eef2ec" stroke="none" stroke-width="0" rx="0"/>

@@ -339,7 +339,7 @@
         <g class="glyph" color="#536260" transform="translate(2.15 8.16) scale(.025)"><use xlink:href="#temple"/></g>
       </g>
     </g>
-    </g><rect x="0" y="0" width="1200" height="760" fill="#102d32" stroke="none" stroke-width="0" rx="0" opacity=".56"/>
+    </g>
 <g transform="translate(183 297)" id="window">
 <rect x="0" y="0" width="834" height="166" fill="#fffdf6" stroke="#233e40" stroke-width="3" rx="0"/>
 <rect x="1.5" y="1.5" width="132.5" height="163" fill="#eef2ec" stroke="none" stroke-width="0" rx="0"/>
@@ -394,6 +394,7 @@
 </g>
 </g>
 </g>
+<rect id="backdrop" width="1200" height="760" fill="#ffffff" opacity="0.10"/>
 <g id="warning" transform="translate(419 486)">
  <path d="M0 0H504l15-16 15 16H598V88H0Z" fill="#fffdf6" stroke="#233e40" stroke-width="3" stroke-linejoin="round"/>
  <g transform="translate(40 44)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">

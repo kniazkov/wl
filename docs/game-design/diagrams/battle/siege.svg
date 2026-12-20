@@ -241,7 +241,7 @@
       </g>
     </g>
   </g>
-  <rect x="0" y="0" width="1200" height="760" fill="#102d32" stroke="none" stroke-width="0" rx="0" opacity=".56"/>
+  <rect id="backdrop" width="1200" height="760" fill="#ffffff" opacity="0.10"/>
   <g transform="translate(146 106)" id="window">
     <rect x="0" y="0" width="908" height="548" fill="#fffdf6" stroke="#233e40" stroke-width="3" rx="0"/>
     <g transform="translate(76 64)" class="defenders">

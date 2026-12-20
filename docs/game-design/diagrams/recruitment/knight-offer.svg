@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="760" viewBox="0 0 1200 760" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1440" height="810" viewBox="0 0 1440 810" role="img" aria-labelledby="title desc">
 <title id="title">Замок найма до оплаты</title>
-<desc id="desc">Игра уже выбрала замок и показала его в центре карты. Над замком видно предложение нанять рыцаря за 750 золотых. Свита пока скрыта.</desc>
+<desc id="desc">В центре основной карты виден замок найма. Рыцарь просит 750 золотых. Доступны только кнопки «Отказаться» и «Нанять». Карта, миникарта, финансы и панели слегка осветлены.</desc>
 <style>
     text { font-family: "Arial", "Liberation Sans", sans-serif; fill: #233a40; }
     .counter { font-size: 20px; font-weight: bold; text-anchor: middle; }
@@ -284,17 +284,26 @@
     <path d="M18 14L22 10 26 14 22 18Z" fill="#ffe3a1" stroke="none"/>
   </g>
 </defs>
-<g id="map" transform="translate(340 16) scale(1.3)">
-  <g transform="scale(40)">
-    <use xlink:href="#landscape"/>
-    <use xlink:href="#ocean" fill="url(#ripples)"/>
-    <use xlink:href="#ways" stroke="#bfaa78" stroke-width=".33"/>
-    <use xlink:href="#ways" stroke="#f7e1ad" stroke-width=".23"/>
-    <use xlink:href="#bridge" x="13.5" y="8.5"/>
-  </g>
-  <rect x="-320" y="-40" width="1080" height="680" fill="url(#grid)"/>
-  <g transform="scale(40)">
-    <g id="forest">
+
+  <rect width="1440" height="810" fill="#e2e5de"/>
+
+  <!-- Основная карта. В области обзора 26 × 15 клеток. -->
+  <g id="main-map">
+    <g clip-path="url(#view)">
+      <g transform="translate(336 36) scale(40)">
+        <use xlink:href="#landscape"/>
+        <use xlink:href="#ocean" fill="url(#ripples)"/>
+        <use xlink:href="#ways" stroke="#bfaa78" stroke-width=".33"/>
+        <use xlink:href="#ways" stroke="#f7e1ad" stroke-width=".23"/>
+        <use xlink:href="#bridge" x="13.5" y="8.5"/>
+      </g>
+      <rect width="1040" height="640" fill="url(#grid)" transform="translate(16 -4)"/>
+      <g transform="translate(336 36) scale(40)">
+        <g id="forest">
+          <use xlink:href="#grove" x="-8" y="8"/><use xlink:href="#pine" x="-5.5" y="8.5"/>
+          <use xlink:href="#trees" x="-6.5" y="9.5"/><use xlink:href="#pine" x="-7.5" y="10.5"/>
+          <use xlink:href="#grove" x="-7" y="1"/><use xlink:href="#pine" x="-5.5" y=".5"/>
+          <use xlink:href="#trees" x="-7.5" y="2.5"/><use xlink:href="#trees" x="-4.5" y="1.5"/>
           <use xlink:href="#trees" x="3.5" y="2.5"/><use xlink:href="#pine" x="4.5" y="2.5"/>
           <use xlink:href="#grove" x="5" y="2"/>
           <use xlink:href="#grove" x="7" y="2"/><use xlink:href="#trees" x="4.5" y="3.5"/>
@@ -317,6 +326,7 @@
           <use xlink:href="#trees" x="25.5" y="9.5"/><use xlink:href="#pine" x="22.5" y="8.5"/>
         </g>
         <g id="mountains">
+          <use xlink:href="#ridge" x="-3" y="3"/><use xlink:href="#mount" x="-2.5" y="5.5"/>
           <use xlink:href="#ridge" x="-1" y="3"/><use xlink:href="#mount" x="1.5" y="5.5"/>
           <use xlink:href="#mount" x=".5" y="5.5"/>
           <use xlink:href="#ridge" x="8" y="0"/><use xlink:href="#mount" x="11.5" y="1.5"/>
@@ -328,31 +338,173 @@
           <use xlink:href="#mount" x="23.5" y="14.5"/>
         </g>
         <g id="castles">
+          <use xlink:href="#fort" x="-5" y="4" color="#919696" fill="#dce1dd"/>
           <use xlink:href="#fort" x="4" y="6" color="#c84939" fill="#f5c7c0"/>
           <use xlink:href="#fort" x="19" y="3" color="#c84939" fill="#f5c7c0"/>
           <use xlink:href="#fort" x="21" y="11" color="#326db4" fill="#c0d7f2"/>
         </g>
-
         <use xlink:href="#detachment" x="8.5" y="8.5" color="#c84939"/>
         <use xlink:href="#detachment" x="21.5" y="9.5" color="#326db4"/>
         <g class="glyph" color="#536260" transform="translate(2.15 8.16) scale(.025)"><use xlink:href="#temple"/></g>
+      </g>
+    </g>
+    <rect x="16" y="16" width="1040" height="600" fill="none" stroke="#30474a" stroke-width="2"/>
+    <!-- Пиктограммы и числа поверх карты без рамки, фона и разделителей. -->
+    <g id="status" transform="translate(616 16)" class="counter" filter="url(#contrast)" pointer-events="none">
+      <g id="round">
+        <title>Текущий раунд</title>
+        <use xlink:href="#hourglass" x="24" y="20"/>
+        <text x="53" y="27">12</text>
+      </g>
+      <g id="finances">
+        <g id="treasury">
+          <title>Казна</title>
+          <use xlink:href="#coins" x="99" y="20"/>
+          <text x="137" y="27">1000</text>
+        </g>
+        <g id="taxes">
+          <title>Ожидаемые налоги</title>
+          <use xlink:href="#tax-castle" x="181" y="20"/>
+          <text x="222" y="27">+105</text>
+        </g>
+        <g id="wages">
+          <title>Жалование войскам</title>
+          <use xlink:href="#pay-helmet" x="277" y="20"/>
+          <text x="314" y="27">−90</text>
+        </g>
+        <g id="net">
+          <title>Баланс за раунд</title>
+          <use xlink:href="#balance" x="368" y="20"/>
+          <text x="409" y="27" style="fill:#1c634d">+15</text>
+        </g>
+      </g>
+    </g>
   </g>
-</g>
-<g transform="translate(335 149)" id="window">
-  <path d="M0 0H530V152H281L265 169L249 152H0Z" fill="#fffdf6" stroke="#233e40" stroke-width="3" stroke-linejoin="round"/>
-  <rect x="1.5" y="1.5" width="132.5" height="149" fill="#eef2ec"/>
-  <path d="M134 1.5V150.5" stroke="#b4c3b9" stroke-width="1.5"/>
-  <use xlink:href="#knight" transform="translate(67 76) scale(2.08) translate(-24 -20)" color="#c84939" fill="#f5c7c0"/>
-  <text x="332" y="50" text-anchor="middle" font-size="23" font-weight="700">Рыцарь просится на службу</text>
-  <g id="decline" transform="translate(157 74)">
-    <rect width="152" height="54" rx="6" fill="#f1f3ea" stroke="#8ca39c" stroke-width="1.5"/>
-    <text x="76" y="34" font-size="20" font-weight="700" text-anchor="middle">Отказаться</text>
+
+  <!-- Справа миникарта 64 × 64. В режиме владельцев показаны 16 замков. -->
+  <g id="minimap">
+    <title>Карта мира, 64 × 64 клетки</title>
+    <rect class="panel" x="1072" y="16" width="352" height="448"/>
+    <g clip-path="url(#mini)">
+      <g transform="translate(1171 142.5) scale(5.5)">
+        <use xlink:href="#landscape"/>
+        <use xlink:href="#ways" stroke="#bfa675" stroke-width=".33"/>
+        <g color="#919696">
+          <use xlink:href="#cityMark" x="-3" y="-13"/>
+          <use xlink:href="#cityMark" x="10" y="-11"/>
+          <use xlink:href="#cityMark" x="2" y="-3"/>
+          <use xlink:href="#cityMark" x="38" y="-6"/>
+          <use xlink:href="#cityMark" x="33" y="1"/>
+          <use xlink:href="#cityMark" x="27" y="29"/>
+          <use xlink:href="#cityMark" x="14" y="28"/>
+          <use xlink:href="#cityMark" x="-10" y="21"/>
+          <use xlink:href="#cityMark" x="-5" y="4"/>
+          <use xlink:href="#cityMark" x="20" y="21"/>
+        </g>
+        <g color="#c84939">
+          <use xlink:href="#cityMark" x="4" y="6"/>
+          <use xlink:href="#cityMark" x="19" y="3"/>
+          <use xlink:href="#cityMark" x="-9" y="-6"/>
+        </g>
+        <g color="#326db4">
+          <use xlink:href="#cityMark" x="21" y="11"/>
+          <use xlink:href="#cityMark" x="31" y="-14"/>
+          <use xlink:href="#cityMark" x="36" y="12"/>
+        </g>
+      </g>
+    </g>
+    <rect x="1072" y="16" width="352" height="352" stroke="#30474a" fill="none" stroke-width="2"/>
+    <rect x="1127" y="139.75" width="143" height="82.5" fill="none" stroke="#fffefa" stroke-width="6"/>
+    <rect id="viewport" x="1127" y="139.75" width="143" height="82.5" fill="none" stroke="#243e43" stroke-width="2.5"/>
+    <g id="modes" transform="translate(1088 391)" color="#30494e">
+      <g><title>Владельцы замков</title>
+        <rect width="50" height="50" rx="5" fill="#28594f"/>
+        <use xlink:href="#flag" x="11" y="11" color="#fffdf6"/>
+      </g>
+      <g fill="#f2f2e9" stroke="#9baea9" stroke-width="1">
+        <rect id="key" x="54" width="50" height="50" rx="5"/>
+        <use xlink:href="#key" x="54"/><use xlink:href="#key" x="108"/>
+        <use xlink:href="#key" x="162"/><use xlink:href="#key" x="216"/>
+      </g>
+      <use xlink:href="#hammer" x="65" y="11"><title>Производство</title></use>
+      <use xlink:href="#forces" x="119" y="11"><title>Все отряды</title></use>
+      <use xlink:href="#temple" x="173" y="11"><title>Руины, библиотеки и храмы</title></use>
+      <use xlink:href="#shield" x="227" y="11"><title>Только свои отряды</title></use>
+      <use xlink:href="#sack" x="281" y="11"><title>Мешки</title></use>
+    </g>
   </g>
-  <g id="hire" transform="translate(323 74)" aria-label="Нанять за 750 золотых">
-    <rect width="184" height="54" rx="6" fill="#27594f"/>
-    <text x="55" y="34" font-size="20" font-weight="700" text-anchor="middle" style="fill:#fffdf6">Нанять</text>
-    <use xlink:href="#coins" transform="translate(111 27) scale(1.12)"/>
-    <text x="149" y="34" font-size="20" font-weight="700" text-anchor="middle" style="fill:#fffdf6">750</text>
+
+  <!-- Вариант расположения команд под миникартой. -->
+  <g id="commands" transform="translate(1072 480)" class="command">
+    <rect class="panel" width="352" height="314"/>
+    <g id="go" transform="translate(16 16)">
+      <rect width="320" height="60" rx="6" fill="#28594f"/>
+      <g transform="translate(113 30)" fill="#fffdf6">
+        <circle r="2.3"/><circle cx="8" r="2.3"/>
+        <path d="M16 0H32M24-8L32 0 24 8" fill="none" stroke="#fffdf6" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+      </g>
+      <text x="157" y="37" font-size="21" style="fill:#fffdf6">Идти</text>
+    </g>
+    <g id="cancel-order" transform="translate(16 88)">
+      <rect class="key-face" width="320" height="56" rx="6"/>
+      <g transform="translate(54 17)" stroke-width="2.4" stroke-linecap="round" fill="none">
+        <circle cx="3" cy="18" r="3" stroke="#375556"/>
+        <path d="M8 18H19Q24 18 24 13M3 15V9" stroke="#375556" stroke-dasharray="1 5"/>
+        <path d="M18 0L28 10M18 10L28 0" stroke="#9e4534"/>
+      </g>
+      <text x="93" y="35">Отменить задание</text>
+    </g>
+    <g id="knights" transform="translate(16 156)">
+      <rect class="key-face" width="155" height="56" rx="6"/>
+      <use xlink:href="#knight" transform="translate(14 12) scale(.76)" color="#c84939" fill="#f5c7c0"/>
+      <text x="57" y="35">Рыцари</text>
+    </g>
+    <g id="dismiss" transform="translate(181 156)">
+      <rect class="key-face" width="155" height="56" rx="6"/>
+      <g transform="translate(17 14)" class="glyph" color="#375556">
+        <circle cx="9" cy="8" r="5"/>
+        <path d="M1 25v-3a8 7 0 0 1 16 0v3Z"/>
+        <path d="M19 12h9" color="#9e4534" stroke-width="3"/>
+      </g>
+      <text x="55" y="35">Уволить</text>
+    </g>
+    <path class="rule" d="M16 227H336"/>
+    <g id="end-turn" transform="translate(16 242)">
+      <rect width="320" height="56" rx="6" fill="#f6ebce" stroke="#ae9154" stroke-width="1.4"/>
+      <path d="M87 28H105M98 21L105 28 98 35M112 18V38" stroke="#634f2d" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      <text x="125" y="35" style="fill:#563f21">Конец хода</text>
+    </g>
   </g>
-</g>
+
+  <!-- В начале хода отряд ещё не выбран. -->
+  <g id="stack" transform="translate(16 632)" fill="#f1f3ea" stroke="#b8c7bd" stroke-width="1.5">
+    <rect id="slot" width="123" height="162" rx="6"/>
+    <use xlink:href="#slot" x="131"/>
+    <use xlink:href="#slot" x="262"/>
+    <use xlink:href="#slot" x="393"/>
+    <use xlink:href="#slot" x="524"/>
+    <use xlink:href="#slot" x="655"/>
+    <use xlink:href="#slot" x="786"/>
+    <use xlink:href="#slot" x="917"/>
+  </g>
+
+  <!-- Один слой над фоном и всеми неактивными панелями. -->
+  <rect id="backdrop" width="1440" height="810" fill="#ffffff" opacity="0.10"/>
+  <g transform="translate(271 97)" id="window">
+    <path d="M0 0H530V152H281L265 169L249 152H0Z" fill="#fffdf6" stroke="#233e40" stroke-width="3" stroke-linejoin="round"/>
+    <rect x="1.5" y="1.5" width="132.5" height="149" fill="#eef2ec"/>
+    <path d="M134 1.5V150.5" stroke="#b4c3b9" stroke-width="1.5"/>
+    <use xlink:href="#knight" transform="translate(67 76) scale(2.08) translate(-24 -20)" color="#c84939" fill="#f5c7c0"/>
+    <text x="332" y="50" text-anchor="middle" font-size="23" font-weight="700">Рыцарь просится на службу</text>
+    <g id="decline" transform="translate(157 74)">
+      <rect width="152" height="54" rx="6" fill="#f1f3ea" stroke="#8ca39c" stroke-width="1.5"/>
+      <text x="76" y="34" font-size="20" font-weight="700" text-anchor="middle">Отказаться</text>
+    </g>
+    <g id="hire" transform="translate(323 74)" aria-label="Нанять за 750 золотых">
+      <rect width="184" height="54" rx="6" fill="#27594f"/>
+      <text x="55" y="34" font-size="20" font-weight="700" text-anchor="middle" style="fill:#fffdf6">Нанять</text>
+      <use xlink:href="#coins" transform="translate(111 27) scale(1.12)"/>
+      <text x="149" y="34" font-size="20" font-weight="700" text-anchor="middle" style="fill:#fffdf6">750</text>
+    </g>
+  </g>
 </svg>
