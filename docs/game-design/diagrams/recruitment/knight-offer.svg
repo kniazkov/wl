@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="760" viewBox="0 0 1200 760" role="img" aria-labelledby="title desc">
-<title id="title">Предложение нанять рыцаря</title>
-<desc id="desc">В начале раунда рыцарь предлагает поступить на службу за 750 золотых. Игрок может отказаться или нанять рыцаря. До оплаты свита скрыта.</desc>
+<title id="title">Замок найма до оплаты</title>
+<desc id="desc">Игра уже выбрала замок и показала его в центре карты. Над замком видно предложение нанять рыцаря за 750 золотых. Свита пока скрыта.</desc>
 <style>
     text { font-family: "Arial", "Liberation Sans", sans-serif; fill: #233a40; }
     .counter { font-size: 20px; font-weight: bold; text-anchor: middle; }
@@ -284,17 +284,17 @@
     <path d="M18 14L22 10 26 14 22 18Z" fill="#ffe3a1" stroke="none"/>
   </g>
 </defs>
-<g transform="translate(-96 -31) scale(1.3)"><g clip-path="url(#view)">
-      <g transform="translate(16 16) scale(40)">
-        <use xlink:href="#landscape"/>
-        <use xlink:href="#ocean" fill="url(#ripples)"/>
-        <use xlink:href="#ways" stroke="#bfaa78" stroke-width=".33"/>
-        <use xlink:href="#ways" stroke="#f7e1ad" stroke-width=".23"/>
-        <use xlink:href="#bridge" x="13.5" y="8.5"/>
-      </g>
-      <rect width="1040" height="600" fill="url(#grid)" transform="translate(16 16)"/>
-      <g transform="translate(16 16) scale(40)">
-        <g id="forest">
+<g id="map" transform="translate(340 16) scale(1.3)">
+  <g transform="scale(40)">
+    <use xlink:href="#landscape"/>
+    <use xlink:href="#ocean" fill="url(#ripples)"/>
+    <use xlink:href="#ways" stroke="#bfaa78" stroke-width=".33"/>
+    <use xlink:href="#ways" stroke="#f7e1ad" stroke-width=".23"/>
+    <use xlink:href="#bridge" x="13.5" y="8.5"/>
+  </g>
+  <rect x="-320" y="-40" width="1080" height="680" fill="url(#grid)"/>
+  <g transform="scale(40)">
+    <g id="forest">
           <use xlink:href="#trees" x="3.5" y="2.5"/><use xlink:href="#pine" x="4.5" y="2.5"/>
           <use xlink:href="#grove" x="5" y="2"/>
           <use xlink:href="#grove" x="7" y="2"/><use xlink:href="#trees" x="4.5" y="3.5"/>
@@ -333,15 +333,13 @@
           <use xlink:href="#fort" x="21" y="11" color="#326db4" fill="#c0d7f2"/>
         </g>
 
-
         <use xlink:href="#detachment" x="8.5" y="8.5" color="#c84939"/>
         <use xlink:href="#detachment" x="21.5" y="9.5" color="#326db4"/>
         <g class="glyph" color="#536260" transform="translate(2.15 8.16) scale(.025)"><use xlink:href="#temple"/></g>
-      </g>
-    </g>
-    </g><rect x="0" y="0" width="1200" height="760" fill="#102d32" stroke="none" stroke-width="0" rx="0" opacity=".56"/>
-<g transform="translate(335 304)" id="window">
-  <rect width="530" height="152" fill="#fffdf6" stroke="#233e40" stroke-width="3"/>
+  </g>
+</g>
+<g transform="translate(335 149)" id="window">
+  <path d="M0 0H530V152H281L265 169L249 152H0Z" fill="#fffdf6" stroke="#233e40" stroke-width="3" stroke-linejoin="round"/>
   <rect x="1.5" y="1.5" width="132.5" height="149" fill="#eef2ec"/>
   <path d="M134 1.5V150.5" stroke="#b4c3b9" stroke-width="1.5"/>
   <use xlink:href="#knight" transform="translate(67 76) scale(2.08) translate(-24 -20)" color="#c84939" fill="#f5c7c0"/>
