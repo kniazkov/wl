@@ -19,9 +19,20 @@
 `WorldState`. Интерфейс и ИИ получают общую карту и [снимок доступных своей стороне данных](../game-design/ai-execution.md#неизменяемые-версии-графа).
 Из карты нельзя получить ссылку на полное состояние партии.
 
+## Координаты клетки
+
+[Cell](../../src/main/java/com/kniazkov/war/core/map/Cell.java) — неизменяемая запись `record Cell(int x, int y)`.
+Клетка `(0, 0)` находится в левом верхнем углу. Номер столбца `x` растёт вправо, номер строки `y` — вниз.
+Публичные методы принимают `Cell`. Внутри алгоритма поиска пути можно использовать целочисленные индексы.
+
+Координаты сами по себе не привязаны к размеру карты. Например, для `new Cell(64, 0)` метод
+`map.contains(cell)` вернёт `false` на карте 64 × 64 и `true` на карте 128 × 128.
+Чтение любого слоя за границей карты приводит к `IndexOutOfBoundsException`.
+
 ## Слои WorldMap
 
-Интерфейс `WorldMap` даёт доступ к свойствам клетки. Реализация хранит четыре одномерных массива
+Интерфейс [WorldMap](../../src/main/java/com/kniazkov/war/core/map/WorldMap.java) даёт доступ к свойствам клетки.
+[LayeredWorldMap](../../src/main/java/com/kniazkov/war/core/setup/map/LayeredWorldMap.java) хранит четыре одномерных массива
 длиной `size * size` каждый. У одной клетки во всех слоях одинаковый индекс. Выделять отдельный объект
 на каждую клетку при создании карты не требуется.
 
@@ -46,6 +57,49 @@
 | 256 × 256 | 0–65 535 | 64 КиБ |
 
 В оценку входят только элементы одного массива `byte[]`. Для массива ссылок расчёт зависит от размера ссылки.
+
+## Создание карты
+
+[WorldMapBuilder](../../src/main/java/com/kniazkov/war/core/setup/map/WorldMapBuilder.java) принадлежит одной задаче генерации
+или загрузки. Вначале все клетки заняты равниной. Метод `build()` копирует четыре массива.
+Дальнейшие изменения построителя не влияют на уже созданные карты.
+
+```java
+Cell forest = new Cell(7, 9);
+Cell river = new Cell(8, 9);
+Cell ruins = new Cell(15, 9);
+WorldMap map = new WorldMapBuilder(64)
+        .terrain(forest, Terrain.FOREST).road(forest)
+        .terrain(river, Terrain.RIVER).bridge(river)
+        .place(new MapObject(MapObject.Type.CASTLE, new Cell(10, 8)))
+        .place(new MapObject(MapObject.Type.RUINS, ruins))
+        .build();
+Terrain terrain = map.terrain(forest);
+```
+
+Здесь `terrain` равен `Terrain.FOREST`. На клетке `river` одновременно есть река, дорога и мост.
+Вызовы `map.objectAt(new Cell(10, 8))` и `map.objectAt(new Cell(11, 9))` возвращают одно и то же описание замка.
+Построитель проверяет границы и пересечения до размещения объекта. Если замок не помещается,
+все четыре клетки остаются без изменений.
+
+При сборке проверяем совместимость слоёв в каждой клетке. Дорога не проходит через горы или объект,
+по воде она может идти только по мосту через реку. Длину пролёта, берега и связность маршрутов
+проверяет [генератор](../game-design/landscape.md#места-для-мостов).
+
+## Изменение состояния партии
+
+В [WorldState](../../src/main/java/com/kniazkov/war/engine/state/WorldState.java) первым реализован учёт
+[взятых руин](../game-design/ruins.md#взятие-руин). Продолжим пример с той же картой.
+
+```java
+WorldState before = new WorldState(map);
+WorldState after = before.withRuinsTaken(ruins);
+```
+
+После победы `after.ruinsTaken(ruins)` возвращает `true`, а `before.ruinsTaken(ruins)` по-прежнему
+возвращает `false`. Обе позиции используют один экземпляр карты. Повторное взятие тех же руин
+в позиции `after` отклоняется. При поражении отметка о взятии не ставится.
+Расчёт поединка и выдача награды в этот переход не входят.
 
 ## Требования к модели
 
