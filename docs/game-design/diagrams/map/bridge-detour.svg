@@ -1,0 +1,152 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1140" height="578" viewBox="0 0 1140 578" role="img" aria-labelledby="title description">
+<title id="title">Когда одного стека достаточно для обороны моста</title>
+<desc id="description">Два участка по 13 на 9 клеток. Слева горы примыкают к реке стороной и обхода занятого моста нет. Справа хребет сдвинут на клетку влево. Диагональный обход через клетки (6, 5) и (7, 4) стоит 15 очков движения.</desc>
+<rect width="1140" height="578" fill="#faf9f2"/>
+<g font-family="DejaVu Sans, sans-serif">
+<text x="31" y="39" font-size="24" text-anchor="start" font-weight="700" fill="#18394a">Можно ли обойти занятый мост?</text>
+<path d="M32 63H1108" stroke="#cfd5cc" fill="none" stroke-width="1" />
+<path d="M556 31H594" stroke="#aa682c" fill="none" stroke-width="9" />
+<text x="606" y="37" font-size="16" text-anchor="start" font-weight="400" fill="#18394a">Дорога</text>
+<circle cx="729" cy="31" r="11" fill="#a3342d"/><path d="M724 26l10 10m0-10l-10 10" stroke="white" stroke-width="2.5"/>
+<text x="749" y="37" font-size="16" text-anchor="start" font-weight="400" fill="#18394a">Стек на мосту</text>
+<path d="M940 31H977" stroke="#006c61" fill="none" stroke-width="5" stroke-dasharray="9 4"/>
+<text x="987" y="37" font-size="16" text-anchor="start" font-weight="400" fill="#18394a">Обход</text>
+<g transform="translate(48 147)">
+<text x="247" y="-44" font-size="21" text-anchor="middle" font-weight="700" fill="#18394a">Хребет упирается в реку</text>
+<text x="19" y="-10" font-size="14" text-anchor="middle" font-weight="400" fill="#566862">1</text>
+<text x="57" y="-10" font-size="14" text-anchor="middle" font-weight="400" fill="#566862">2</text>
+<text x="95" y="-10" font-size="14" text-anchor="middle" font-weight="400" fill="#566862">3</text>
+<text x="133" y="-10" font-size="14" text-anchor="middle" font-weight="400" fill="#566862">4</text>
+<text x="171" y="-10" font-size="14" text-anchor="middle" font-weight="400" fill="#566862">5</text>
+<text x="209" y="-10" font-size="14" text-anchor="middle" font-weight="400" fill="#566862">6</text>
+<text x="247" y="-10" font-size="14" text-anchor="middle" font-weight="400" fill="#566862">7</text>
+<text x="285" y="-10" font-size="14" text-anchor="middle" font-weight="400" fill="#566862">8</text>
+<text x="323" y="-10" font-size="14" text-anchor="middle" font-weight="400" fill="#566862">9</text>
+<text x="361" y="-10" font-size="14" text-anchor="middle" font-weight="400" fill="#566862">10</text>
+<text x="399" y="-10" font-size="14" text-anchor="middle" font-weight="400" fill="#566862">11</text>
+<text x="437" y="-10" font-size="14" text-anchor="middle" font-weight="400" fill="#566862">12</text>
+<text x="475" y="-10" font-size="14" text-anchor="middle" font-weight="400" fill="#566862">13</text>
+<text x="-15" y="24" font-size="14" text-anchor="middle" font-weight="400" fill="#566862">1</text>
+<text x="-15" y="62" font-size="14" text-anchor="middle" font-weight="400" fill="#566862">2</text>
+<text x="-15" y="100" font-size="14" text-anchor="middle" font-weight="400" fill="#566862">3</text>
+<text x="-15" y="138" font-size="14" text-anchor="middle" font-weight="400" fill="#566862">4</text>
+<text x="-15" y="176" font-size="14" text-anchor="middle" font-weight="400" fill="#566862">5</text>
+<text x="-15" y="214" font-size="14" text-anchor="middle" font-weight="400" fill="#566862">6</text>
+<text x="-15" y="252" font-size="14" text-anchor="middle" font-weight="400" fill="#566862">7</text>
+<text x="-15" y="290" font-size="14" text-anchor="middle" font-weight="400" fill="#566862">8</text>
+<text x="-15" y="328" font-size="14" text-anchor="middle" font-weight="400" fill="#566862">9</text>
+<rect x="0" y="0" width="494" height="342" fill="#ede3b8" />
+<rect x="228" y="152" width="38" height="190" fill="#3784aa" />
+<rect x="228" y="0" width="38" height="152" fill="#849294" />
+<g transform="translate(247 19)">
+<path d="M-16 13L-2-14L15 13Z" fill="#425963"/><path d="M-2-14L5-3L0-5L-3-1L-5-5L-9-1Z" fill="#faf9f2"/>
+</g>
+<g transform="translate(247 57)">
+<path d="M-16 13L-2-14L15 13Z" fill="#425963"/><path d="M-2-14L5-3L0-5L-3-1L-5-5L-9-1Z" fill="#faf9f2"/>
+</g>
+<g transform="translate(247 95)">
+<path d="M-16 13L-2-14L15 13Z" fill="#425963"/><path d="M-2-14L5-3L0-5L-3-1L-5-5L-9-1Z" fill="#faf9f2"/>
+</g>
+<g transform="translate(247 133)">
+<path d="M-16 13L-2-14L15 13Z" fill="#425963"/><path d="M-2-14L5-3L0-5L-3-1L-5-5L-9-1Z" fill="#faf9f2"/>
+</g>
+<path d="M234 168q6 -5 13 0t13 0m-26 8q6 -5 13 0t13 0" stroke="#9cd4e5" fill="none" stroke-width="1.8" />
+<path d="M234 206q6 -5 13 0t13 0m-26 8q6 -5 13 0t13 0" stroke="#9cd4e5" fill="none" stroke-width="1.8" />
+<path d="M234 282q6 -5 13 0t13 0m-26 8q6 -5 13 0t13 0" stroke="#9cd4e5" fill="none" stroke-width="1.8" />
+<path d="M234 320q6 -5 13 0t13 0m-26 8q6 -5 13 0t13 0" stroke="#9cd4e5" fill="none" stroke-width="1.8" />
+<path d="M57 247H437" stroke="#aa682c" fill="none" stroke-width="13" stroke-linecap="round"/>
+<path d="M57 247H437" stroke="#eab769" fill="none" stroke-width="7" />
+<path d="M38 0v342M76 0v342M114 0v342M152 0v342M190 0v342M228 0v342M266 0v342M304 0v342M342 0v342M380 0v342M418 0v342M456 0v342M0 38h494M0 76h494M0 114h494M0 152h494M0 190h494M0 228h494M0 266h494M0 304h494" stroke="#375767" fill="none" stroke-width="1" opacity="0.28"/>
+<rect x="0" y="0" width="494" height="342" fill="none" stroke="#375767" stroke-width="1.5"/>
+<rect x="227" y="232" width="40" height="30" fill="#f3d09a" stroke="#824813" stroke-width="2"/>
+<path d="M232 233v28" stroke="#824813" fill="none" stroke-width="1.1" />
+<path d="M238 233v28" stroke="#824813" fill="none" stroke-width="1.1" />
+<path d="M244 233v28" stroke="#824813" fill="none" stroke-width="1.1" />
+<path d="M250 233v28" stroke="#824813" fill="none" stroke-width="1.1" />
+<path d="M256 233v28" stroke="#824813" fill="none" stroke-width="1.1" />
+<path d="M262 233v28" stroke="#824813" fill="none" stroke-width="1.1" />
+<circle cx="247" cy="247" r="13.7" fill="#a3342d"/><path d="M241 241l12 12m0-12l-12 12" stroke="white" stroke-width="3"/>
+<circle cx="57" cy="247" r="15" fill="#18394a"/>
+<text x="57" y="253" font-size="18" text-anchor="middle" font-weight="700" fill="#ffffff">А</text>
+<circle cx="437" cy="247" r="15" fill="#18394a"/>
+<text x="437" y="253" font-size="18" text-anchor="middle" font-weight="700" fill="#ffffff">Б</text>
+<text x="247" y="376" font-size="20" text-anchor="middle" font-weight="700" fill="#953128">Сухопутного обхода нет</text>
+<text x="247" y="402" font-size="16" text-anchor="middle" font-weight="400" fill="#375767">Чтобы пройти по суше, придётся вступить в бой.</text>
+</g>
+<g transform="translate(612 147)">
+<text x="247" y="-44" font-size="21" text-anchor="middle" font-weight="700" fill="#18394a">Хребет сдвинут на клетку</text>
+<text x="19" y="-10" font-size="14" text-anchor="middle" font-weight="400" fill="#566862">1</text>
+<text x="57" y="-10" font-size="14" text-anchor="middle" font-weight="400" fill="#566862">2</text>
+<text x="95" y="-10" font-size="14" text-anchor="middle" font-weight="400" fill="#566862">3</text>
+<text x="133" y="-10" font-size="14" text-anchor="middle" font-weight="400" fill="#566862">4</text>
+<text x="171" y="-10" font-size="14" text-anchor="middle" font-weight="400" fill="#566862">5</text>
+<text x="209" y="-10" font-size="14" text-anchor="middle" font-weight="400" fill="#566862">6</text>
+<text x="247" y="-10" font-size="14" text-anchor="middle" font-weight="400" fill="#566862">7</text>
+<text x="285" y="-10" font-size="14" text-anchor="middle" font-weight="400" fill="#566862">8</text>
+<text x="323" y="-10" font-size="14" text-anchor="middle" font-weight="400" fill="#566862">9</text>
+<text x="361" y="-10" font-size="14" text-anchor="middle" font-weight="400" fill="#566862">10</text>
+<text x="399" y="-10" font-size="14" text-anchor="middle" font-weight="400" fill="#566862">11</text>
+<text x="437" y="-10" font-size="14" text-anchor="middle" font-weight="400" fill="#566862">12</text>
+<text x="475" y="-10" font-size="14" text-anchor="middle" font-weight="400" fill="#566862">13</text>
+<text x="-15" y="24" font-size="14" text-anchor="middle" font-weight="400" fill="#566862">1</text>
+<text x="-15" y="62" font-size="14" text-anchor="middle" font-weight="400" fill="#566862">2</text>
+<text x="-15" y="100" font-size="14" text-anchor="middle" font-weight="400" fill="#566862">3</text>
+<text x="-15" y="138" font-size="14" text-anchor="middle" font-weight="400" fill="#566862">4</text>
+<text x="-15" y="176" font-size="14" text-anchor="middle" font-weight="400" fill="#566862">5</text>
+<text x="-15" y="214" font-size="14" text-anchor="middle" font-weight="400" fill="#566862">6</text>
+<text x="-15" y="252" font-size="14" text-anchor="middle" font-weight="400" fill="#566862">7</text>
+<text x="-15" y="290" font-size="14" text-anchor="middle" font-weight="400" fill="#566862">8</text>
+<text x="-15" y="328" font-size="14" text-anchor="middle" font-weight="400" fill="#566862">9</text>
+<rect x="0" y="0" width="494" height="342" fill="#ede3b8" />
+<rect x="228" y="152" width="38" height="190" fill="#3784aa" />
+<rect x="190" y="0" width="38" height="152" fill="#849294" />
+<g transform="translate(209 19)">
+<path d="M-16 13L-2-14L15 13Z" fill="#425963"/><path d="M-2-14L5-3L0-5L-3-1L-5-5L-9-1Z" fill="#faf9f2"/>
+</g>
+<g transform="translate(209 57)">
+<path d="M-16 13L-2-14L15 13Z" fill="#425963"/><path d="M-2-14L5-3L0-5L-3-1L-5-5L-9-1Z" fill="#faf9f2"/>
+</g>
+<g transform="translate(209 95)">
+<path d="M-16 13L-2-14L15 13Z" fill="#425963"/><path d="M-2-14L5-3L0-5L-3-1L-5-5L-9-1Z" fill="#faf9f2"/>
+</g>
+<g transform="translate(209 133)">
+<path d="M-16 13L-2-14L15 13Z" fill="#425963"/><path d="M-2-14L5-3L0-5L-3-1L-5-5L-9-1Z" fill="#faf9f2"/>
+</g>
+<path d="M234 168q6 -5 13 0t13 0m-26 8q6 -5 13 0t13 0" stroke="#9cd4e5" fill="none" stroke-width="1.8" />
+<path d="M234 206q6 -5 13 0t13 0m-26 8q6 -5 13 0t13 0" stroke="#9cd4e5" fill="none" stroke-width="1.8" />
+<path d="M234 282q6 -5 13 0t13 0m-26 8q6 -5 13 0t13 0" stroke="#9cd4e5" fill="none" stroke-width="1.8" />
+<path d="M234 320q6 -5 13 0t13 0m-26 8q6 -5 13 0t13 0" stroke="#9cd4e5" fill="none" stroke-width="1.8" />
+<path d="M57 247H437" stroke="#aa682c" fill="none" stroke-width="13" stroke-linecap="round"/>
+<path d="M57 247H437" stroke="#eab769" fill="none" stroke-width="7" />
+<path d="M38 0v342M76 0v342M114 0v342M152 0v342M190 0v342M228 0v342M266 0v342M304 0v342M342 0v342M380 0v342M418 0v342M456 0v342M0 38h494M0 76h494M0 114h494M0 152h494M0 190h494M0 228h494M0 266h494M0 304h494" stroke="#375767" fill="none" stroke-width="1" opacity="0.28"/>
+<rect x="0" y="0" width="494" height="342" fill="none" stroke="#375767" stroke-width="1.5"/>
+<rect x="227" y="232" width="40" height="30" fill="#f3d09a" stroke="#824813" stroke-width="2"/>
+<path d="M232 233v28" stroke="#824813" fill="none" stroke-width="1.1" />
+<path d="M238 233v28" stroke="#824813" fill="none" stroke-width="1.1" />
+<path d="M244 233v28" stroke="#824813" fill="none" stroke-width="1.1" />
+<path d="M250 233v28" stroke="#824813" fill="none" stroke-width="1.1" />
+<path d="M256 233v28" stroke="#824813" fill="none" stroke-width="1.1" />
+<path d="M262 233v28" stroke="#824813" fill="none" stroke-width="1.1" />
+<circle cx="247" cy="247" r="13.7" fill="#a3342d"/><path d="M241 241l12 12m0-12l-12 12" stroke="white" stroke-width="3"/>
+<path d="M57 247L95 247L133 247L171 209L209 171L247 133L285 171L323 209L361 247L399 247L437 247" stroke="#fffdf4" fill="none" stroke-width="9" stroke-linejoin="round"/>
+<path d="M57 247L95 247L133 247L171 209L209 171L247 133L285 171L323 209L361 247L399 247L437 247" stroke="#006c61" fill="none" stroke-width="5" stroke-dasharray="10 4" stroke-linejoin="round"/>
+<circle cx="95" cy="247" r="4.3" fill="#006c61"/>
+<circle cx="133" cy="247" r="4.3" fill="#006c61"/>
+<circle cx="171" cy="209" r="4.3" fill="#006c61"/>
+<circle cx="209" cy="171" r="4.3" fill="#006c61"/>
+<circle cx="247" cy="133" r="4.3" fill="#006c61"/>
+<circle cx="285" cy="171" r="4.3" fill="#006c61"/>
+<circle cx="323" cy="209" r="4.3" fill="#006c61"/>
+<circle cx="361" cy="247" r="4.3" fill="#006c61"/>
+<circle cx="399" cy="247" r="4.3" fill="#006c61"/>
+<circle cx="209" cy="171" r="10" stroke="#006c61" stroke-width="3" fill="none"/>
+<circle cx="247" cy="133" r="10" stroke="#006c61" stroke-width="3" fill="none"/>
+<circle cx="57" cy="247" r="15" fill="#18394a"/>
+<text x="57" y="253" font-size="18" text-anchor="middle" font-weight="700" fill="#ffffff">А</text>
+<circle cx="437" cy="247" r="15" fill="#18394a"/>
+<text x="437" y="253" font-size="18" text-anchor="middle" font-weight="700" fill="#ffffff">Б</text>
+<text x="247" y="376" font-size="20" text-anchor="middle" font-weight="700" fill="#006c61">Путь в обход · 15 очков</text>
+<text x="247" y="402" font-size="16" text-anchor="middle" font-weight="400" fill="#375767">Между горой и водой можно пройти по диагонали.</text>
+</g>
+</g>
+</svg>
