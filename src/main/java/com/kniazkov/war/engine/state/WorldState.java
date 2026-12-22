@@ -3,6 +3,7 @@ package com.kniazkov.war.engine.state;
 import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.map.MapObject;
 import com.kniazkov.war.core.map.WorldMap;
+import com.kniazkov.war.core.rules.GameRules;
 import com.kniazkov.war.core.unit.UnitId;
 import java.util.HashSet;
 import java.util.Objects;
@@ -23,7 +24,7 @@ public final class WorldState {
      * @throws NullPointerException если карта не задана
      */
     public WorldState(WorldMap map) {
-        this(map, new WorldSnapshot(new UnitId(1), Set.of()));
+        this(map, new WorldSnapshot(GameRules.current(), new UnitId(1), Set.of()));
     }
 
     private WorldState(WorldMap map, WorldSnapshot snapshot) {
@@ -59,6 +60,15 @@ public final class WorldState {
     }
 
     /**
+     * Возвращает правила, закреплённые за партией при её создании.
+     *
+     * @return версия правил из снимка
+     */
+    public GameRules rules() {
+        return snapshot.rules();
+    }
+
+    /**
      * Возвращает данные позиции для сохранения вместе с остальными данными партии.
      *
      * @return неизменяемый снимок
@@ -76,7 +86,7 @@ public final class WorldState {
     public UnitIdAllocation issueUnitId() {
         UnitId id = snapshot.nextUnitId();
         UnitId next = new UnitId(Math.incrementExact(id.value()));
-        WorldSnapshot updated = new WorldSnapshot(next, snapshot.takenRuins());
+        WorldSnapshot updated = new WorldSnapshot(rules(), next, snapshot.takenRuins());
         return new UnitIdAllocation(id, new WorldState(map, updated));
     }
 
@@ -108,7 +118,7 @@ public final class WorldState {
         }
         Set<Cell> next = new HashSet<>(snapshot.takenRuins());
         next.add(id);
-        return new WorldState(map, new WorldSnapshot(snapshot.nextUnitId(), next));
+        return new WorldState(map, new WorldSnapshot(rules(), snapshot.nextUnitId(), next));
     }
 
     private Cell ruinsId(Cell cell) {
