@@ -1,0 +1,510 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1440" height="810" viewBox="0 0 1440 810" role="img" aria-labelledby="title desc">
+<title id="title">Замок найма до оплаты</title>
+<desc id="desc">В центре основной карты виден замок найма. Рыцарь просит 750 золотых. Доступны только кнопки «Отказаться» и «Нанять». Карта, миникарта, финансы и панели слегка осветлены.</desc>
+<style>
+    text { font-family: "Arial", "Liberation Sans", sans-serif; fill: #233a40; }
+    .counter { font-size: 20px; font-weight: bold; text-anchor: middle; }
+    .command { font-size: 19px; font-weight: bold; }
+    .key-face { fill: #f1f3ea; stroke: #8ca39c; stroke-width: 1.4; }
+    .unit { fill: #fffdf6; stroke: #30695b; stroke-width: 2.5; }
+    .strength { font-size: 20px; font-weight: bold; text-anchor: end; }
+    .movement { font-size: 34px; font-weight: bold; text-anchor: middle; fill: #245b4f; }
+    .panel { fill: #fffdf6; stroke: #30474a; stroke-width: 2; }
+    .rule { stroke: #bbcac4; stroke-width: 1.5; }
+    .glyph { stroke: currentColor; stroke-linejoin: round; stroke-linecap: round; fill: none; stroke-width: 2.3; }
+    .pict { fill: #fff7de; }
+    .pict, .troop { stroke: #283f44; stroke-width: 2.1; stroke-linejoin: round; stroke-linecap: round; }
+  </style>
+  <defs>
+    <!-- Координаты местности заданы в клетках. Оба вида используют один рельеф. -->
+    <clipPath id="view"><rect x="16" y="16" width="1040" height="600"/></clipPath>
+    <clipPath id="mini"><rect x="1072" y="16" width="352" height="352"/></clipPath>
+    <!-- Тонкий светлый контур повторяет форму цифр и значков поверх рельефа. -->
+    <filter id="contrast" x="-10%" y="-40%" width="120%" height="180%" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="1.25"/>
+      <feComponentTransfer result="halo"><feFuncA type="linear" slope="3.2"/></feComponentTransfer>
+      <feFlood flood-color="#fffdf0"/>
+      <feComposite in2="halo" operator="in"/>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <pattern id="grid" patternUnits="userSpaceOnUse" width="40" height="40">
+      <path d="M0 40V0H40" stroke="#38584d" stroke-width="1.4" stroke-opacity=".29" fill="none"/>
+    </pattern>
+    <pattern id="ripples" patternUnits="userSpaceOnUse" width="2.7" height="1.55">
+      <path d="M.28 .5h.55m.12 0h.11m.42 .77h.83" stroke="#e2f4ee" stroke-width=".055" stroke-linecap="round" opacity=".8"/>
+    </pattern>
+    <g id="ocean">
+      <path d="M-21-26H49V44H-21ZM-21-12L-16-12 -13-9 -9-10 -7-16 -3-18
+        1-17 3-19 9-18 13-20 16-16 16-11 19-9 18-6 20-4
+        20-1 21 0 21 1 22 2 24 2 25 3 25 4 26 5 29 5
+        31 3 29 1 29-2 26-5 27-9 25-11 29-15 34-14 36-16
+        43-13 42-8 39-7 39-3 42 1 41 6 44 7 43 14
+        40 17 37 16 35 18 34 21 31 23 32 26 38 26 40 24
+        42 26 44 34 39 39 33 36 29 39 23 38 19 35 15 36
+        13 32 9 34 4 31 5 27 10 26 11 22 15 20 13 16
+        10 15 8 15 7 14 6 14 5 13 4 13 3 12 3 11 2 10
+        0 10 -1 9 -4 9 -6 12 -10 13 -12 11 -15 14 -19 14Z
+        M-15 21L-11 17 -7 18 -4 16 0 17 2 20 5 22 3 24
+        -2 24 -1 28 1 30 -1 34 -6 32 -9 36 -15 33 -14 28 -17 25Z
+        M19 27L21 25 24 26 25 30 21 32 18 30Z
+        M4-6L6-8 10-7 12-4 10-3 6-3Z" fill-rule="evenodd"/>
+    </g>
+    <g id="landscape">
+      <rect x="-20" y="-25" width="68" height="68" fill="#e7e9c9"/>
+      <!-- Лесные массивы -->
+      <path fill="#bad5af" d="M-13-7l6-1 2 3-1 3-5 2-3-3ZM-4-15l5 1 3 2-3 5-3-1-2-3Z
+        M9-15l4-2 2 2-1 5-3 1-3-3ZM30-10l5-2 3 3-4 6-3-2Z
+        M-9 3l4-3 4 2 0 4-3 2-5-1ZM1-4l3 0 2 3 3 1 1 3-2 2-4 0-2-2Z
+        M14-3h4v3l-1 2h-3l-1-3Z
+        M3 10l2-1 3 1 1 2 2 1-1 3-3-1-4-3Z
+        M15 11l1-2 2-1 2 1v2l-1 2-4 1-1-1Z
+        M23 6l2-1 4 2 2 4-2 2-3-2-3-2Z
+        M33 3l4-1 3 4-3 4-5-1-1-3ZM32 12l5 1-1 3-5 3-2-3Z
+        M16 17l4-1 2 4-5 5-3-2ZM25 20l3-1 2 6-4 2-2-4Z
+        M6 29l7-2 2 3-5 2ZM27 32l3-4 3 2 6 1 1 4-5 1-6-1Z
+        M-13 23l4-3 5 1-1 4-5 2Z"/>
+      <!-- Горные гряды -->
+      <path fill="#d4cbb1" d="M-9-11l9-1 3 4-2 2-5-2-6 1Z
+        M-4 3L0 2 2 4 2 6-2 7-5 6Z
+        M7 0l2-2 3 1 2 4-1 2-3-1-2-2Z
+        M18 17l2-3 4-1 4 1 2 3-2 1-6-1-1 3Z
+        M35-6l4 2-3 6-3-1ZM28 7l4-2 2 4-4 3Z
+        M-11 29l6-3 3 2-1 4-4 1Z"/>
+      <use xlink:href="#ocean" fill="#95ccdb" stroke="#e6d7a7" stroke-width=".32" stroke-linejoin="round"/>
+      <use xlink:href="#ocean" fill="#95ccdb" stroke="#618e94" stroke-width=".045" stroke-linejoin="round"/>
+      <!-- Река и мост через неё -->
+      <path d="M12-2L12 .5 13.5 2 14.5 3 14.5 4.5 13.5 5.5 13.5 9.5 12.5 10.5 12.5 12.5 11.5 13.5 11.5 15 12 16.5"
+            fill="none" stroke="#79b4c5" stroke-width="1" stroke-linejoin="round"/>
+      <path d="M12-2L12 .5 13.5 2 14.5 3 14.5 4.5 13.5 5.5 13.5 9.5 12.5 10.5 12.5 12.5 11.5 13.5 11.5 15 12 16.5"
+            fill="none" stroke="#95ccdb" stroke-width=".87" stroke-linejoin="round"/>
+    </g>
+    <g id="ways" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M-1 7.5H4.5M5.5 7.5H7.5L8.5 8.5H14.5L18.5 4.5H19.5M14.5 8.5H15.5L16.5 7.5H17.5L21.5 11.5M22.5 12.5H27"/>
+    </g>
+    <!-- Условные знаки рельефа и объектов -->
+    <g id="pine" stroke="#345c51" stroke-width=".048" stroke-linejoin="round">
+      <path d="M0 .14v.32" stroke-width=".09"/>
+      <path d="M0-.5l-.25.44h.13l-.22.36h.68L.12-.06h.13Z" fill="#579776"/>
+      <path d="M0-.5v.8h.34L.12-.06h.13Z" stroke="none" fill="#3e7865"/>
+    </g>
+    <g id="trees">
+      <use xlink:href="#pine" transform="translate(-.19 -.08) scale(.86)"/>
+      <use xlink:href="#pine" transform="translate(.19 .12) scale(.79)"/>
+    </g>
+    <g id="grove">
+      <use xlink:href="#trees" x=".5" y=".5"/><use xlink:href="#pine" x="1.5" y=".5"/>
+      <use xlink:href="#pine" x=".5" y="1.5"/><use xlink:href="#trees" x="1.5" y="1.5"/>
+    </g>
+    <g id="mount" stroke="#5e6b62" stroke-width=".04" stroke-linejoin="round">
+      <path d="M-.57.37L-.04-.54.55.37Z" fill="#c3b697"/>
+      <path d="M-.04-.54L.55.37H.07L-.09.15Z" fill="#8b8f7e" stroke="none"/>
+      <path d="M-.04-.54L-.31-.07-.14-.11-.02-.01.08-.14.24-.11Z" fill="#fffbea"/>
+    </g>
+    <g id="ridge">
+      <use xlink:href="#mount" x=".5" y=".5"/><use xlink:href="#mount" x="1.5" y=".5"/>
+      <use xlink:href="#mount" x="1.5" y="1.5"/><use xlink:href="#mount" x="2.5" y="1.5"/>
+    </g>
+    <g id="fort" stroke="#293e42" stroke-width=".055" stroke-linejoin="round">
+      <ellipse cx="1" cy="1.83" rx=".93" ry=".13" fill="#788269" opacity=".34" stroke="none"/>
+      <path d="M1 .09v.9"/>
+      <path d="M1 .09h.79l-.15.17.15.17H1Z" fill="currentColor"/>
+      <path d="M.57 1.39V.62h.18v.14h.16V.62h.18v.14h.16V.62h.18v.77Z"/>
+      <path d="M.13 1.06h1.74v.74H.13Z"/>
+      <path d="M.14 1.24h1.72v.53H.14Z" fill="currentColor" fill-opacity=".22" stroke="none"/>
+      <path d="M.11 1.07h1.78v.17H.11Z" fill="currentColor" stroke="none"/>
+      <path id="tower" d="M.1 1.8V1.2L.03 1.1V.82h.15v.13h.12V.82h.14v.13h.12V.82h.14v.28l-.08.1v.6Z"/>
+      <use xlink:href="#tower" x="1.26"/>
+      <path d="M.81 1.8v-.21a.19.19 0 0 1 .38 0v.21Z" fill="#3b5054"/>
+      <path d="M.36 1.26v.21M1.62 1.26v.21M1 .84v.13" stroke-width=".085"/>
+    </g>
+    <g id="detachment" stroke-linejoin="round">
+      <path d="M-.39-.36Q0-.52.39-.36V.03Q.37.34 0 .49Q-.37.34-.39.03Z" fill="currentColor" stroke="#233a40" stroke-width=".06"/>
+      <path d="M-.24-.25H.24M-.19.13L0-.06.19.13" fill="none" stroke="#fffdf6" stroke-width=".085"/>
+    </g>
+    <g id="dots" stroke="#f9efcd" stroke-width=".04" fill="#273739">
+      <circle id="step" r=".124"/>
+      <use xlink:href="#step" x="1"/><use xlink:href="#step" x="2"/>
+      <use xlink:href="#step" x="3"/><use xlink:href="#step" x="4"/><use xlink:href="#step" x="5"/>
+      <use xlink:href="#step" x="6" y="-1"/><use xlink:href="#step" x="7" y="-2"/>
+      <use xlink:href="#step" x="8" y="-3"/><use xlink:href="#step" x="9" y="-4"/>
+    </g>
+    <g id="cityMark"><rect width="2" height="2" fill="currentColor" stroke="#273e43" stroke-width=".28"/></g>
+    <g id="bridge" stroke="#6a5639" stroke-width=".04" fill="#dbb475">
+      <path d="M-.72-.28H.72V.28H-.72Z"/>
+      <path d="M-.6-.28v.56m.2 0v-.56m.2 0v.56m.2 0v-.56m.2 0v.56m.2 0v-.56m.2 0v.56"/>
+      <path d="M-.8-.3H.8M-.8.3H.8" stroke-width=".08"/>
+    </g>
+    <!-- Пиктограммы режимов миникарты -->
+    <g id="flag" class="glyph">
+      <path d="M4 25h9M8 25V3m0 1h15l-4 5 4 5H8Z"/>
+    </g>
+    <g id="hammer" class="glyph">
+      <path d="M6 7l5-5 12 12-5 5Z M11 12L2 21l4 4 9-9M16 25h10"/>
+    </g>
+    <g id="forces" class="glyph">
+      <circle cx="9" cy="8" r="4"/><circle cx="20" cy="10" r="3.5"/>
+      <path d="M1 24v-3a8 7 0 0 1 16 0v3ZM18 16a7 7 0 0 1 9 7H18"/>
+    </g>
+    <g id="temple" class="glyph">
+      <path d="M1 10l13-8 13 8ZM5 13v9m6-9v9m6-9v9m6-9v9M2 25h24"/>
+    </g>
+    <g id="shield" class="glyph">
+      <path d="M4 5l10-3 10 3v8q0 8-10 13Q4 21 4 13Z M9 13l4 4 7-8"/>
+    </g>
+    <g id="sack" class="glyph">
+      <path d="M11 9L6 3q4 2 8-1 4 3 8 1l-5 6q9 6 8 12-1 5-11 5T3 21Q2 15 11 9ZM8 9h12"/>
+      <circle cx="14" cy="18" r="3"/>
+    </g>
+    <!-- Значки строки раунда и финансов. Начало координат в центре каждого значка. -->
+    <g id="hourglass" fill="#fff9e8" stroke="#213e40" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M-8-11H8M-8 11H8M-6-11V-8Q-6-3 0 0Q6 3 6 8V11H-6V8Q-6 3 0 0Q6-3 6-8V-11Z"/>
+      <path fill="#c18728" stroke="none" d="M-4-6H4L0-2ZM-4 9L0 4 4 9Z"/>
+    </g>
+    <g id="coins" fill="#f1ca6b" stroke="#765321" stroke-width="1.5">
+      <path d="M-11-5V6C-11 12 11 12 11 6V-5Z" fill="#d9a94b"/>
+      <path d="M-11-1.5C-11 4 11 4 11-1.5M-11 2.5C-11 8 11 8 11 2.5" fill="none"/>
+      <ellipse cy="-5.5" rx="11" ry="4.5"/>
+      <path d="M-6-6Q-2-8 4-7" fill="none" stroke="#fff1b2" stroke-linecap="round"/>
+    </g>
+    <g id="tax-castle" stroke="#324e48" stroke-width="1.7" stroke-linejoin="round">
+      <path d="M0-2V-12H8L6-9 8-6H0" fill="#3c8068"/>
+      <path d="M-10 10V0L-11-1V-6H-8V-3H-5V-6H-3V0H3V-6H5V-3H8V-6H11V-1L10 0V10Z" fill="#f1dfb1"/>
+      <path d="M-3 10V6a3 3 0 0 1 6 0v4Z" fill="#435e56"/>
+    </g>
+    <g id="pay-helmet" stroke="#2c4349" stroke-width="1.7" stroke-linejoin="round">
+      <path d="M-4-8Q-4-14 4-11L10-6 3-6Z" fill="#c55340"/>
+      <path d="M-9 1Q-9-8 0-8T9 1L11 7 4 10 0 3H-5V8H-9Z" fill="#9cb5bb"/>
+      <path d="M-11 0H7L4 3H-11Z" fill="#fdf2d4"/>
+    </g>
+    <g id="balance" stroke="#27594e" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M0-10V10M-6 10H6M-9-6H9M-8-6-12 3H-4ZM8-6 4 3H12Z"/>
+      <path d="M-12 3a4 3.5 0 0 0 8 0ZM4 3a4 3.5 0 0 0 8 0Z" fill="#dcb65e"/>
+      <circle cy="-6" r="2.2" fill="#fffdf6"/>
+    </g>
+    <!-- Условные обозначения воинов, 44 × 44 -->
+    <g id="spear" class="troop">
+      <path d="M9 40L32 12" stroke-width="4"/>
+      <path d="M24 14L33 5 41 2 38 12 30 19Z"/>
+      <path d="M21 18l6 5M18 21l6 5"/>
+      <path d="M26 20L11 15 6 19l-2-8 5 1 1-5 16 11Z" fill="currentColor"/>
+    </g>
+    <g id="bow" class="troop">
+      <path d="M8 3Q47 21 8 41Q35 21 8 3Z"/>
+      <path d="M8 3L4 22 8 41M2 22H40M3 18l6 4-6 4" fill="none"/>
+      <path d="M31 18l11 4-11 4Z" fill="currentColor"/>
+    </g>
+    <g id="axe" class="troop">
+      <path d="M9 41L29 4" stroke-width="5"/>
+      <path d="M21 5Q31 19 41 13Q41 26 30 31Q30 21 20 19L17 14Z"/>
+      <path d="M41 13Q38 22 29 26M9 32l6 4M7 36l6 4" fill="none"/>
+      <circle cx="25" cy="13" r="3" fill="currentColor"/>
+    </g>
+    <g id="horse" class="troop">
+      <path d="M8 40V36L20 28 22 22 15 24 10 29 3 24 10 14 15 10 14 3 21 8 26 3 27 9Q39 14 39 40Z"/>
+      <path d="M28 10L21 17Q32 18 33 40H40Q39 14 28 10Z" fill="currentColor"/>
+      <path d="M8 19L15 24M10 29L24 32 33 24" fill="none"/>
+      <circle cx="17" cy="15.5" r="1.25" fill="#273e43"/>
+    </g>
+    <g id="griffin" class="troop">
+      <path d="M16 9L12 3 24 7Q36 8 38 24l3 8-8-2 2 9-10-5-3 7-4-7-9 4L15 24 10 21 4 24Q3 14 11 13Z"/>
+      <path d="M24 8Q35 10 37 24L33 22 31 24Q30 15 24 8Z" fill="currentColor" stroke="none"/>
+      <path d="M13 13Q1 14 4 25L10 21 21 23 15 18Z" fill="#dca85c"/>
+      <path d="M14 10l11 5-4 3m5 6 6 4m-12-2 4 4" fill="none"/>
+      <circle cx="18" cy="14" r="1.3" fill="#273e43"/>
+    </g>
+    <g id="knight" class="troop">
+      <path d="M21 11Q18-3 34 3L42 16 34 15 28 10Z" fill="currentColor"/>
+      <path d="M8 37L13 29 10 16Q13 8 23 8T36 17L33 30 38 39H8Z"/>
+      <path d="M6 20L35 16 33 28 18 35 7 28Z" fill="#fcfcf5" fill-opacity=".36"/>
+      <path d="M9 21l19-2-4 4-13 1Z" fill="#30474a"/>
+      <path d="M13 27v3m5-3v4m5-5v3"/>
+    </g>
+
+  <g id="blade" stroke-linejoin="round" stroke-width="1.45" stroke="#21383d">
+    <path d="M19 28V7L22 1 25 7V28Z" fill="#fcfffb"/>
+    <path d="M22 3L24.4 7V28H22Z" stroke="none" fill="#87a8b3"/>
+    <path d="M20 28H24V39H20Z" fill="#a65333"/>
+    <path d="M14 26L17 28H27L30 26L32 29L28 31H16L12 29Z" fill="#efbc52"/>
+    <circle cx="22" cy="39.6" r="2.7" fill="#ffcf6a"/>
+  </g>
+  <g id="lost">
+    <use xlink:href="#blade" transform="rotate(-44 22 22)"/>
+    <use xlink:href="#blade" transform="rotate(44 22 22)"/>
+  </g>
+  <g id="heavy" class="troop">
+    <path d="M4 9L22 3 40 9V22Q39 33 22 42Q5 33 4 22Z" fill="currentColor"/>
+    <path d="M9 13L22 8 35 13V21Q34 30 22 36Q10 30 9 21Z"/>
+    <path d="M22 9V35M10 20H34" stroke-width="4"/>
+    <circle cx="22" cy="20" r="4.2" fill="#e8b762"/>
+  </g>
+  <g id="wyrm" class="troop">
+    <path d="M10 42L18 32 23 29 15 26 9 28 3 25 5 20 13 12 8 4 20 8 36 2 30 11 41 10 35 18 42 24 37 25 42 37 35 34 36 42Z"/>
+    <path d="M15 26L9 28 4 24 15 22 20 19 24 22 22 27 16 28Z" fill="#fff6dc"/>
+    <path d="M12 42L18 34 26 31 26 37 23 42Z" fill="currentColor"/>
+    <path d="M16 13L25 11 20 17 16 16Z" fill="#f4c64b"/>
+    <path d="M6 20L10 21M32 20L36 23M31 27L35 30M14 31L6 33" fill="none"/>
+  </g>
+  <g id="wizard" class="troop">
+   <path d="M9 28L17 3 31 7 37 15 26 12 35 27Z"/>
+   <path d="M10 28L12 36 22 42 32 36 34 28Z" fill="#fff7de"/>
+   <path d="M7 24Q22 20 35 24L42 30Q21 34 2 30Z" fill="currentColor"/>
+   <path d="M19 12L21 15 24 16 21 17 19 20 18 17 15 16 18 15Z" fill="#f3cb73" stroke-width=".8"/>
+  </g>
+  <g id="book" class="pict">
+   <path d="M2 9Q14 6 22 12Q30 6 42 9V37Q31 33 22 39Q13 33 2 37Z" fill="#bd9262"/>
+   <path d="M5 5Q15 3 22 10Q29 3 39 5V32Q29 29 22 36Q15 29 5 32Z"/>
+   <path d="M22 10V36M9 13L17 15M9 19L17 21M9 25L16 26M27 15L34 13M27 21L34 19M27 26L34 25" stroke-width="1.6"/>
+  </g>
+  <g id="wings" class="pict">
+    <path d="M20 37L15 35 13 30 9 28 7 23 4 20 1 8 16 14 22 22 28 14 43 8 40 20 37 23 35 28 31 30 29 35 24 37Z" fill="#b6d6d9"/>
+    <path d="M5 19L14 22M10 27L16 29M39 19L30 22M34 27L28 29M22 22V36"/>
+    <path d="M22 20L28 28 22 39 16 28Z" fill="#e6bf67"/>
+  </g>
+  <g id="gem" class="pict">
+   <path d="M22 1L40 15 33 35 22 43 11 35 4 15Z" fill="#41907f"/>
+   <path d="M22 1L29 15 22 42 15 15Z" fill="#a8dbbe"/>
+   <path d="M4 15H40M11 35L15 15M29 15L33 35" fill="none"/>
+  </g>
+  <g id="prize" class="pict">
+   <path d="M11 10H2Q1 24 14 25M33 10H42Q43 24 30 25" fill="none" stroke-width="3"/>
+   <path d="M9 4H35Q35 24 25 27V34L33 36 34 41H10L11 36 19 34V27Q9 24 9 4Z" fill="#ebc269"/>
+   <path d="M22 9L24 14 29 15 25 18 26 22 22 20 18 22 19 18 15 15 20 14Z" stroke-width="1.1"/>
+  </g>
+  <g id="bagFull" class="pict">
+   <path d="M17 14L11 3 20 6 26 2 34 4 27 14Q44 24 40 36Q36 43 22 41Q4 43 3 34Q1 24 17 14Z" fill="#d1a568"/>
+   <path d="M12 13H31V17H12Z" fill="#a0693b"/>
+   <path d="M16 17L13 23M26 17L29 21M22 21L28 28 22 36 16 28Z" fill="#f5d78a"/>
+  </g>
+  <g id="ruin" class="pict">
+   <path d="M2 38H42V42H2ZM5 32V12H12V32ZM31 32V12H38V32ZM18 32V22L25 18V32Z" fill="#c1c2ad"/>
+   <path d="M2 12L18 2 16 8 23 9 20 13H2ZM28 13L32 7 42 12V13ZM3 32H40V37H3Z"/>
+  </g>
+  <g id="command-flag" class="pict">
+    <path d="M8 42V5M4 41H12" stroke-width="3"/><path d="M9 6L21 3 30 7 41 5 33 15 41 24 28 26 19 22 9 25Z" fill="#c4533d"/>
+    <path d="M18 14L22 10 26 14 22 18Z" fill="#ffe3a1" stroke="none"/>
+  </g>
+</defs>
+
+  <rect width="1440" height="810" fill="#e2e5de"/>
+
+  <!-- Основная карта. В области обзора 26 × 15 клеток. -->
+  <g id="main-map">
+    <g clip-path="url(#view)">
+      <g transform="translate(336 36) scale(40)">
+        <use xlink:href="#landscape"/>
+        <use xlink:href="#ocean" fill="url(#ripples)"/>
+        <use xlink:href="#ways" stroke="#bfaa78" stroke-width=".33"/>
+        <use xlink:href="#ways" stroke="#f7e1ad" stroke-width=".23"/>
+        <use xlink:href="#bridge" x="13.5" y="8.5"/>
+      </g>
+      <rect width="1040" height="640" fill="url(#grid)" transform="translate(16 -4)"/>
+      <g transform="translate(336 36) scale(40)">
+        <g id="forest">
+          <use xlink:href="#grove" x="-8" y="8"/><use xlink:href="#pine" x="-5.5" y="8.5"/>
+          <use xlink:href="#trees" x="-6.5" y="9.5"/><use xlink:href="#pine" x="-7.5" y="10.5"/>
+          <use xlink:href="#grove" x="-7" y="1"/><use xlink:href="#pine" x="-5.5" y=".5"/>
+          <use xlink:href="#trees" x="-7.5" y="2.5"/><use xlink:href="#trees" x="-4.5" y="1.5"/>
+          <use xlink:href="#trees" x="3.5" y="2.5"/><use xlink:href="#pine" x="4.5" y="2.5"/>
+          <use xlink:href="#grove" x="5" y="2"/>
+          <use xlink:href="#grove" x="7" y="2"/><use xlink:href="#trees" x="4.5" y="3.5"/>
+          <use xlink:href="#pine" x="7.5" y=".5"/>
+          <use xlink:href="#trees" x="7.5" y="4.5"/><use xlink:href="#pine" x="5.5" y="4.5"/>
+          <use xlink:href="#trees" x="9.5" y="3.5"/><use xlink:href="#trees" x="2.5" y="2.5"/>
+          <use xlink:href="#grove" x="15" y="0"/><use xlink:href="#pine" x="14.5" y=".5"/>
+          <use xlink:href="#trees" x="17.5" y=".5"/><use xlink:href="#pine" x="15.5" y="2.5"/>
+          <use xlink:href="#grove" x="5" y="10"/><use xlink:href="#grove" x="7" y="11"/>
+          <use xlink:href="#trees" x="4.5" y="10.5"/><use xlink:href="#pine" x="5.5" y="9.5"/>
+          <use xlink:href="#pine" x="7.5" y="10.5"/><use xlink:href="#trees" x="8.5" y="13.5"/>
+          <use xlink:href="#trees" x="9.5" y="12.5"/><use xlink:href="#pine" x="6.5" y="12.5"/>
+          <use xlink:href="#grove" x="16" y="10"/><use xlink:href="#trees" x="18.5" y="9.5"/>
+          <use xlink:href="#pine" x="18.5" y="10.5"/><use xlink:href="#trees" x="19.5" y="10.5"/>
+          <use xlink:href="#pine" x="15.5" y="11.5"/><use xlink:href="#trees" x="17.5" y="12.5"/>
+          <use xlink:href="#trees" x="18.5" y="11.5"/><use xlink:href="#pine" x="19.5" y="11.5"/>
+          <use xlink:href="#pine" x="17.5" y="9.5"/><use xlink:href="#trees" x="15.5" y="12.5"/>
+          <use xlink:href="#grove" x="24" y="6"/><use xlink:href="#grove" x="23" y="8"/>
+          <use xlink:href="#trees" x="23.5" y="6.5"/><use xlink:href="#pine" x="25.5" y="5.5"/>
+          <use xlink:href="#trees" x="25.5" y="9.5"/><use xlink:href="#pine" x="22.5" y="8.5"/>
+        </g>
+        <g id="mountains">
+          <use xlink:href="#ridge" x="-3" y="3"/><use xlink:href="#mount" x="-2.5" y="5.5"/>
+          <use xlink:href="#ridge" x="-1" y="3"/><use xlink:href="#mount" x="1.5" y="5.5"/>
+          <use xlink:href="#mount" x=".5" y="5.5"/>
+          <use xlink:href="#ridge" x="8" y="0"/><use xlink:href="#mount" x="11.5" y="1.5"/>
+          <use xlink:href="#mount" x="11.5" y="2.5"/><use xlink:href="#mount" x="12.5" y="2.5"/>
+          <use xlink:href="#mount" x="11.5" y="3.5"/><use xlink:href="#mount" x="12.5" y="3.5"/>
+          <use xlink:href="#mount" x="10.5" y="2.5"/><use xlink:href="#mount" x="8.5" y="1.5"/>
+          <use xlink:href="#mount" x="19.5" y="14.5"/><use xlink:href="#mount" x="20.5" y="14.5"/>
+          <use xlink:href="#ridge" x="21" y="13"/><use xlink:href="#ridge" x="23" y="13"/>
+          <use xlink:href="#mount" x="23.5" y="14.5"/>
+        </g>
+        <g id="castles">
+          <use xlink:href="#fort" x="-5" y="4" color="#919696" fill="#dce1dd"/>
+          <use xlink:href="#fort" x="4" y="6" color="#c84939" fill="#f5c7c0"/>
+          <use xlink:href="#fort" x="19" y="3" color="#c84939" fill="#f5c7c0"/>
+          <use xlink:href="#fort" x="21" y="11" color="#326db4" fill="#c0d7f2"/>
+        </g>
+        <use xlink:href="#detachment" x="8.5" y="8.5" color="#c84939"/>
+        <use xlink:href="#detachment" x="21.5" y="9.5" color="#326db4"/>
+        <g class="glyph" color="#536260" transform="translate(2.15 8.16) scale(.025)"><use xlink:href="#temple"/></g>
+      </g>
+    </g>
+    <rect x="16" y="16" width="1040" height="600" fill="none" stroke="#30474a" stroke-width="2"/>
+    <!-- Пиктограммы и числа поверх карты без рамки, фона и разделителей. -->
+    <g id="status" transform="translate(616 16)" class="counter" filter="url(#contrast)" pointer-events="none">
+      <g id="round">
+        <title>Текущий раунд</title>
+        <use xlink:href="#hourglass" x="24" y="20"/>
+        <text x="53" y="27">12</text>
+      </g>
+      <g id="finances">
+        <g id="treasury">
+          <title>Казна</title>
+          <use xlink:href="#coins" x="99" y="20"/>
+          <text x="137" y="27">1000</text>
+        </g>
+        <g id="taxes">
+          <title>Ожидаемые налоги</title>
+          <use xlink:href="#tax-castle" x="181" y="20"/>
+          <text x="222" y="27">+105</text>
+        </g>
+        <g id="wages">
+          <title>Жалование войскам</title>
+          <use xlink:href="#pay-helmet" x="277" y="20"/>
+          <text x="314" y="27">−90</text>
+        </g>
+        <g id="net">
+          <title>Баланс за раунд</title>
+          <use xlink:href="#balance" x="368" y="20"/>
+          <text x="409" y="27" style="fill:#1c634d">+15</text>
+        </g>
+      </g>
+    </g>
+  </g>
+
+  <!-- Справа миникарта 64 × 64. В режиме владельцев показаны 16 замков. -->
+  <g id="minimap">
+    <title>Карта мира, 64 × 64 клетки</title>
+    <rect class="panel" x="1072" y="16" width="352" height="448"/>
+    <g clip-path="url(#mini)">
+      <g transform="translate(1171 142.5) scale(5.5)">
+        <use xlink:href="#landscape"/>
+        <use xlink:href="#ways" stroke="#bfa675" stroke-width=".33"/>
+        <g color="#919696">
+          <use xlink:href="#cityMark" x="-3" y="-13"/>
+          <use xlink:href="#cityMark" x="10" y="-11"/>
+          <use xlink:href="#cityMark" x="2" y="-3"/>
+          <use xlink:href="#cityMark" x="38" y="-6"/>
+          <use xlink:href="#cityMark" x="33" y="1"/>
+          <use xlink:href="#cityMark" x="27" y="29"/>
+          <use xlink:href="#cityMark" x="14" y="28"/>
+          <use xlink:href="#cityMark" x="-10" y="21"/>
+          <use xlink:href="#cityMark" x="-5" y="4"/>
+          <use xlink:href="#cityMark" x="20" y="21"/>
+        </g>
+        <g color="#c84939">
+          <use xlink:href="#cityMark" x="4" y="6"/>
+          <use xlink:href="#cityMark" x="19" y="3"/>
+          <use xlink:href="#cityMark" x="-9" y="-6"/>
+        </g>
+        <g color="#326db4">
+          <use xlink:href="#cityMark" x="21" y="11"/>
+          <use xlink:href="#cityMark" x="31" y="-14"/>
+          <use xlink:href="#cityMark" x="36" y="12"/>
+        </g>
+      </g>
+    </g>
+    <rect x="1072" y="16" width="352" height="352" stroke="#30474a" fill="none" stroke-width="2"/>
+    <rect x="1127" y="139.75" width="143" height="82.5" fill="none" stroke="#fffefa" stroke-width="6"/>
+    <rect id="viewport" x="1127" y="139.75" width="143" height="82.5" fill="none" stroke="#243e43" stroke-width="2.5"/>
+    <g id="modes" transform="translate(1088 391)" color="#30494e">
+      <g><title>Владельцы замков</title>
+        <rect width="50" height="50" rx="5" fill="#28594f"/>
+        <use xlink:href="#flag" x="11" y="11" color="#fffdf6"/>
+      </g>
+      <g fill="#f2f2e9" stroke="#9baea9" stroke-width="1">
+        <rect id="key" x="54" width="50" height="50" rx="5"/>
+        <use xlink:href="#key" x="54"/><use xlink:href="#key" x="108"/>
+        <use xlink:href="#key" x="162"/><use xlink:href="#key" x="216"/>
+      </g>
+      <use xlink:href="#hammer" x="65" y="11"><title>Производство</title></use>
+      <use xlink:href="#forces" x="119" y="11"><title>Все отряды</title></use>
+      <use xlink:href="#temple" x="173" y="11"><title>Руины, библиотеки и храмы</title></use>
+      <use xlink:href="#shield" x="227" y="11"><title>Только свои отряды</title></use>
+      <use xlink:href="#sack" x="281" y="11"><title>Мешки</title></use>
+    </g>
+  </g>
+
+  <!-- Вариант расположения команд под миникартой. -->
+  <g id="commands" transform="translate(1072 480)" class="command">
+    <rect class="panel" width="352" height="314"/>
+    <g id="go" transform="translate(16 16)">
+      <rect width="320" height="60" rx="6" fill="#28594f"/>
+      <g transform="translate(113 30)" fill="#fffdf6">
+        <circle r="2.3"/><circle cx="8" r="2.3"/>
+        <path d="M16 0H32M24-8L32 0 24 8" fill="none" stroke="#fffdf6" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+      </g>
+      <text x="157" y="37" font-size="21" style="fill:#fffdf6">Идти</text>
+    </g>
+    <g id="cancel-order" transform="translate(16 88)">
+      <rect class="key-face" width="320" height="56" rx="6"/>
+      <g transform="translate(54 17)" stroke-width="2.4" stroke-linecap="round" fill="none">
+        <circle cx="3" cy="18" r="3" stroke="#375556"/>
+        <path d="M8 18H19Q24 18 24 13M3 15V9" stroke="#375556" stroke-dasharray="1 5"/>
+        <path d="M18 0L28 10M18 10L28 0" stroke="#9e4534"/>
+      </g>
+      <text x="93" y="35">Отменить задание</text>
+    </g>
+    <g id="knights" transform="translate(16 156)">
+      <rect class="key-face" width="155" height="56" rx="6"/>
+      <use xlink:href="#knight" transform="translate(14 12) scale(.76)" color="#c84939" fill="#f5c7c0"/>
+      <text x="57" y="35">Рыцари</text>
+    </g>
+    <g id="dismiss" transform="translate(181 156)">
+      <rect class="key-face" width="155" height="56" rx="6"/>
+      <g transform="translate(17 14)" class="glyph" color="#375556">
+        <circle cx="9" cy="8" r="5"/>
+        <path d="M1 25v-3a8 7 0 0 1 16 0v3Z"/>
+        <path d="M19 12h9" color="#9e4534" stroke-width="3"/>
+      </g>
+      <text x="55" y="35">Уволить</text>
+    </g>
+    <path class="rule" d="M16 227H336"/>
+    <g id="end-turn" transform="translate(16 242)">
+      <rect width="320" height="56" rx="6" fill="#f6ebce" stroke="#ae9154" stroke-width="1.4"/>
+      <path d="M87 28H105M98 21L105 28 98 35M112 18V38" stroke="#634f2d" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      <text x="125" y="35" style="fill:#563f21">Конец хода</text>
+    </g>
+  </g>
+
+  <!-- В начале хода отряд ещё не выбран. -->
+  <g id="stack" transform="translate(16 632)" fill="#f1f3ea" stroke="#b8c7bd" stroke-width="1.5">
+    <rect id="slot" width="123" height="162" rx="6"/>
+    <use xlink:href="#slot" x="131"/>
+    <use xlink:href="#slot" x="262"/>
+    <use xlink:href="#slot" x="393"/>
+    <use xlink:href="#slot" x="524"/>
+    <use xlink:href="#slot" x="655"/>
+    <use xlink:href="#slot" x="786"/>
+    <use xlink:href="#slot" x="917"/>
+  </g>
+
+  <!-- Один слой над фоном и всеми неактивными панелями. -->
+  <rect id="backdrop" width="1440" height="810" fill="#ffffff" opacity="0.10"/>
+  <g transform="translate(271 97)" id="window">
+    <path d="M0 0H530V152H281L265 169L249 152H0Z" fill="#fffdf6" stroke="#233e40" stroke-width="3" stroke-linejoin="round"/>
+    <rect x="1.5" y="1.5" width="132.5" height="149" fill="#eef2ec"/>
+    <path d="M134 1.5V150.5" stroke="#b4c3b9" stroke-width="1.5"/>
+    <use xlink:href="#knight" transform="translate(67 76) scale(2.08) translate(-24 -20)" color="#c84939" fill="#f5c7c0"/>
+    <text x="332" y="50" text-anchor="middle" font-size="23" font-weight="700">Рыцарь просится на службу</text>
+    <g id="decline" transform="translate(157 74)">
+      <rect width="152" height="54" rx="6" fill="#f1f3ea" stroke="#8ca39c" stroke-width="1.5"/>
+      <text x="76" y="34" font-size="20" font-weight="700" text-anchor="middle">Отказаться</text>
+    </g>
+    <g id="hire" transform="translate(323 74)" aria-label="Нанять за 750 золотых">
+      <rect width="184" height="54" rx="6" fill="#27594f"/>
+      <text x="55" y="34" font-size="20" font-weight="700" text-anchor="middle" style="fill:#fffdf6">Нанять</text>
+      <use xlink:href="#coins" transform="translate(111 27) scale(1.12)"/>
+      <text x="149" y="34" font-size="20" font-weight="700" text-anchor="middle" style="fill:#fffdf6">750</text>
+    </g>
+  </g>
+</svg>

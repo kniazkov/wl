@@ -1,0 +1,148 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="764" height="946" viewBox="0 0 764 946" role="img" aria-labelledby="title desc">
+  <title id="title">Цвета замков и воинов</title>
+  <desc id="desc">Ряды сверху вниз соответствуют порядку хода игроков. Восьмой ряд — чёрные, девятый — нейтральные. Одинаковые типы войск показаны для сравнения оттенков.</desc>
+  <style>
+    .troop { stroke: #283f44; stroke-width: 2.1; stroke-linejoin: round; stroke-linecap: round; }
+  </style>
+  <defs>
+    <g id="fort" stroke="#293e42" stroke-width=".055" stroke-linejoin="round">
+      <ellipse cx="1" cy="1.83" rx=".93" ry=".13" fill="#788269" opacity=".34" stroke="none"/>
+      <path d="M1 .09v.9"/>
+      <path d="M1 .09h.79l-.15.17.15.17H1Z" fill="currentColor"/>
+      <path d="M.57 1.39V.62h.18v.14h.16V.62h.18v.14h.16V.62h.18v.77Z"/>
+      <path d="M.13 1.06h1.74v.74H.13Z"/>
+      <path d="M.14 1.24h1.72v.53H.14Z" fill="currentColor" fill-opacity=".22" stroke="none"/>
+      <path d="M.11 1.07h1.78v.17H.11Z" fill="currentColor" stroke="none"/>
+      <path id="tower" d="M.1 1.8V1.2L.03 1.1V.82h.15v.13h.12V.82h.14v.13h.12V.82h.14v.28l-.08.1v.6Z"/>
+      <use xlink:href="#tower" x="1.26"/>
+      <path d="M.81 1.8v-.21a.19.19 0 0 1 .38 0v.21Z" fill="#3b5054"/>
+      <path d="M.36 1.26v.21M1.62 1.26v.21M1 .84v.13" stroke-width=".085"/>
+    </g>
+    <g id="spear" class="troop">
+      <path d="M9 40L32 12" stroke-width="4"/>
+      <path d="M24 14L33 5 41 2 38 12 30 19Z"/>
+      <path d="M21 18l6 5M18 21l6 5"/>
+      <path d="M26 20L11 15 6 19l-2-8 5 1 1-5 16 11Z" fill="currentColor"/>
+    </g>
+    <g id="bow" class="troop">
+      <path d="M8 3Q47 21 8 41Q35 21 8 3Z"/>
+      <path d="M8 3L4 22 8 41M2 22H40M3 18l6 4-6 4" fill="none"/>
+      <path d="M31 18l11 4-11 4Z" fill="currentColor"/>
+    </g>
+    <g id="heavy" class="troop">
+    <path d="M4 9L22 3 40 9V22Q39 33 22 42Q5 33 4 22Z" fill="currentColor"/>
+    <path d="M9 13L22 8 35 13V21Q34 30 22 36Q10 30 9 21Z"/>
+    <path d="M22 9V35M10 20H34" stroke-width="4"/>
+    <circle cx="22" cy="20" r="4.2" fill="#e8b762"/>
+  </g>
+    <g id="axe" class="troop">
+      <path d="M9 41L29 4" stroke-width="5"/>
+      <path d="M21 5Q31 19 41 13Q41 26 30 31Q30 21 20 19L17 14Z"/>
+      <path d="M41 13Q38 22 29 26M9 32l6 4M7 36l6 4" fill="none"/>
+      <circle cx="25" cy="13" r="3" fill="currentColor"/>
+    </g>
+    <g id="horse" class="troop">
+      <path d="M8 40V36L20 28 22 22 15 24 10 29 3 24 10 14 15 10 14 3 21 8 26 3 27 9Q39 14 39 40Z"/>
+      <path d="M28 10L21 17Q32 18 33 40H40Q39 14 28 10Z" fill="currentColor"/>
+      <path d="M8 19L15 24M10 29L24 32 33 24" fill="none"/>
+      <circle cx="17" cy="15.5" r="1.25" fill="#273e43"/>
+    </g>
+    <g id="griffin" class="troop">
+      <path d="M16 9L12 3 24 7Q36 8 38 24l3 8-8-2 2 9-10-5-3 7-4-7-9 4L15 24 10 21 4 24Q3 14 11 13Z"/>
+      <path d="M24 8Q35 10 37 24L33 22 31 24Q30 15 24 8Z" fill="currentColor" stroke="none"/>
+      <path d="M13 13Q1 14 4 25L10 21 21 23 15 18Z" fill="#dca85c"/>
+      <path d="M14 10l11 5-4 3m5 6 6 4m-12-2 4 4" fill="none"/>
+      <circle cx="18" cy="14" r="1.3" fill="#273e43"/>
+    </g>
+  </defs>
+  <rect width="764" height="946" fill="#fffdf6"/>
+  <g id="red" aria-label="Красные" transform="translate(0 73)" color="#c84939" fill="#f5c7c0">
+    <use xlink:href="#fort" transform="translate(76 0) scale(39) translate(-1 -1)"/>
+    <use xlink:href="#spear" transform="translate(190 0) scale(1.5) translate(-22 -22)"/>
+    <use xlink:href="#bow" transform="translate(290 0) scale(1.5) translate(-22 -22)"/>
+    <use xlink:href="#heavy" transform="translate(390 0) scale(1.5) translate(-22 -22)"/>
+    <use xlink:href="#axe" transform="translate(490 0) scale(1.5) translate(-22 -22)"/>
+    <use xlink:href="#horse" transform="translate(590 0) scale(1.5) translate(-22 -22)"/>
+    <use xlink:href="#griffin" transform="translate(690 0) scale(1.5) translate(-22 -22)"/>
+  </g>
+  <path d="M24 123H740" stroke="#dfe3d9" stroke-width="1"/>
+  <g id="orange" aria-label="Оранжевые" transform="translate(0 173)" color="#e7801c" fill="#ffd7aa">
+    <use xlink:href="#fort" transform="translate(76 0) scale(39) translate(-1 -1)"/>
+    <use xlink:href="#spear" transform="translate(190 0) scale(1.5) translate(-22 -22)"/>
+    <use xlink:href="#bow" transform="translate(290 0) scale(1.5) translate(-22 -22)"/>
+    <use xlink:href="#heavy" transform="translate(390 0) scale(1.5) translate(-22 -22)"/>
+    <use xlink:href="#axe" transform="translate(490 0) scale(1.5) translate(-22 -22)"/>
+    <use xlink:href="#horse" transform="translate(590 0) scale(1.5) translate(-22 -22)"/>
+    <use xlink:href="#griffin" transform="translate(690 0) scale(1.5) translate(-22 -22)"/>
+  </g>
+  <path d="M24 223H740" stroke="#dfe3d9" stroke-width="1"/>
+  <g id="yellow" aria-label="Жёлтые" transform="translate(0 273)" color="#f4c72e" fill="#ffec9f">
+    <use xlink:href="#fort" transform="translate(76 0) scale(39) translate(-1 -1)"/>
+    <use xlink:href="#spear" transform="translate(190 0) scale(1.5) translate(-22 -22)"/>
+    <use xlink:href="#bow" transform="translate(290 0) scale(1.5) translate(-22 -22)"/>
+    <use xlink:href="#heavy" transform="translate(390 0) scale(1.5) translate(-22 -22)"/>
+    <use xlink:href="#axe" transform="translate(490 0) scale(1.5) translate(-22 -22)"/>
+    <use xlink:href="#horse" transform="translate(590 0) scale(1.5) translate(-22 -22)"/>
+    <use xlink:href="#griffin" transform="translate(690 0) scale(1.5) translate(-22 -22)"/>
+  </g>
+  <path d="M24 323H740" stroke="#dfe3d9" stroke-width="1"/>
+  <g id="green" aria-label="Зелёные" transform="translate(0 373)" color="#319558" fill="#bce4c6">
+    <use xlink:href="#fort" transform="translate(76 0) scale(39) translate(-1 -1)"/>
+    <use xlink:href="#spear" transform="translate(190 0) scale(1.5) translate(-22 -22)"/>
+    <use xlink:href="#bow" transform="translate(290 0) scale(1.5) translate(-22 -22)"/>
+    <use xlink:href="#heavy" transform="translate(390 0) scale(1.5) translate(-22 -22)"/>
+    <use xlink:href="#axe" transform="translate(490 0) scale(1.5) translate(-22 -22)"/>
+    <use xlink:href="#horse" transform="translate(590 0) scale(1.5) translate(-22 -22)"/>
+    <use xlink:href="#griffin" transform="translate(690 0) scale(1.5) translate(-22 -22)"/>
+  </g>
+  <path d="M24 423H740" stroke="#dfe3d9" stroke-width="1"/>
+  <g id="cyan" aria-label="Голубые" transform="translate(0 473)" color="#30b8df" fill="#bbeaf6">
+    <use xlink:href="#fort" transform="translate(76 0) scale(39) translate(-1 -1)"/>
+    <use xlink:href="#spear" transform="translate(190 0) scale(1.5) translate(-22 -22)"/>
+    <use xlink:href="#bow" transform="translate(290 0) scale(1.5) translate(-22 -22)"/>
+    <use xlink:href="#heavy" transform="translate(390 0) scale(1.5) translate(-22 -22)"/>
+    <use xlink:href="#axe" transform="translate(490 0) scale(1.5) translate(-22 -22)"/>
+    <use xlink:href="#horse" transform="translate(590 0) scale(1.5) translate(-22 -22)"/>
+    <use xlink:href="#griffin" transform="translate(690 0) scale(1.5) translate(-22 -22)"/>
+  </g>
+  <path d="M24 523H740" stroke="#dfe3d9" stroke-width="1"/>
+  <g id="blue" aria-label="Синие" transform="translate(0 573)" color="#326db4" fill="#c0d7f2">
+    <use xlink:href="#fort" transform="translate(76 0) scale(39) translate(-1 -1)"/>
+    <use xlink:href="#spear" transform="translate(190 0) scale(1.5) translate(-22 -22)"/>
+    <use xlink:href="#bow" transform="translate(290 0) scale(1.5) translate(-22 -22)"/>
+    <use xlink:href="#heavy" transform="translate(390 0) scale(1.5) translate(-22 -22)"/>
+    <use xlink:href="#axe" transform="translate(490 0) scale(1.5) translate(-22 -22)"/>
+    <use xlink:href="#horse" transform="translate(590 0) scale(1.5) translate(-22 -22)"/>
+    <use xlink:href="#griffin" transform="translate(690 0) scale(1.5) translate(-22 -22)"/>
+  </g>
+  <path d="M24 623H740" stroke="#dfe3d9" stroke-width="1"/>
+  <g id="violet" aria-label="Фиолетовые" transform="translate(0 673)" color="#8847bb" fill="#e2cbf4">
+    <use xlink:href="#fort" transform="translate(76 0) scale(39) translate(-1 -1)"/>
+    <use xlink:href="#spear" transform="translate(190 0) scale(1.5) translate(-22 -22)"/>
+    <use xlink:href="#bow" transform="translate(290 0) scale(1.5) translate(-22 -22)"/>
+    <use xlink:href="#heavy" transform="translate(390 0) scale(1.5) translate(-22 -22)"/>
+    <use xlink:href="#axe" transform="translate(490 0) scale(1.5) translate(-22 -22)"/>
+    <use xlink:href="#horse" transform="translate(590 0) scale(1.5) translate(-22 -22)"/>
+    <use xlink:href="#griffin" transform="translate(690 0) scale(1.5) translate(-22 -22)"/>
+  </g>
+  <path d="M24 723H740" stroke="#dfe3d9" stroke-width="1"/>
+  <g id="black" aria-label="Чёрные" transform="translate(0 773)" color="#18191f" fill="#adb0ba">
+    <use xlink:href="#fort" transform="translate(76 0) scale(39) translate(-1 -1)"/>
+    <use xlink:href="#spear" transform="translate(190 0) scale(1.5) translate(-22 -22)"/>
+    <use xlink:href="#bow" transform="translate(290 0) scale(1.5) translate(-22 -22)"/>
+    <use xlink:href="#heavy" transform="translate(390 0) scale(1.5) translate(-22 -22)"/>
+    <use xlink:href="#axe" transform="translate(490 0) scale(1.5) translate(-22 -22)"/>
+    <use xlink:href="#horse" transform="translate(590 0) scale(1.5) translate(-22 -22)"/>
+    <use xlink:href="#griffin" transform="translate(690 0) scale(1.5) translate(-22 -22)"/>
+  </g>
+  <path d="M24 823H740" stroke="#aebdb5" stroke-width="2"/>
+  <g id="neutral" aria-label="Нейтральные" transform="translate(0 873)" color="#919696" fill="#e0e2e3">
+    <use xlink:href="#fort" transform="translate(76 0) scale(39) translate(-1 -1)"/>
+    <use xlink:href="#spear" transform="translate(190 0) scale(1.5) translate(-22 -22)"/>
+    <use xlink:href="#bow" transform="translate(290 0) scale(1.5) translate(-22 -22)"/>
+    <use xlink:href="#heavy" transform="translate(390 0) scale(1.5) translate(-22 -22)"/>
+    <use xlink:href="#axe" transform="translate(490 0) scale(1.5) translate(-22 -22)"/>
+    <use xlink:href="#horse" transform="translate(590 0) scale(1.5) translate(-22 -22)"/>
+    <use xlink:href="#griffin" transform="translate(690 0) scale(1.5) translate(-22 -22)"/>
+  </g>
+</svg>
