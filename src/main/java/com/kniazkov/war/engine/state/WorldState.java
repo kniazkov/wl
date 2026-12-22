@@ -3,31 +3,50 @@ package com.kniazkov.war.engine.state;
 import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.map.MapObject;
 import com.kniazkov.war.core.map.WorldMap;
+import com.kniazkov.war.core.unit.UnitId;
 import java.util.HashSet;
 import java.util.Objects;
 import java.util.Set;
 
 /**
  * Состояние партии в одной позиции. Доступно ядру, у всех версий одна и та же карта.
- * При взятии руин меняется только множество взятых руин.
+ * Переход к следующей позиции сохраняет прежний снимок для независимых расчётов.
  */
 public final class WorldState {
     private final WorldMap map;
-    private final Set<Cell> takenRuins;
+    private final WorldSnapshot snapshot;
 
     /**
-     * Создаёт начальную позицию, в которой все руины ещё охраняются.
+     * Создаёт позицию до размещения начальных войск. Все руины ещё охраняются.
      *
      * @param map общая карта партии
      * @throws NullPointerException если карта не задана
      */
     public WorldState(WorldMap map) {
-        this(Objects.requireNonNull(map, "map"), Set.of());
+        this(map, new WorldSnapshot(new UnitId(1), Set.of()));
     }
 
-    private WorldState(WorldMap map, Set<Cell> takenRuins) {
-        this.map = map;
-        this.takenRuins = Set.copyOf(takenRuins);
+    private WorldState(WorldMap map, WorldSnapshot snapshot) {
+        this.map = Objects.requireNonNull(map, "map");
+        this.snapshot = Objects.requireNonNull(snapshot, "snapshot");
+    }
+
+    /**
+     * Восстанавливает позицию на карте той же партии, сохраняя следующий свободный номер.
+     *
+     * @param map карта партии
+     * @param snapshot сохранённые данные позиции
+     * @return восстановленная позиция
+     * @throws NullPointerException если отсутствует карта или снимок
+     * @throws IndexOutOfBoundsException если координаты руин выходят за границы карты
+     * @throws IllegalArgumentException если в снимке как взятая отмечена клетка без руин
+     */
+    public static WorldState restore(WorldMap map, WorldSnapshot snapshot) {
+        WorldState state = new WorldState(map, snapshot);
+        for (Cell id : snapshot.takenRuins()) {
+            state.ruinsId(id);
+        }
+        return state;
     }
 
     /**
@@ -40,6 +59,28 @@ public final class WorldState {
     }
 
     /**
+     * Возвращает данные позиции для сохранения вместе с остальными данными партии.
+     *
+     * @return неизменяемый снимок
+     */
+    public WorldSnapshot snapshot() {
+        return snapshot;
+    }
+
+    /**
+     * Выдаёт номер при размещении нового воина. Следующий номер меняется только в новой позиции.
+     *
+     * @return выданный номер и позиция для дальнейших действий
+     * @throws ArithmeticException если следующий свободный номер не помещается в long
+     */
+    public UnitIdAllocation issueUnitId() {
+        UnitId id = snapshot.nextUnitId();
+        UnitId next = new UnitId(Math.incrementExact(id.value()));
+        WorldSnapshot updated = new WorldSnapshot(next, snapshot.takenRuins());
+        return new UnitIdAllocation(id, new WorldState(map, updated));
+    }
+
+    /**
      * Проверяет состояние руин независимо от того, какая сторона их взяла.
      *
      * @param cell клетка руин
@@ -48,7 +89,7 @@ public final class WorldState {
      * @throws IllegalArgumentException если на клетке нет руин
      */
     public boolean ruinsTaken(Cell cell) {
-        return takenRuins.contains(ruinsId(cell));
+        return snapshot.takenRuins().contains(ruinsId(cell));
     }
 
     /**
@@ -62,12 +103,12 @@ public final class WorldState {
      */
     public WorldState withRuinsTaken(Cell cell) {
         Cell id = ruinsId(cell);
-        if (takenRuins.contains(id)) {
+        if (snapshot.takenRuins().contains(id)) {
             throw new IllegalStateException("Руины уже взяты " + cell);
         }
-        Set<Cell> next = new HashSet<>(takenRuins);
+        Set<Cell> next = new HashSet<>(snapshot.takenRuins());
         next.add(id);
-        return new WorldState(map, next);
+        return new WorldState(map, new WorldSnapshot(snapshot.nextUnitId(), next));
     }
 
     private Cell ruinsId(Cell cell) {
