@@ -48,10 +48,7 @@ public final class WorldState {
      * @throws IllegalArgumentException если на клетке нет руин
      */
     public boolean ruinsTaken(Cell cell) {
-        if (map.objectAt(cell).filter(object -> object.type() == MapObject.Type.RUINS).isEmpty()) {
-            throw new IllegalArgumentException("На клетке нет руин " + cell);
-        }
-        return takenRuins.contains(cell);
+        return takenRuins.contains(ruinsId(cell));
     }
 
     /**
@@ -64,11 +61,19 @@ public final class WorldState {
      * @throws IllegalStateException если руины уже взяты
      */
     public WorldState withRuinsTaken(Cell cell) {
-        if (ruinsTaken(cell)) {
+        Cell id = ruinsId(cell);
+        if (takenRuins.contains(id)) {
             throw new IllegalStateException("Руины уже взяты " + cell);
         }
         Set<Cell> next = new HashSet<>(takenRuins);
-        next.add(cell);
+        next.add(id);
         return new WorldState(map, next);
+    }
+
+    private Cell ruinsId(Cell cell) {
+        return map.objectAt(cell)
+                .filter(object -> object.type() == MapObject.Type.RUINS)
+                .map(MapObject::origin)
+                .orElseThrow(() -> new IllegalArgumentException("На клетке нет руин " + cell));
     }
 }

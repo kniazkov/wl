@@ -6,6 +6,7 @@ import com.kniazkov.war.core.map.MapObject;
 import com.kniazkov.war.core.map.WorldMap;
 import com.kniazkov.war.rules.movement.MovementProfile;
 import java.util.Arrays;
+import java.util.Optional;
 import java.util.stream.StreamSupport;
 
 /**
@@ -50,10 +51,15 @@ final class MovementGraph {
         return vertices[cell.y() * map.size() + cell.x()];
     }
 
-    MapObject target(MapObject object) {
-        return map.objectAt(object.origin())
-                .filter(object::equals)
+    Cell targetId(MapObject object) {
+        return target(object.origin())
+                .filter(placed -> placed.type() == object.type())
+                .map(MapObject::origin)
                 .orElseThrow(() -> new IllegalArgumentException("На карте нет объекта " + object));
+    }
+
+    Optional<MapObject> target(Cell id) {
+        return map.objectById(id);
     }
 
     int degree(int vertex) {

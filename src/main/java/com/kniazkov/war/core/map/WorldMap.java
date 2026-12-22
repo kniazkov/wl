@@ -56,6 +56,18 @@ public interface WorldMap {
     Optional<MapObject> objectAt(Cell cell);
 
     /**
+     * Находит объект по его постоянному идентификатору в этой партии.
+     * Для поиска по любой из четырёх клеток замка служит {@link #objectAt(Cell)}.
+     *
+     * @param id верхняя левая клетка объекта, полученная из {@link MapObject#origin()}
+     * @return объект с указанным идентификатором или пустой результат, если такого объекта нет
+     * @throws IndexOutOfBoundsException если клетка вне карты
+     */
+    default Optional<MapObject> objectById(Cell id) {
+        return objectAt(id).filter(object -> object.origin().equals(id));
+    }
+
+    /**
      * Возвращает готовый список объектов одного вида. Каждый объект встречается один раз.
      * Порядок определяется верхней левой клеткой, сверху вниз и слева направо.
      *

@@ -1,5 +1,6 @@
 package com.kniazkov.war.ai.distance;
 
+import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.map.MapObject;
 import com.kniazkov.war.core.map.WorldMap;
 import com.kniazkov.war.rules.movement.MovementProfile;
@@ -48,7 +49,7 @@ public final class DistanceAtlas {
      * @throws IndexOutOfBoundsException если начало объекта вне карты
      */
     public DistanceField approaches(MapObject target, MovementProfile profile) {
-        return lookup(List.of(graph.target(target)), profile);
+        return lookup(List.of(graph.targetId(target)), profile);
     }
 
     /**
@@ -63,16 +64,16 @@ public final class DistanceAtlas {
      * @throws IndexOutOfBoundsException если начало какой-либо цели вне карты
      */
     public NearestField nearest(Collection<MapObject> targets, MovementProfile profile) {
-        List<MapObject> ordered = targets.stream()
-                .map(graph::target)
+        List<Cell> ordered = targets.stream()
+                .map(graph::targetId)
                 .distinct()
-                .sorted(Comparator.comparingInt(target -> graph.vertex(target.origin())))
+                .sorted(Comparator.comparingInt(graph::vertex))
                 .collect(Collectors.toUnmodifiableList());
         return lookup(ordered, profile);
     }
 
-    private NearestField lookup(List<MapObject> targets, MovementProfile profile) {
-        Key key = new Key(targets, Objects.requireNonNull(profile, "profile"));
+    private NearestField lookup(List<Cell> targetIds, MovementProfile profile) {
+        Key key = new Key(targetIds, Objects.requireNonNull(profile, "profile"));
         return slot(key).field(graph, key);
     }
 
@@ -84,7 +85,7 @@ public final class DistanceAtlas {
         return slot;
     }
 
-    private record Key(List<MapObject> targets, MovementProfile profile) {
+    private record Key(List<Cell> targetIds, MovementProfile profile) {
     }
 
     /** Запросы одного поля ждут первый расчёт, разные поля можно считать параллельно. */
@@ -93,7 +94,7 @@ public final class DistanceAtlas {
 
         synchronized NearestField field(MovementGraph graph, Key key) {
             if (value == null) {
-                value = new ApproachDistances(graph, key.targets(), key.profile());
+                value = new ApproachDistances(graph, key.targetIds(), key.profile());
             }
             return value;
         }

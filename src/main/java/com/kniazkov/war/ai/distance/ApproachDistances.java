@@ -20,22 +20,22 @@ final class ApproachDistances implements NearestField {
     private static final int INSIDE_TARGET = -1;
 
     private final MovementGraph graph;
-    private final List<MapObject> targets;
+    private final List<Cell> targetIds;
     private final int[] distances;
     private final short[] ranks;
 
-    ApproachDistances(MovementGraph graph, List<MapObject> targets, MovementProfile profile) {
+    ApproachDistances(MovementGraph graph, List<Cell> targetIds, MovementProfile profile) {
         this.graph = graph;
-        this.targets = List.copyOf(targets);
-        distances = new int[targets.isEmpty() ? 0 : graph.area()];
-        ranks = new short[targets.size() > 1 ? graph.area() : 0];
+        this.targetIds = List.copyOf(targetIds);
+        distances = new int[targetIds.isEmpty() ? 0 : graph.area()];
+        ranks = new short[targetIds.size() > 1 ? graph.area() : 0];
         Arrays.fill(distances, UNREACHABLE);
-        for (MapObject target : targets) {
-            distances[graph.vertex(target.origin())] = INSIDE_TARGET;
+        for (Cell id : targetIds) {
+            distances[graph.vertex(id)] = INSIDE_TARGET;
         }
         var queue = new PriorityQueue<>(Comparator.comparingInt(Step::distance).thenComparingInt(Step::rank));
-        for (int rank = 0; rank < targets.size(); rank++) {
-            int target = graph.vertex(targets.get(rank).origin());
+        for (int rank = 0; rank < targetIds.size(); rank++) {
+            int target = graph.vertex(targetIds.get(rank));
             visitNeighbors(target, 0, rank, profile, queue);
         }
         while (!queue.isEmpty()) {
@@ -58,7 +58,7 @@ final class ApproachDistances implements NearestField {
     @Override
     public Optional<MapObject> targetFrom(Cell start) {
         int vertex = graph.vertex(start);
-        return reachable(vertex) ? Optional.of(targets.get(rankAt(vertex))) : Optional.empty();
+        return reachable(vertex) ? graph.target(targetIds.get(rankAt(vertex))) : Optional.empty();
     }
 
     private boolean reachable(int vertex) {
