@@ -1,5 +1,6 @@
 package com.kniazkov.war.core.map;
 
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -53,6 +54,16 @@ public interface WorldMap {
      * @return описание объекта или пустой результат для свободной клетки
      */
     Optional<MapObject> objectAt(Cell cell);
+
+    /**
+     * Возвращает готовый список объектов одного вида. Каждый объект встречается один раз.
+     * Порядок определяется верхней левой клеткой, сверху вниз и слева направо.
+     *
+     * @param type вид объекта
+     * @return неизменяемый список, пустой при отсутствии таких объектов
+     * @throws NullPointerException если вид объекта не задан
+     */
+    List<MapObject> objects(MapObject.Type type);
 
     /**
      * Обходит кольцо вокруг всей площади объекта от верхнего левого угла против часовой стрелки.

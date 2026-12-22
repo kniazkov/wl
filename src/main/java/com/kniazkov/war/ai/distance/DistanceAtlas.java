@@ -1,0 +1,73 @@
+package com.kniazkov.war.ai.distance;
+
+import com.kniazkov.war.core.map.MapObject;
+import com.kniazkov.war.core.map.WorldMap;
+import com.kniazkov.war.rules.movement.MovementProfile;
+import java.util.LinkedHashMap;
+import java.util.Objects;
+import java.util.SequencedMap;
+
+/**
+ * Общие для сторон и ветвей прогноза карты расстояний одной партии.
+ * При создании строит граф, затем по запросу готовит поля для выбранных целей и способов движения.
+ * Порядок вытеснения влияет только на повторное использование результатов.
+ */
+public final class DistanceAtlas {
+    private final MovementGraph graph;
+    private final int capacity;
+    private final SequencedMap<Key, Slot> fields = new LinkedHashMap<>(16, 0.75f, true);
+
+    /**
+     * Готовит связи между клетками и таблицы стоимости входа.
+     *
+     * @param map неизменяемая география партии
+     * @param capacity максимальное число полей в кеше
+     * @throws IllegalArgumentException если для кеша не выделено ни одного поля
+     */
+    public DistanceAtlas(WorldMap map, int capacity) {
+        if (capacity < 1) {
+            throw new IllegalArgumentException("Кеш должен вмещать хотя бы одно поле");
+        }
+        this.capacity = capacity;
+        graph = new MovementGraph(map);
+    }
+
+    /**
+     * Готовит или возвращает расстояния до первого кольца вокруг объекта.
+     * Все прочие замки считаются открытыми, руины взятыми, клетки свободными.
+     * Для предварительного расчёта можно вызвать метод до начала анализа позиции.
+     *
+     * @param target объект этой карты
+     * @param profile единый способ движения на всём пути
+     * @return неизменяемое поле, пригодное для чтения даже после вытеснения из кеша
+     * @throws IllegalArgumentException если такого объекта на карте нет
+     * @throws IndexOutOfBoundsException если начало объекта вне карты
+     */
+    public DistanceField approaches(MapObject target, MovementProfile profile) {
+        Key key = new Key(graph.target(target), Objects.requireNonNull(profile, "profile"));
+        return slot(key).field(graph, key);
+    }
+
+    private synchronized Slot slot(Key key) {
+        Slot slot = fields.computeIfAbsent(key, ignored -> new Slot());
+        if (fields.size() > capacity) {
+            fields.pollFirstEntry();
+        }
+        return slot;
+    }
+
+    private record Key(int target, MovementProfile profile) {
+    }
+
+    /** Запросы одного поля ждут первый расчёт, разные поля можно считать параллельно. */
+    private static final class Slot {
+        private DistanceField value;
+
+        synchronized DistanceField field(MovementGraph graph, Key key) {
+            if (value == null) {
+                value = new ApproachDistances(graph, key.target(), key.profile());
+            }
+            return value;
+        }
+    }
+}

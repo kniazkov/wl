@@ -4,6 +4,7 @@ import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.map.MapObject;
 import com.kniazkov.war.core.map.Terrain;
 import com.kniazkov.war.core.map.WorldMap;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -17,6 +18,7 @@ final class LayeredWorldMap implements WorldMap {
     private final boolean[] roads;
     private final boolean[] bridges;
     private final MapObject[] objects;
+    private final ObjectIndex index;
 
     LayeredWorldMap(Grid grid, byte[] terrain, boolean[] roads, boolean[] bridges, MapObject[] objects) {
         this.grid = grid;
@@ -24,6 +26,7 @@ final class LayeredWorldMap implements WorldMap {
         this.roads = roads.clone();
         this.bridges = bridges.clone();
         this.objects = objects.clone();
+        index = new ObjectIndex(grid, this.objects);
     }
 
     @Override
@@ -54,5 +57,10 @@ final class LayeredWorldMap implements WorldMap {
     @Override
     public Optional<MapObject> objectAt(Cell cell) {
         return Optional.ofNullable(objects[grid.index(cell)]);
+    }
+
+    @Override
+    public List<MapObject> objects(MapObject.Type type) {
+        return index.objects(type);
     }
 }
