@@ -55,9 +55,23 @@ jobs:
         with:
           name: wl
           path: 'Проверка запуска'
-      - name: Запустить без исходников и внешних зависимостей
-        shell: bash
+      - name: Запустить из каталога с кириллицей и пробелами
+        working-directory: Проверка запуска
+        shell: pwsh
         run: |
-          version=$(java -jar "Проверка запуска/wl.jar" --version)
-          echo "$version"
-          [[ "$version" =~ ^WL\ [0-9]+\. ]]
+          $version = java -jar wl.jar --version
+          if ($LASTEXITCODE -ne 0 -or $version -notmatch '^WL [0-9]+\.') {
+            throw 'Не удалось запустить wl.jar из каталога игры'
+          }
+          Write-Output $version
+      - name: Запустить по полному пути из другого каталога
+        shell: pwsh
+        run: |
+          $directory = New-Item -ItemType Directory -Path 'WL release'
+          $jar = Join-Path $directory.FullName 'wl.jar'
+          Copy-Item -LiteralPath 'Проверка запуска/wl.jar' -Destination $jar
+          $version = java -jar $jar --version
+          if ($LASTEXITCODE -ne 0 -or $version -notmatch '^WL [0-9]+\.') {
+            throw 'Не удалось запустить wl.jar по полному пути'
+          }
+          Write-Output $version
