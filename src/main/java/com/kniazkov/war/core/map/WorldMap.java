@@ -53,4 +53,18 @@ public interface WorldMap {
      * @return описание объекта или пустой результат для свободной клетки
      */
     Optional<MapObject> objectAt(Cell cell);
+
+    /**
+     * Обходит кольцо вокруг всей площади объекта от верхнего левого угла против часовой стрелки.
+     * Клетки за краем карты пропускаются. Рельеф и занятость клеток на обход не влияют.
+     *
+     * @param object объект или предполагаемое место его размещения
+     * @param distance номер кольца от границы объекта, начиная с единицы
+     * @return последовательность клеток с независимым ленивым итератором для каждого обхода
+     * @throws IllegalArgumentException если номер кольца меньше единицы
+     * @throws IndexOutOfBoundsException если сам объект выходит за границы карты
+     */
+    default Iterable<Cell> ring(MapObject object, int distance) {
+        return new CellRing(this, object, distance);
+    }
 }
