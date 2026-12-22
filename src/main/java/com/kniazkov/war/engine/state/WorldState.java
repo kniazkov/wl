@@ -44,15 +44,12 @@ public final class WorldState {
      * @param snapshot сохранённые данные позиции
      * @return восстановленная позиция
      * @throws NullPointerException если отсутствует карта или снимок
-     * @throws IndexOutOfBoundsException если координаты руин или храма выходят за границы карты
+     * @throws IndexOutOfBoundsException если координаты объекта, стека или маршрута выходят за границы карты
      * @throws IllegalArgumentException если снимок противоречит карте, правилам или счётчику воинов
      */
     public static WorldState restore(WorldMap map, WorldSnapshot snapshot) {
         WorldState state = new WorldState(map, snapshot);
-        for (Cell id : snapshot.takenRuins()) {
-            state.objectId(id, MapObject.Type.RUINS);
-        }
-        snapshot.units().stream().forEach(state::validateUnit);
+        snapshot.validate(map);
         return state;
     }
 
@@ -102,14 +99,15 @@ public final class WorldState {
      * @throws ArithmeticException если следующий свободный номер не помещается в long
      */
     public UnitIdAllocation addUnit(UnitType type) {
-        validateType(type);
+        snapshot.validateType(type);
         return issueUnitId(snapshot.units().add(snapshot.nextUnitId(), type));
     }
 
     private UnitIdAllocation issueUnitId(UnitRegistry units) {
         UnitId id = snapshot.nextUnitId();
         UnitId next = new UnitId(Math.incrementExact(id.value()));
-        WorldSnapshot updated = new WorldSnapshot(rules(), next, snapshot.takenRuins(), units);
+        WorldSnapshot updated = new WorldSnapshot(rules(), next, snapshot.takenRuins(), units,
+                snapshot.deployment(), snapshot.orders());
         return new UnitIdAllocation(id, new WorldState(map, updated));
     }
 
@@ -132,7 +130,8 @@ public final class WorldState {
      * @throws IllegalArgumentException если воина нет в позиции или остаток недопустим
      */
     public WorldState withRemainingMovement(UnitId id, int points) {
-        return withUnits(snapshot.units().update(id, unit -> unit.withRemainingMovement(points)));
+        UnitRegistry updated = snapshot.units().update(id, unit -> unit.withRemainingMovement(points));
+        return withUnits(updated, snapshot.deployment(), snapshot.orders());
     }
 
     /**
@@ -145,8 +144,9 @@ public final class WorldState {
      * @throws IllegalArgumentException если воина нет в позиции или на клетке нет храма
      */
     public WorldState withTempleVisited(UnitId id, Cell cell) {
-        Cell temple = objectId(cell, MapObject.Type.TEMPLE);
-        return withUnits(snapshot.units().update(id, unit -> unit.withTempleVisited(temple)));
+        Cell temple = WorldSnapshot.objectId(map, cell, MapObject.Type.TEMPLE);
+        UnitRegistry updated = snapshot.units().update(id, unit -> unit.withTempleVisited(temple));
+        return reordered(id, updated);
     }
 
     /**
@@ -158,41 +158,44 @@ public final class WorldState {
      * @throws IllegalArgumentException если воина нет в позиции или бонусы назначены обычному воину
      */
     public WorldState withBonuses(UnitId id, List<Bonus> bonuses) {
-        return withUnits(snapshot.units().update(id, unit -> unit.withBonuses(bonuses)));
+        UnitRegistry updated = snapshot.units().update(id, unit -> unit.withBonuses(bonuses));
+        return reordered(id, updated);
     }
 
     /**
-     * Убирает выбывшего воина из реестра, сохраняя следующий свободный номер.
+     * Убирает выбывшего воина из реестра, стека и задания. Его номер остаётся занятым.
      *
      * @param id номер выбывшего воина
      * @return позиция без этого воина
      * @throws IllegalArgumentException если воина нет в позиции
      */
     public WorldState removeUnit(UnitId id) {
-        return withUnits(snapshot.units().without(id));
+        return withUnits(snapshot.units().without(id), snapshot.deployment().remove(id),
+                snapshot.orders().without(Set.of(id)));
     }
 
-    private WorldState withUnits(UnitRegistry units) {
+    /** {@return размещение воинов и операции с заданиями для этой позиции} */
+    public Troops troops() {
+        return new Troops(this);
+    }
+
+    WorldState withTroops(Deployment deployment, MovementOrders orders) {
+        return withUnits(snapshot.units(), deployment, orders);
+    }
+
+    private WorldState reordered(UnitId id, UnitRegistry units) {
         if (snapshot.units() == units) {
             return this;
         }
-        return new WorldState(map, new WorldSnapshot(rules(), snapshot.nextUnitId(), snapshot.takenRuins(), units));
+        return withUnits(units, snapshot.deployment().reorder(id, units), snapshot.orders());
     }
 
-    private void validateUnit(Unit unit) {
-        if (unit.id().compareTo(snapshot.nextUnitId()) >= 0) {
-            throw new IllegalArgumentException("Не выдан номер воина " + unit.id());
+    private WorldState withUnits(UnitRegistry units, Deployment deployment, MovementOrders orders) {
+        if (snapshot.units() == units && snapshot.deployment() == deployment && snapshot.orders() == orders) {
+            return this;
         }
-        validateType(unit.type());
-        for (Cell temple : unit.temples()) {
-            objectId(temple, MapObject.Type.TEMPLE);
-        }
-    }
-
-    private void validateType(UnitType type) {
-        if (rules().units().byCode(type.code()) != type) {
-            throw new IllegalArgumentException("Тип войск из другой версии правил " + type.code());
-        }
+        return new WorldState(map, new WorldSnapshot(rules(), snapshot.nextUnitId(), snapshot.takenRuins(),
+                units, deployment, orders));
     }
 
     /**
@@ -204,7 +207,7 @@ public final class WorldState {
      * @throws IllegalArgumentException если на клетке нет руин
      */
     public boolean ruinsTaken(Cell cell) {
-        return snapshot.takenRuins().contains(objectId(cell, MapObject.Type.RUINS));
+        return snapshot.takenRuins().contains(WorldSnapshot.objectId(map, cell, MapObject.Type.RUINS));
     }
 
     /**
@@ -217,19 +220,13 @@ public final class WorldState {
      * @throws IllegalStateException если руины уже взяты
      */
     public WorldState withRuinsTaken(Cell cell) {
-        Cell id = objectId(cell, MapObject.Type.RUINS);
+        Cell id = WorldSnapshot.objectId(map, cell, MapObject.Type.RUINS);
         if (snapshot.takenRuins().contains(id)) {
             throw new IllegalStateException("Руины уже взяты " + cell);
         }
         Set<Cell> next = new HashSet<>(snapshot.takenRuins());
         next.add(id);
-        return new WorldState(map, new WorldSnapshot(rules(), snapshot.nextUnitId(), next, snapshot.units()));
-    }
-
-    private Cell objectId(Cell cell, MapObject.Type type) {
-        return map.objectAt(cell)
-                .filter(object -> object.type() == type)
-                .map(MapObject::origin)
-                .orElseThrow(() -> new IllegalArgumentException("На клетке " + cell + " нет объекта " + type));
+        return new WorldState(map, new WorldSnapshot(rules(), snapshot.nextUnitId(), next, snapshot.units(),
+                snapshot.deployment(), snapshot.orders()));
     }
 }
