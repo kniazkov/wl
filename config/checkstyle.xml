@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE module PUBLIC
+        "-//Checkstyle//DTD Checkstyle Configuration 1.3//EN"
+        "https://checkstyle.org/dtds/configuration_1_3.dtd">
+<module name="Checker">
+    <property name="charset" value="UTF-8"/>
+    <property name="fileExtensions" value="java"/>
+    <module name="FileTabCharacter"/>
+    <module name="NewlineAtEndOfFile"/>
+    <module name="FileLength">
+        <property name="max" value="250"/>
+    </module>
+    <module name="LineLength">
+        <property name="max" value="120"/>
+    </module>
+    <module name="RegexpSingleline">
+        <property name="format" value="\s+$"/>
+        <property name="message" value="Пробелы в конце строки."/>
+    </module>
+    <module name="TreeWalker">
+        <module name="OuterTypeFilename"/>
+        <module name="OneTopLevelClass"/>
+        <module name="PackageName">
+            <property name="format" value="^com\.kniazkov\.war(\.[a-z][a-z0-9]*)*$"/>
+        </module>
+        <module name="TypeName"/>
+        <module name="MethodName"/>
+        <module name="MemberName"/>
+        <module name="RecordComponentName"/>
+        <module name="ParameterName"/>
+        <module name="LocalVariableName"/>
+        <module name="ConstantName"/>
+        <module name="AvoidStarImport"/>
+        <module name="UnusedImports"/>
+        <module name="RedundantImport"/>
+        <module name="OneStatementPerLine"/>
+        <module name="MultipleVariableDeclarations"/>
+        <module name="ModifierOrder"/>
+        <module name="Indentation"/>
+        <module name="NeedBraces"/>
+        <module name="LeftCurly"/>
+        <module name="RightCurly"/>
+        <module name="WhitespaceAfter"/>
+        <module name="WhitespaceAround"/>
+        <module name="NoWhitespaceBefore"/>
+        <module name="MethodParamPad"/>
+        <module name="ParenPad"/>
+        <module name="MethodLength">
+            <property name="max" value="40"/>
+            <property name="countEmpty" value="false"/>
+        </module>
+        <module name="ParameterNumber">
+            <property name="max" value="6"/>
+        </module>
+        <module name="MissingJavadocType"/>
+        <module name="MissingJavadocMethod"/>
+        <!-- Унаследованные методы, например Supplier.get(), сохраняют имя контракта. -->
+        <module name="MatchXpath">
+            <property name="query"
+                      value="//METHOD_DEF[IDENT[matches(@text, '^get($|[A-Z0-9_])')]
+                             and not(PARAMETERS/PARAMETER_DEF) and not(TYPE/LITERAL_VOID)
+                             and not(MODIFIERS/LITERAL_STATIC)
+                             and not(MODIFIERS/ANNOTATION//IDENT[@text='Override'])]/IDENT"/>
+            <message key="matchxpath.match"
+                     value="Для доступа к свойству используй его имя без префикса get."/>
+        </module>
+    </module>
+</module>
