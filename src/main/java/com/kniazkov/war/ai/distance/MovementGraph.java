@@ -50,11 +50,10 @@ final class MovementGraph {
         return vertices[cell.y() * map.size() + cell.x()];
     }
 
-    int target(MapObject object) {
-        if (!object.equals(map.objectAt(object.origin()).orElse(null))) {
-            throw new IllegalArgumentException("На карте нет объекта " + object);
-        }
-        return vertex(object.origin());
+    MapObject target(MapObject object) {
+        return map.objectAt(object.origin())
+                .filter(object::equals)
+                .orElseThrow(() -> new IllegalArgumentException("На карте нет объекта " + object));
     }
 
     int degree(int vertex) {

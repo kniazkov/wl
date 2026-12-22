@@ -3,9 +3,13 @@ package com.kniazkov.war.ai.distance;
 import com.kniazkov.war.core.map.MapObject;
 import com.kniazkov.war.core.map.WorldMap;
 import com.kniazkov.war.rules.movement.MovementProfile;
+import java.util.Collection;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Objects;
 import java.util.SequencedMap;
+import java.util.stream.Collectors;
 
 /**
  * Общие для сторон и ветвей прогноза карты расстояний одной партии.
@@ -44,7 +48,31 @@ public final class DistanceAtlas {
      * @throws IndexOutOfBoundsException если начало объекта вне карты
      */
     public DistanceField approaches(MapObject target, MovementProfile profile) {
-        Key key = new Key(graph.target(target), Objects.requireNonNull(profile, "profile"));
+        return lookup(List.of(graph.target(target)), profile);
+    }
+
+    /**
+     * Готовит за один поиск расстояния и ближайшие цели для всех исходных клеток.
+     * Состав набора фиксируется при вызове. Порядок и повторения объектов значения не имеют.
+     * Через сами цели путь не проходит. Прочие объекты считаются открытыми.
+     *
+     * @param targets объекты этой карты, отобранные по сведениям стороны
+     * @param profile единый способ движения на всём пути
+     * @return неизменяемое поле, для пустого набора на всех клетках результат пуст
+     * @throws IllegalArgumentException если какой-либо цели на карте нет
+     * @throws IndexOutOfBoundsException если начало какой-либо цели вне карты
+     */
+    public NearestField nearest(Collection<MapObject> targets, MovementProfile profile) {
+        List<MapObject> ordered = targets.stream()
+                .map(graph::target)
+                .distinct()
+                .sorted(Comparator.comparingInt(target -> graph.vertex(target.origin())))
+                .collect(Collectors.toUnmodifiableList());
+        return lookup(ordered, profile);
+    }
+
+    private NearestField lookup(List<MapObject> targets, MovementProfile profile) {
+        Key key = new Key(targets, Objects.requireNonNull(profile, "profile"));
         return slot(key).field(graph, key);
     }
 
@@ -56,16 +84,16 @@ public final class DistanceAtlas {
         return slot;
     }
 
-    private record Key(int target, MovementProfile profile) {
+    private record Key(List<MapObject> targets, MovementProfile profile) {
     }
 
     /** Запросы одного поля ждут первый расчёт, разные поля можно считать параллельно. */
     private static final class Slot {
-        private DistanceField value;
+        private NearestField value;
 
-        synchronized DistanceField field(MovementGraph graph, Key key) {
+        synchronized NearestField field(MovementGraph graph, Key key) {
             if (value == null) {
-                value = new ApproachDistances(graph, key.target(), key.profile());
+                value = new ApproachDistances(graph, key.targets(), key.profile());
             }
             return value;
         }
