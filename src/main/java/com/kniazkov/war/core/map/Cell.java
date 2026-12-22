@@ -8,4 +8,14 @@ package com.kniazkov.war.core.map;
  * @param y номер строки, растёт вниз от нуля
  */
 public record Cell(int x, int y) {
+    /**
+     * Вычисляет координаты соседней клетки без проверки границ и проходимости.
+     *
+     * @param direction направление шага
+     * @return новая клетка, которая может оказаться за пределами карты
+     * @throws NullPointerException если направление не задано
+     */
+    public Cell step(Direction direction) {
+        return new Cell(x + direction.dx(), y + direction.dy());
+    }
 }

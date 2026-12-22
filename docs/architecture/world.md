@@ -29,6 +29,22 @@
 `map.contains(cell)` вернёт `false` на карте 64 × 64 и `true` на карте 128 × 128.
 Чтение любого слоя за границей карты приводит к `IndexOutOfBoundsException`.
 
+## Шаг в соседнюю клетку
+
+[Direction](../../src/main/java/com/kniazkov/war/core/map/Direction.java) задаёт восемь направлений.
+Метод `Cell.step(direction)` прибавляет смещения `dx()` и `dy()` к координатам и возвращает новую клетку.
+
+```java
+Cell start = new Cell(7, 9);
+Cell next = start.step(Direction.NORTH_EAST);
+```
+
+Получаем `(8, 8)`. У исходной клетки остаются координаты `(7, 9)`. Если начать с `(0, 0)`,
+тот же шаг даст `(1, -1)`. В этом случае `map.contains(next)` вернёт `false`.
+
+Для клетки внутри карты проходимость и стоимость шага определяют [правила движения](../game-design/movement.md).
+Шаг на северо-восток возможен, даже когда клетки к северу и востоку обе непроходимы.
+
 ## Слои WorldMap
 
 Интерфейс [WorldMap](../../src/main/java/com/kniazkov/war/core/map/WorldMap.java) даёт доступ к свойствам клетки.
