@@ -84,6 +84,11 @@ enum UnitTypeV1 implements UnitType {
     }
 
     @Override
+    public boolean canCarryBonuses() {
+        return this == KNIGHT;
+    }
+
+    @Override
     public int salary() {
         return salary;
     }

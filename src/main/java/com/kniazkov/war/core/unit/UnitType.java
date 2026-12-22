@@ -36,6 +36,13 @@ public sealed interface UnitType permits UnitTypeV1 {
     int movement();
 
     /**
+     * Определяет, может ли воин этого типа владеть бонусами.
+     *
+     * @return истина для рыцаря
+     */
+    boolean canCarryBonuses();
+
+    /**
      * Возвращает стоимость содержания одного воина.
      *
      * @return жалование в золотых за раунд

@@ -13,8 +13,9 @@ import java.util.Set;
  * @param rules правила партии, выбранные по номеру версии
  * @param nextUnitId следующий свободный номер с учётом всех выбывших воинов
  * @param takenRuins идентификаторы взятых руин
+ * @param units версии воинов, присутствующих в позиции
  */
-public record WorldSnapshot(GameRules rules, UnitId nextUnitId, Set<Cell> takenRuins) {
+public record WorldSnapshot(GameRules rules, UnitId nextUnitId, Set<Cell> takenRuins, UnitRegistry units) {
     /**
      * Создаёт снимок по правилам первой версии.
      *
@@ -26,13 +27,25 @@ public record WorldSnapshot(GameRules rules, UnitId nextUnitId, Set<Cell> takenR
     }
 
     /**
+     * Создаёт снимок без воинов, сохраняя следующий свободный номер.
+     *
+     * @param rules правила партии
+     * @param nextUnitId следующий свободный номер
+     * @param takenRuins идентификаторы взятых руин
+     */
+    public WorldSnapshot(GameRules rules, UnitId nextUnitId, Set<Cell> takenRuins) {
+        this(rules, nextUnitId, takenRuins, UnitRegistry.EMPTY);
+    }
+
+    /**
      * Фиксирует данные позиции независимо от дальнейших изменений исходной коллекции.
      *
-     * @throws NullPointerException если отсутствуют правила, номер, множество руин или один из его элементов
+     * @throws NullPointerException если отсутствует обязательное значение или элемент множества руин
      */
     public WorldSnapshot {
         Objects.requireNonNull(rules, "rules");
         Objects.requireNonNull(nextUnitId, "nextUnitId");
         takenRuins = Set.copyOf(takenRuins);
+        Objects.requireNonNull(units, "units");
     }
 }

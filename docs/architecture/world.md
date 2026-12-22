@@ -84,12 +84,14 @@ Cell next = start.step(Direction.NORTH_EAST);
 Cell forest = new Cell(7, 9);
 Cell river = new Cell(8, 9);
 Cell ruins = new Cell(15, 9);
+Cell temple = new Cell(4, 12);
 WorldMap map = new WorldMapBuilder(64)
         .terrain(forest, Terrain.FOREST).road(forest)
         .terrain(river, Terrain.RIVER).bridge(river)
         .place(new MapObject(MapObject.Type.CASTLE, new Cell(21, 8)))
         .place(new MapObject(MapObject.Type.CASTLE, new Cell(10, 8)))
         .place(new MapObject(MapObject.Type.RUINS, ruins))
+        .place(new MapObject(MapObject.Type.TEMPLE, temple))
         .build();
 Terrain terrain = map.terrain(forest);
 ```
@@ -299,20 +301,22 @@ WorldState after = before.withRuinsTaken(ruins);
 Если место не найдено, счётчик остаётся на месте. Смена владельца, перемещение, разделение и слияние
 стеков сохраняют номера воинов. Номера выбывших остаются занятыми до конца партии.
 
-Метод `WorldState.issueUnitId()` возвращает [выданный номер и новую позицию](../../src/main/java/com/kniazkov/war/engine/state/UnitIdAllocation.java).
-Каждое следующее размещение продолжаем с позиции, полученной на предыдущем шаге.
+Метод `WorldState.addUnit(type)` за один переход выдаёт номер и добавляет воина в реестр.
+Он возвращает [выданный номер и новую позицию](../../src/main/java/com/kniazkov/war/engine/state/UnitIdAllocation.java).
+Низкоуровневый метод `issueUnitId()` только продвигает счётчик. Перед `addUnit` вызывать его не нужно.
 
 ```java
-UnitIdAllocation first = after.issueUnitId();
-UnitIdAllocation second = first.state().issueUnitId();
-WorldSnapshot saved = second.state().snapshot();
+UnitType spearman = after.rules().units().spearman();
+UnitIdAllocation first = after.addUnit(spearman);
+UnitIdAllocation second = first.state().addUnit(spearman);
+WorldSnapshot saved = second.state().removeUnit(second.id()).snapshot();
 WorldState resumed = WorldState.restore(map, saved);
-UnitIdAllocation third = resumed.issueUnitId();
+UnitIdAllocation third = resumed.addUnit(spearman);
 ```
 
 В примере выданы номера 1, 2 и 3. [WorldSnapshot](../../src/main/java/com/kniazkov/war/engine/state/WorldSnapshot.java)
-содержит версию правил, следующий свободный номер и множество взятых руин. Даже если воин № 2 погиб до сохранения,
-следующим остаётся № 3. Подсчёт по выжившим дал бы повторный номер.
+содержит версию правил, следующий свободный номер, множество взятых руин и реестр воинов.
+Воин № 2 выбыл до сохранения. После восстановления следующим остаётся № 3. Подсчёт по выжившим дал бы повторный номер.
 
 Снимок передаётся в составе [сохранения партии](../game-design/turns.md#незавершённые-действия).
 При повторе записи используем уже подготовленную позицию. Формат файла и запись на диск относятся к слою
@@ -351,6 +355,47 @@ boolean sameType = griffin == loaded;
 `griffin`. По номеру версии восстанавливаем каталог, по коду получаем конкретный объект из него.
 Неизвестная версия или неизвестный код приводят к ошибке. При изменении баланса добавляем новую версию
 каталога, чтобы начатые партии сохранили прежние характеристики.
+
+## Индивидуальный воин и ссылки на него
+
+**Связь с воином между позициями хранится по `UnitId`.** Прямые ссылки на
+[Unit](../../src/main/java/com/kniazkov/war/core/unit/Unit.java) хранит
+[реестр воинов](../../src/main/java/com/kniazkov/war/engine/state/UnitRegistry.java) конкретного снимка.
+В пределах одного расчёта можно сохранить найденную ссылку в локальной переменной. При смене позиции
+нужно снова найти воина по номеру. Из `Unit` нет обратной ссылки на реестр или карту.
+
+Например, при [преследовании](../game-design/orders.md#преследование) запоминаем номер первого бойца
+в момент отдачи приказа. Если после благословения первым стал другой, цель остаётся прежней.
+Стек, выделение, приказы и планы ИИ должны хранить номера воинов. ИИ разрешает их только по доступным
+его стороне данным соответствующей позиции. Полный реестр остаётся в ядре.
+
+```java
+WorldState group = third.state();
+UnitId target = first.id();
+Unit original = group.unit(target).orElseThrow();
+WorldState blessed = group.withRemainingMovement(target, 10).withTempleVisited(target, temple);
+Unit current = blessed.unit(target).orElseThrow();
+boolean shared = group.unit(third.id()).orElseThrow() == blessed.unit(third.id()).orElseThrow();
+boolean gone = blessed.removeUnit(target).unit(target).isEmpty();
+```
+
+У `original` сила 3 и 12 очков движения. У `current` сила 4 и 10 очков. Это две версии копейщика № 1
+с общей ссылкой на тип. Копейщик № 3 остался прежним объектом, поэтому `shared` равно `true`.
+После выбытия № 1 поиск по его номеру даёт пустой результат. По правилам преследование на этом завершается.
+
+- Силу воин получает из базовой силы типа и числа [посещённых храмов](../game-design/temples.md#благословение-воинов).
+  Повторный визит ничего не меняет. Предел личной силы равен 9.
+- Только рыцарь может иметь [бонусы](../game-design/bonuses.md#ценность-бонусов). Их неизменяемый список
+  сохраняет повторы. Два экземпляра `Command + 2` дают суммарную ценность 4.
+- Остаток очков хранится отдельно от бонусов. Отделившись от рыцаря с «Передвижением», воин сохраняет
+  остаток удвоенного в начале раунда запаса.
+
+Реестр группирует номера по 64. Для изменения одного воина копируются индекс страниц и одна страница.
+Остальные страницы и неизменившиеся воины на скопированной странице остаются общими. Пустые страницы
+удаляются. Изменение отсутствующего воина отклоняется.
+
+В примере показаны операции с личными данными. Проверка размещения, расчёт шага, передача предметов
+через мешок и исполнение приказов относятся к отдельным операциям ядра.
 
 ## Требования к модели
 
