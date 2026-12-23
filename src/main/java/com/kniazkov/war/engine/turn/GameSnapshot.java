@@ -7,6 +7,7 @@ import com.kniazkov.war.engine.recruitment.RecruitmentState;
 import com.kniazkov.war.engine.state.WorldSnapshot;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * Одна точка возобновления раунда. География партии общая для всех её снимков.
@@ -50,20 +51,47 @@ public record GameSnapshot(WorldSnapshot world, TurnState turn, Side human, Roun
         new TurnOrder(world, human).validate(turn);
         messages.validate(turn, human);
         pendingPickups.validate(turn, world.deployment().castleOwners());
+        if (turn.phase().terminal()) {
+            if (!recruitment.isEmpty() || !pendingPickups.bySide().isEmpty()) {
+                throw new IllegalArgumentException("После завершения партии остались наём или подбор");
+            }
+        } else {
+            validateRecruitment(world, turn, messages, recruitment);
+        }
+    }
+
+    private static void validateRecruitment(WorldSnapshot world, TurnState turn, RoundMessages messages,
+                                            Map<Side, RecruitmentState> recruitment) {
         if (!recruitment.keySet().equals(world.deployment().castleOwners())) {
             throw new IllegalArgumentException("Набор сроков найма не соответствует действующим сторонам");
         }
-        for (RecruitmentState state : recruitment.values()) {
-            if (state.lastOfferRound().orElse(0) > turn.round()
-                    || state.pendingOffer().isPresent() && state.nextOfferRound() > turn.round()) {
-                throw new IllegalArgumentException("Показ или отсрочка из будущего раунда");
-            }
-        }
+        recruitment.values().forEach(state -> validateDates(state, turn.round()));
         if (messages.recruitment().isPresent()) {
             var current = recruitment.get(turn.side().orElseThrow());
             if (current.lastOfferRound().orElse(0) != turn.round()) {
                 throw new IllegalArgumentException("Предложение не отмечено в истории показов");
             }
         }
+    }
+
+    private static void validateDates(RecruitmentState state, int round) {
+        if (state.lastOfferRound().orElse(0) > round
+                || state.pendingOffer().isPresent() && state.nextOfferRound() > round) {
+            throw new IllegalArgumentException("Показ или отсрочка из будущего раунда");
+        }
+    }
+
+    /** {@return единственный оставшийся владелец замков, если победитель уже определён} */
+    public Optional<Side> winner() {
+        var owners = world.deployment().castleOwners();
+        return owners.size() == 1 ? owners.stream().findFirst() : Optional.empty();
+    }
+
+    /** {@return выбран ли режим наблюдения, включая показ итога зрителю} */
+    public boolean observing() {
+        return switch (turn.phase()) {
+            case OBSERVATION_DECISION, VICTORY, CLOSED -> false;
+            default -> !world.deployment().castleOwners().contains(human);
+        };
     }
 }

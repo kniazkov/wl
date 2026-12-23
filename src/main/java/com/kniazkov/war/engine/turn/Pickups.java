@@ -24,26 +24,32 @@ public final class Pickups {
     }
 
     /**
-     * Записывает результат уже разрешённого действия в продолжающейся партии.
+     * Записывает результат уже разрешённого действия. При потере последнего замка учитывает выбытие.
      * Исполнитель вызывает метод после всего боя и обязательных сообщений, предшествующих подбору.
      * @param active сторона, чей ход продолжается
      * @param result мир после потерь, смены владельцев и окончательного размещения воинов
      * @param sites места боя и прибытия рыцарей в порядке событий
-     * @return партия с открытым подбором своего цвета или отложенными решениями других сторон
+     * @return партия после проверки исхода и постановки доступных мест подбора в очередь
      * @throws IllegalStateException если очередь приказов принадлежит другой стороне или занят другой этап
      * @throws IllegalArgumentException если подменена карта или версия правил
      */
     public GameState afterEvent(Side active, WorldState result, List<Cell> sites) {
-        game.require(TurnPhase.ORDERS, active);
-        if (result.map() != game.world().map() || result.rules() != game.world().rules()) {
-            throw new IllegalArgumentException("Для события нужна исходная карта и версия правил");
+        var elimination = game.elimination();
+        elimination.checkAction(active, result);
+        if (!result.snapshot().deployment().castleOwners().equals(snapshot.recruitment().keySet())) {
+            return elimination.afterCapture(active, result, sites);
         }
+        var pending = afterSites(result, sites);
+        return game.transition(result, game.turn(), RoundMessages.EMPTY, snapshot.random(),
+                snapshot.recruitment(), pending);
+    }
+
+    PendingPickups afterSites(WorldState result, List<Cell> sites) {
         var pending = snapshot.pendingPickups();
         for (Cell site : sites) {
             pending = pending.afterEvent(result, site);
         }
-        return game.transition(result, game.turn(), RoundMessages.EMPTY, snapshot.random(),
-                snapshot.recruitment(), pending);
+        return pending;
     }
 
     /**

@@ -23,7 +23,15 @@ public enum TurnPhase {
     /** Принимать приказы до конца хода стороны. */
     ORDERS(true),
     /** Завершить производство всех замков в конце текущего раунда. */
-    PRODUCTION(false);
+    PRODUCTION(false),
+    /** Человек выбыл. Цвет указывает, чей ход продолжится при выборе наблюдения. */
+    OBSERVATION_DECISION(true),
+    /** Осталась одна сторона. Человек видит победу или поражение. */
+    VICTORY(true),
+    /** Победитель определился уже во время наблюдения. */
+    OBSERVATION_END(true),
+    /** Результат закрыт или наблюдение завершено. Возобновление невозможно. */
+    CLOSED(false);
 
     private final boolean bySide;
 
@@ -37,5 +45,10 @@ public enum TurnPhase {
      */
     public boolean bySide() {
         return bySide;
+    }
+
+    /** {@return признак прекращения игровых действий, в том числе до закрытия итога} */
+    public boolean terminal() {
+        return this == VICTORY || this == OBSERVATION_END || this == CLOSED;
     }
 }

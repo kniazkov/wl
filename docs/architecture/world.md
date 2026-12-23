@@ -946,8 +946,8 @@ long gold = paid.economy().of(Side.RED).gold();
 
 [TurnState](../../src/main/java/com/kniazkov/war/core/turn/TurnState.java) указывает первое **незавершённое**
 действие. В записи три поля — номер раунда с единицы, [этап](../../src/main/java/com/kniazkov/war/core/turn/TurnPhase.java)
-и `Optional<Side>`. Общий выпуск войск и восстановление очков обходятся без цвета. На остальных этапах
-цвет обязателен. Например, `PAYROLL` с синим цветом означает, что налоги синих ещё предстоит собрать.
+и `Optional<Side>`. Общий выпуск войск, восстановление очков и окончательное закрытие партии обходятся
+без цвета. На остальных этапах цвет обязателен. Например, `PAYROLL` с синим цветом означает, что налоги синих ещё предстоит собрать.
 
 [GameSnapshot](../../src/main/java/com/kniazkov/war/engine/turn/GameSnapshot.java) объединяет `WorldSnapshot`
 и `TurnState`. В нём также храним цвет человека, [оставшиеся сообщения](../../src/main/java/com/kniazkov/war/engine/turn/RoundMessages.java),
@@ -963,7 +963,8 @@ long gold = paid.economy().of(Side.RED).gold();
 `deployment().castleOwners()`. Проверка читает индекс владельцев без перебора и сортировки замков.
 Обходим цвета в [порядке ходов](../game-design/turns.md#порядок-ходов). Счёт выбывшего участника может
 оставаться в снимке. После выбытия человека его цвет сохраняется, и все действующие стороны управляются ИИ.
-Исполнитель раунда рассчитан на две и более действующие стороны.
+При двух и более действующих сторонах ходы продолжаются. При одном оставшемся владельце замков
+сразу переходим к [итогу партии](#итог-и-наблюдение).
 
 | Этап | Что входит в следующую позицию |
 | --- | --- |
@@ -1014,7 +1015,7 @@ GameState bothPaid = remaining.settle(Side.BLUE);
 у синих 286 золотых, у красных по-прежнему 291. Дальше предстоит восстановить очки движения.
 
 Сейчас реализованы переходы и восстановление в памяти. Хранение оценок ИИ, запись на диск,
-окна интерфейса и завершение партии входят в дальнейшую работу.
+окна интерфейса и удаление строки закрытой партии из списка сохранений входят в дальнейшую работу.
 
 ### Очередь подбора бонусов
 
@@ -1069,6 +1070,103 @@ GameState collected = blueTurn.pickups().takeAll(Side.BLUE, loot.cell());
 В `waiting` у синих уже есть запись `blueSite`, но предложение пока скрыто. В `blueTurn` синим
 доступен один `Command + 2`. В `collected` он у рыцаря, мешок исчез, синие могут отдавать приказы.
 [Два штурма до начала хода](../game-design/bags.md#отложенный-подбор) тоже дают одно предложение.
+
+### Выбытие стороны
+
+[Elimination](../../src/main/java/com/kniazkov/war/engine/turn/Elimination.java) завершает
+[захват последнего замка](../game-design/turns.md#поражение) одним переходом партии.
+Исполнитель боя передаёт в `capture` цвет атакующего, мир после поединков, любую клетку
+замка и номера всех уцелевших участников атаки. Для пустого замка достаточно учесть стоимость входа.
+До вызова уже списаны очки и израсходованные бонусы. Погибшие удалены, а спасённые защитники
+ещё в гарнизоне. Владелец замка пока прежний.
+
+1. Проверяем, что это единственный замок защитника. У каждого оставшегося рыцаря гарнизона
+   должен быть израсходован ровно один экземпляр «Неуязвимости». Остальные вещи остаются
+   в общем мешке города, даже если соседняя клетка свободна. Отступившего защитника
+   последнего замка ядро считает ошибкой в результате боя.
+2. Передаём замок и размещаем победителей из одного соседнего стека. Участники завершают
+   свои приказы. [Корабли остаются у берега](../game-design/combat.md#атака-с-корабля-на-сушу).
+   Если победил один корабль, гарнизон остаётся пустым.
+3. `Troops.disband` удаляет оставшуюся армию, её стеки и задания. Для этого используем
+   [индекс номеров воинов стороны](../../src/main/java/com/kniazkov/war/engine/state/UnitRegistry.java)
+   и индекс её стеков. Удаляем номера группами, включая зарегистрированных воинов без места.
+   Счётчики воинов и приказов сохраняются. Нейтральные защитники и войска других сторон остаются на месте.
+4. На каждой клетке с опорой добавляем вещи к уже лежащим там. Обходим рыцарей в порядке строя,
+   сохраняя порядок предметов и повторы. На мосту мешок остаётся, над открытой водой и горами
+   вещи исчезают. У неразмещённого воина места для мешка нет.
+5. Снимаем сроки и отложенные предложения найма, очередь подбора проигравшего цвета.
+   В итоговый `GameSnapshot` одновременно попадают новая позиция и первое незавершённое действие.
+   Промежуточные версии мира между потерями и сменой владельца сеансу не передаются.
+
+Если исполнитель уже передал город и переместил победителей, `pickups().afterEvent` при изменении
+множества владельцев вызывает ту же обработку выбытия. В этом случае судьба всех защитников
+гарнизона уже должна быть учтена. В обоих случаях ядро отклоняет снимок партии,
+если в реестре остались воины выбывшей стороны.
+
+### Итог и наблюдение
+
+Учитываем [исход партии](../game-design/turns.md#завершение-партии-и-наблюдение) до показа мешка
+и выбора производства. Единственного оставшегося владельца замков можно получить через
+`GameSnapshot.winner()`. Число нейтральных замков на результат не влияет.
+
+| Этап | Что хранит снимок и как продолжить |
+| --- | --- |
+| `VICTORY` | Цвет победителя. Для человека это победа или поражение. Приказы, подбор и наём прекращены. |
+| `OBSERVATION_DECISION` | Человек выбыл, осталось несколько ИИ. Сохраняем цвет атакующего и очередь подбора. До ответа ход приостановлен. |
+| `OBSERVATION_END` | Победитель определился во время наблюдения. Зритель видит общий итог партии. |
+| `CLOSED` | Итог закрыт, человек отказался от наблюдения или подтвердил его остановку. Возобновить такую партию через `restore` нельзя. |
+
+При выборе `elimination().observe()` возобновляем ход атакующего ИИ с первого ожидающего решения.
+Если ему доступен мешок, сразу переходим к `PICKUP`. Признак `GameSnapshot.observing()` выводим
+из этапа и отсутствия замков у человека. Он сохраняется при смене сторон и раундов.
+При повторном открытии восстанавливаем тот же этап, без нового боя и повторной передачи замка.
+Команда `elimination().finish()` закрывает итог, отклоняет предложение наблюдать или выполняет
+подтверждённую остановку наблюдения. Выход из приложения сам по себе эту команду не вызывает.
+
+В примере с двумя замками человек играет синими. Рыцаря в гарнизоне спасла «Неуязвимость».
+Красные всё же выиграли штурм. Исход поединков задаём явно.
+
+```java
+UnitIdAllocation lastGuard = occupied.troops().add(catalog.knight(), Side.BLUE, blueSite);
+UnitIdAllocation attacker = lastGuard.state().troops().add(catalog.knight(), Side.RED, new Cell(20, 9));
+WorldState lastStand = attacker.state().withBonuses(lastGuard.id(), List.of(Bonus.INVULNERABILITY, Bonus.COMMAND_2));
+GameState assault = GameState.start(lastStand, Side.BLUE, 17L)
+        .settle(Side.RED).settle(Side.BLUE).refreshMovement().finishAssessment(Side.RED);
+WorldState resolved = assault.world().withBonuses(lastGuard.id(), List.of(Bonus.COMMAND_2))
+        .withRemainingMovement(attacker.id(), 0);
+GameState victory = assault.elimination().capture(Side.RED, resolved, gate, Set.of(attacker.id()));
+GameState outcome = GameState.restore(map, victory.snapshot());
+GameState closed = outcome.elimination().finish();
+```
+
+В `outcome` победили красные. В городе лежит ровно один `Command + 2`, в гарнизоне только атакующий
+рыцарь. Подбор не предлагается, поскольку партия уже решена. В `closed` итог подтверждён.
+
+Теперь добавим третий замок. Синие теряют свой последний город без боя, но красным ещё предстоит
+сражаться с оранжевыми.
+
+```java
+Cell thirdCastle = new Cell(32, 8);
+WorldMap three = new WorldMapBuilder(64)
+        .place(new MapObject(MapObject.Type.CASTLE, id))
+        .place(new MapObject(MapObject.Type.CASTLE, blueSite))
+        .place(new MapObject(MapObject.Type.CASTLE, thirdCastle)).build();
+WorldState threeSides = new WorldState(three, Map.of(
+        id, CastleState.starting(westernSpec, Side.RED),
+        blueSite, CastleState.starting(easternSpec, Side.BLUE),
+        thirdCastle, CastleState.starting(easternSpec, Side.ORANGE)));
+UnitIdAllocation rider = threeSides.troops().add(catalog.cavalry(), Side.RED, new Cell(20, 9));
+GameState approach = GameState.start(rider.state(), Side.BLUE, 17L)
+        .settle(Side.RED).settle(Side.ORANGE).settle(Side.BLUE)
+        .refreshMovement().finishAssessment(Side.RED).finishAssessment(Side.ORANGE);
+WorldState entry = approach.world().withRemainingMovement(rider.id(), catalog.cavalry().movement() - 2);
+GameState question = approach.elimination().capture(Side.RED, entry, gate, Set.of(rider.id()));
+GameState watching = GameState.restore(three, question.snapshot()).elimination().observe();
+GameState continued = GameState.restore(three, watching.snapshot()).endTurn(Side.RED);
+```
+
+В `question` доступен выбор наблюдения. В `watching` продолжается тот же ход красных.
+В `continued` ходят оранжевые, а человек остаётся зрителем.
 
 ## Случайные числа партии и прогнозов
 

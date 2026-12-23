@@ -92,6 +92,10 @@ record Ownership(PagedIndex<Cell, CastleState> castles, SideIndex<Cell, Cell> ca
                 ? new Ownership(castles, castleSites, stackSites.remove(side, origin), captureOrder) : this;
     }
 
+    Ownership withoutStacks(Side side) {
+        return new Ownership(castles, castleSites, stackSites.without(side), captureOrder);
+    }
+
     void validate(WorldMap map, WorldSnapshot snapshot) {
         captureOrder.validate(castles);
         for (MapObject object : map.objects(MapObject.Type.CASTLE)) {

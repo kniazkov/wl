@@ -35,9 +35,24 @@ record TurnOrder(WorldSnapshot world, Side human) {
         return following.bySide() ? first(turn.round(), following) : TurnState.global(turn.round(), following);
     }
 
+    private boolean allows(TurnPhase phase) {
+        var owners = world.deployment().castleOwners();
+        boolean eliminated = !owners.contains(human);
+        return switch (phase) {
+            case OBSERVATION_DECISION -> eliminated && owners.size() > 1;
+            case VICTORY -> owners.size() == 1;
+            case OBSERVATION_END -> eliminated && owners.size() == 1;
+            case CLOSED -> owners.size() == 1 || eliminated && !owners.isEmpty();
+            default -> owners.size() > 1;
+        };
+    }
+
     void validate(TurnState turn) {
-        if (!world.economies().containsKey(human) || world.deployment().castleOwners().size() < 2) {
-            throw new IllegalArgumentException("Неизвестный игрок или меньше двух действующих сторон");
+        if (!allows(turn.phase()) || !world.economies().containsKey(human)) {
+            throw new IllegalArgumentException("Набор участников не соответствует этапу " + turn);
+        }
+        if (!world.deployment().castleOwners().containsAll(world.units().owners())) {
+            throw new IllegalArgumentException("В партии остались воины стороны без замков");
         }
         if (turn.side().isPresent() && participants(turn.phase()).noneMatch(turn.side().orElseThrow()::equals)) {
             throw new IllegalArgumentException("Сторона не участвует в этапе " + turn);

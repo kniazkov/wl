@@ -11,6 +11,7 @@ import com.kniazkov.war.core.unit.UnitType;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Размещение и состав движущихся отрядов одной позиции. Каждый переход возвращает новую позицию.
@@ -161,6 +162,49 @@ public final class Troops {
         deployment.requireLocation(id);
         Cell origin = StackSite.at(state.map(), battle).origin();
         return state.withSnapshot(state.snapshot().withoutUnit(id, state.map(), Optional.of(origin)));
+    }
+
+    /**
+     * Убирает всю армию стороны, уже лишившейся замков. Вещи остаются на местах стеков с опорой.
+     * @param side выбывшая сторона
+     * @return мир без её воинов, стеков и приказов
+     * @throws IllegalStateException если у стороны остался замок
+     */
+    public WorldState disband(Side side) {
+        if (deployment.castleOwners().contains(side)) {
+            throw new IllegalStateException("У стороны ещё есть замок " + side);
+        }
+        var snapshot = state.snapshot();
+        var units = snapshot.units();
+        var ids = units.ids(side);
+        if (ids.isEmpty()) {
+            return state;
+        }
+        var sites = Set.copyOf(deployment.stacksOf(side));
+        var updated = snapshot.withUnits(units.without(side, ids), deployment.without(side, ids, sites),
+                orders.without(side, ids));
+        return state.withSnapshot(updated.withBags(BagPlacement.afterElimination(state, sites)));
+    }
+
+    /**
+     * Завершает атаку после передачи города. Корабли остаются у берега, остальные победители входят в город.
+     * @param side победитель
+     * @param castle клетка уже занятого замка
+     * @param survivors уцелевшие участники атаки из одного соседнего стека, включая корабли
+     * @return мир с завершёнными приказами участников атаки
+     * @throws IllegalArgumentException если город, исходное место или состав не подходят
+     */
+    public WorldState occupy(Side side, Cell castle, Set<UnitId> survivors) {
+        var members = Set.copyOf(survivors);
+        var from = StackSite.at(state.map(), deployment.commonLocation(side, members));
+        var target = StackSite.at(state.map(), castle);
+        if (!target.castle() || !from.adjacentTo(target) || deployment.castle(target.origin()).owner() != side) {
+            throw new IllegalArgumentException("Нужен соседний захваченный замок " + castle);
+        }
+        var landing = members.stream().filter(id -> state.snapshot().units().require(id).type().canJoinGarrison())
+                .collect(Collectors.toUnmodifiableSet());
+        var placed = landing.isEmpty() ? deployment : deployment.move(side, landing, target, state.snapshot());
+        return state.withTroops(placed, orders.without(members));
     }
 
     WorldState removeUnit(UnitId id) {

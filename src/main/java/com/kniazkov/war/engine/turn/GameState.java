@@ -10,7 +10,6 @@ import com.kniazkov.war.core.unit.UnitType;
 import com.kniazkov.war.engine.random.GameRandom;
 import com.kniazkov.war.engine.recruitment.RecruitmentState;
 import com.kniazkov.war.engine.state.WorldState;
-import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 
@@ -51,8 +50,12 @@ public final class GameState {
      * @param map география этой партии
      * @param snapshot последняя подтверждённая точка продолжения
      * @return партия на указанном в снимке этапе
+     * @throws IllegalStateException если партия окончательно закрыта
      */
     public static GameState restore(WorldMap map, GameSnapshot snapshot) {
+        if (snapshot.turn().phase() == TurnPhase.CLOSED) {
+            throw new IllegalStateException("Закрытую партию нельзя возобновить");
+        }
         WorldState restored = WorldState.restore(map, snapshot.world());
         snapshot.pendingPickups().validateSites(restored, snapshot.turn());
         snapshot.messages().validateContents(restored, snapshot.human());
@@ -168,6 +171,11 @@ public final class GameState {
         return new Pickups(this);
     }
 
+    /** {@return операции выбытия, выбора наблюдения и завершения партии} */
+    public Elimination elimination() {
+        return new Elimination(this);
+    }
+
     /**
      * Назначает производство во время хода владельца.
      * @param side действующая сторона
@@ -213,13 +221,6 @@ public final class GameState {
 
     GameState transition(WorldState updated, TurnState next, RoundMessages messages, GameRandom random,
                          Map<Side, RecruitmentState> recruitment, PendingPickups pending) {
-        var owners = updated.snapshot().deployment().castleOwners();
-        if (!owners.equals(recruitment.keySet())) {
-            var remaining = new EnumMap<>(recruitment);
-            remaining.keySet().retainAll(owners);
-            recruitment = remaining;
-            pending = pending.forActive(owners);
-        }
         if (next.phase() == TurnPhase.ORDERS) {
             Side side = next.side().orElseThrow();
             pending = pending.beforeOrders(updated, side);
@@ -239,7 +240,7 @@ public final class GameState {
         }
     }
 
-    private void require(TurnPhase phase) {
+    void require(TurnPhase phase) {
         if (turn().phase() != phase) {
             throw new IllegalStateException("Сейчас ожидается " + turn() + ", запрошено " + phase);
         }

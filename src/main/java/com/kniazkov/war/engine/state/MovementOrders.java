@@ -116,6 +116,13 @@ public final class MovementOrders {
         return put(new MoveOrder(order.sequence(), order.issuer(), order.members(), order.route(), cursor));
     }
 
+    MovementOrders without(Side side, Set<UnitId> ids) {
+        if (!bySide.groups().containsKey(side)) {
+            return this;
+        }
+        return new MovementOrders(lastSequence, orders.remove(ids), bySide.without(side));
+    }
+
     void validate(WorldMap map, Deployment deployment) {
         for (MoveOrder order : queue()) {
             validateRoute(order, map, deployment);

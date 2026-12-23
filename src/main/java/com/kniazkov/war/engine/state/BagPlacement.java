@@ -10,6 +10,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Правила размещения вещей на карте. У мешка и стека в одном месте общий ключ.
@@ -41,6 +42,24 @@ final class BagPlacement {
         var items = new ArrayList<>(contents(bags, cell));
         items.addAll(bonuses);
         return replace(bags, cell, items);
+    }
+
+    static Map<Cell, Bag> afterElimination(WorldState state, Set<Cell> sites) {
+        var snapshot = state.snapshot();
+        var result = new HashMap<>(snapshot.bags());
+        for (Cell cell : sites) {
+            if (state.map().hasGround(cell)) {
+                var stack = snapshot.deployment().at(cell).orElseThrow();
+                var dropped = stack.members().stream().map(snapshot.units()::require)
+                        .flatMap(unit -> unit.bonuses().stream()).toList();
+                if (!dropped.isEmpty()) {
+                    var items = new ArrayList<>(contents(result, cell));
+                    items.addAll(dropped);
+                    result.put(cell, new Bag(items));
+                }
+            }
+        }
+        return result;
     }
 
     static List<Bonus> contents(Map<Cell, Bag> bags, Cell cell) {

@@ -159,6 +159,10 @@ public final class Deployment {
         return new Deployment(remaining, locations.remove(Set.of(id)), updated);
     }
 
+    Deployment without(Side side, Set<UnitId> ids, Set<Cell> sites) {
+        return new Deployment(stacks.remove(sites), locations.remove(ids), ownership.withoutStacks(side));
+    }
+
     Deployment reorder(UnitId id, UnitRegistry units) {
         Optional<Cell> site = location(id);
         if (site.isEmpty()) {
@@ -205,14 +209,14 @@ public final class Deployment {
         }
         ownership.checkOwner(site, stack.owner());
         if (site.castle() && stack.members().stream()
-                .anyMatch(id -> !require(snapshot.units(), id).type().canJoinGarrison())) {
+                .anyMatch(id -> !snapshot.units().require(id).type().canJoinGarrison())) {
             throw new IllegalArgumentException("Корабль нельзя разместить в замке");
         }
     }
 
     private static UnitStack ordered(List<UnitId> members, UnitRegistry units) {
         List<Unit> sorted = members.stream()
-                .map(id -> require(units, id))
+                .map(units::require)
                 .sorted(StackOrder.INSTANCE)
                 .toList();
         Owner owner = sorted.getFirst().owner();
@@ -220,10 +224,6 @@ public final class Deployment {
             throw new IllegalArgumentException("Нельзя объединять воинов разных владельцев");
         }
         return new UnitStack(owner, sorted.stream().map(Unit::id).toList());
-    }
-
-    private static Unit require(UnitRegistry units, UnitId id) {
-        return units.find(id).orElseThrow(() -> new IllegalArgumentException("В позиции нет воина " + id));
     }
 
     private PagedIndex<Cell, UnitStack> leaving(Cell origin, Set<UnitId> members) {

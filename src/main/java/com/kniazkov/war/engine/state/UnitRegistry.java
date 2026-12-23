@@ -1,6 +1,7 @@
 package com.kniazkov.war.engine.state;
 
 import com.kniazkov.war.core.side.Owner;
+import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.core.unit.Unit;
 import com.kniazkov.war.core.unit.UnitId;
 import com.kniazkov.war.core.unit.UnitType;
@@ -12,16 +13,20 @@ import java.util.stream.Stream;
 
 /**
  * Воины одного снимка. Страница содержит до 64 последовательных номеров.
- * При изменении копируются только индекс страниц и содержимое одной страницы.
+ * Индекс стороны включает также зарегистрированных, но ещё не размещённых воинов.
+ * При изменении характеристик воина индекс номеров остаётся прежним.
  */
 public final class UnitRegistry {
     /** Реестр до появления первого воина. */
-    public static final UnitRegistry EMPTY = new UnitRegistry(PagedIndex.byUnit());
+    public static final UnitRegistry EMPTY = new UnitRegistry(PagedIndex.byUnit(),
+            new SideIndex<>(PagedIndex.byUnit()));
 
     private final PagedIndex<UnitId, Unit> units;
+    private final SideIndex<UnitId, UnitId> bySide;
 
-    private UnitRegistry(PagedIndex<UnitId, Unit> units) {
+    private UnitRegistry(PagedIndex<UnitId, Unit> units, SideIndex<UnitId, UnitId> bySide) {
         this.units = units;
+        this.bySide = bySide;
     }
 
     /**
@@ -34,36 +39,49 @@ public final class UnitRegistry {
         return units.find(id);
     }
 
+    Unit require(UnitId id) {
+        return find(id).orElseThrow(() -> new IllegalArgumentException("В позиции нет воина " + id));
+    }
+
     /** {@return воины в порядке выдачи номеров, независимо от размещения по страницам} */
     public Stream<Unit> stream() {
         return units.values().sorted(Comparator.comparing(Unit::id));
+    }
+
+    /** {@return стороны с хотя бы одним зарегистрированным воином, без нейтральных защитников} */
+    public Set<Side> owners() {
+        return bySide.groups().keySet();
+    }
+
+    Set<UnitId> ids(Side side) {
+        return Set.copyOf(bySide.values(side).toList());
     }
 
     UnitRegistry add(UnitId id, UnitType type, Owner owner) {
         if (find(id).isPresent()) {
             throw new IllegalArgumentException("Номер воина уже занят " + id);
         }
-        return put(new Unit(id, type, owner));
+        var index = owner instanceof Side side ? bySide.put(side, id, id) : bySide;
+        return new UnitRegistry(units.put(Set.of(id), new Unit(id, type, owner)), index);
     }
 
     UnitRegistry update(UnitId id, UnaryOperator<Unit> change) {
-        Unit current = find(id).orElseThrow(() -> new IllegalArgumentException("В позиции нет воина " + id));
+        Unit current = require(id);
         Unit updated = change.apply(current);
         if (!id.equals(updated.id()) || updated.type() != current.type() || updated.owner() != current.owner()) {
             throw new IllegalArgumentException("Нельзя изменить номер, тип или владельца воина " + id);
         }
-        return current == updated ? this : put(updated);
+        return current == updated ? this : new UnitRegistry(units.put(Set.of(id), updated), bySide);
     }
 
     UnitRegistry without(UnitId id) {
-        if (find(id).isEmpty()) {
-            throw new IllegalArgumentException("В позиции нет воина " + id);
-        }
-        return new UnitRegistry(units.remove(Set.of(id)));
+        Unit lost = require(id);
+        var index = lost.owner() instanceof Side side ? bySide.remove(side, id) : bySide;
+        return new UnitRegistry(units.remove(Set.of(id)), index);
     }
 
-    private UnitRegistry put(Unit unit) {
-        return new UnitRegistry(units.put(Set.of(unit.id()), unit));
+    UnitRegistry without(Side side, Set<UnitId> ids) {
+        return new UnitRegistry(units.remove(ids), bySide.without(side));
     }
 
     @Override
