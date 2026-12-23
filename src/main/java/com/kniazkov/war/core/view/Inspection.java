@@ -1,6 +1,7 @@
 package com.kniazkov.war.core.view;
 
 import com.kniazkov.war.core.map.Cell;
+import java.util.List;
 import java.util.Optional;
 
 /** Осмотр карты от лица одной стороны в одной позиции. Для человека и ИИ действуют одинаковые ограничения. */
@@ -11,8 +12,17 @@ public interface Inspection {
      * @return свой стек или пустой результат, если на месте нет своих воинов
      * @throws IndexOutOfBoundsException если клетка вне карты
      * @see #stack(Cell)
+     * @see #ownOrders()
      */
     Optional<OwnStackView> ownStack(Cell cell);
+
+    /**
+     * Показывает каждый действующий приказ своей стороны один раз вместе с текущей клеткой отряда.
+     * Выделение воинов и приоритеты посадки и высадки на порядок списка не влияют.
+     * @return неизменяемый список в порядке назначения, пустой при отсутствии заданий
+     * @see #ownStack(Cell)
+     */
+    List<OrderView> ownOrders();
 
     /**
      * Показывает весь вражеский стек на клетке вне замка независимо от заданий его участников.

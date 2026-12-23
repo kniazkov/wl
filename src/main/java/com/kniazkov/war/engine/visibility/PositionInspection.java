@@ -5,10 +5,12 @@ import com.kniazkov.war.core.map.MapObject;
 import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.core.stack.UnitStack;
 import com.kniazkov.war.core.unit.Unit;
+import com.kniazkov.war.core.unit.UnitId;
 import com.kniazkov.war.core.unit.UnitType;
 import com.kniazkov.war.core.view.BagInspectionView;
 import com.kniazkov.war.core.view.CastleInspectionView;
 import com.kniazkov.war.core.view.Inspection;
+import com.kniazkov.war.core.view.OrderView;
 import com.kniazkov.war.core.view.OwnStackView;
 import com.kniazkov.war.core.view.RuinsInspectionView;
 import com.kniazkov.war.core.view.StackInspectionView;
@@ -17,6 +19,7 @@ import com.kniazkov.war.core.view.library.LibraryView;
 import com.kniazkov.war.engine.state.Bags;
 import com.kniazkov.war.engine.state.Troops;
 import com.kniazkov.war.engine.state.WorldState;
+import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -30,6 +33,7 @@ public final class PositionInspection implements Inspection {
     private final Bags bags;
     private final TaxView taxes;
     private final Optional<LibraryView> library;
+    private List<OrderView> ownOrders;
 
     /**
      * Фиксирует доступ к налогам и справочнику на момент осмотра.
@@ -50,10 +54,19 @@ public final class PositionInspection implements Inspection {
         return troops.stackAt(cell)
                 .filter(stack -> stack.owner() == observer)
                 .map(stack -> {
-                    var origin = troops.location(stack.members().getFirst()).orElseThrow();
                     var orders = world.snapshot().orders().forStack(stack);
-                    return new OwnStackView(origin, units(stack).toList(), orders);
+                    return new OwnStackView(origin(stack.members()), units(stack).toList(), orders);
                 });
+    }
+
+    @Override
+    public synchronized List<OrderView> ownOrders() {
+        if (ownOrders == null) {
+            ownOrders = world.snapshot().orders().queue(observer).stream()
+                    .map(order -> new OrderView(origin(order.members()), order))
+                    .toList();
+        }
+        return ownOrders;
     }
 
     @Override
@@ -108,6 +121,11 @@ public final class PositionInspection implements Inspection {
 
     private List<UnitType> types(UnitStack stack) {
         return units(stack).map(Unit::type).toList();
+    }
+
+    private Cell origin(Collection<UnitId> members) {
+        // Участники стека или одного приказа всегда занимают одно место.
+        return troops.location(members.iterator().next()).orElseThrow();
     }
 
     private Stream<Unit> units(UnitStack stack) {

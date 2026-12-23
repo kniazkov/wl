@@ -758,6 +758,42 @@ OwnStackView sameDestination = new PositionInspection(separate, Side.RED).ownSta
 Копейщик № 3 получает отдельное задание на ту же клетку. Теперь в `sameDestination` два приказа
 с одинаковым следующим шагом. Повторный запрос через `redAtFork` по-прежнему показывает исходный строй.
 
+### Очередь своих приказов
+
+[Inspection.ownOrders()](../../src/main/java/com/kniazkov/war/core/view/Inspection.java) возвращает
+неизменяемый список действующих приказов наблюдателя в [порядке назначения](#нумерация-приказов).
+Каждому приказу соответствует одна запись
+[OrderView](../../src/main/java/com/kniazkov/war/core/view/OrderView.java), даже если в отряде восемь воинов.
+При одинаковых целях двух независимых отрядов в списке остаются обе записи.
+При отсутствии заданий список пуст.
+
+- `origin()` указывает на текущее место отряда. В поле это клетка отряда, в гарнизоне — верхняя левая
+  клетка замка независимо от того, через какую клетку отряд вошёл.
+- `order()` возвращает тот же объект `MoveOrder`, что и [осмотр своего стека](#осмотр-своего-стека).
+  Если у воина закончились очки движения, его задание остаётся в очереди.
+
+При первом запросе `PositionInspection` берёт `queue(observer)`, затем находит положение каждого
+отряда по номеру любого его участника. Все участники занимают одно место. Перебирать клетки карты
+и чужие приказы не требуется. Повторные и параллельные запросы к этому экземпляру получают один
+готовый список. После шага запрашиваем список у новой позиции. Прежний список остаётся доступен без изменений.
+
+Для [миникарты](../game-design/minimap.md#только-свои-отряды) проводим отрезок от `origin()`
+до `order().destination()` независимо от выделения. При исполнении [команды «Идти»](../game-design/orders.md#общая-команда-идти)
+ядро отдельно учитывает приоритеты высадки и посадки. Порядок записей при осмотре сохраняется.
+
+```java
+Inspection redQueue = new PositionInspection(bothQueues, Side.RED);
+List<OrderView> atFork = redQueue.ownOrders();
+List<OrderView> blueQueue = new PositionInspection(bothQueues, Side.BLUE).ownOrders();
+WorldState oneStep = bothQueues.troops().recordStep(Side.RED, first.id());
+List<OrderView> afterStep = new PositionInspection(oneStep, Side.RED).ownOrders();
+OrderView spearmen = afterStep.getFirst();
+```
+
+В `atFork` две записи с началом на развилке. В `blueQueue` только задание синего лучника.
+После шага `spearmen.origin()` возвращает `east`, а цель копейщиков по-прежнему на клетке (7, 5).
+Красный лучник остался на развилке. Рыцарь без приказа виден только в составе стека.
+
 ## Владельцы воинов, стеков и замков
 
 У каждого [воина](../../src/main/java/com/kniazkov/war/core/unit/Unit.java) есть поле `owner`.
