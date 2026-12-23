@@ -122,7 +122,7 @@ public final class GameState {
         if (next.phase() == TurnPhase.MOVEMENT && !messages.losses().isEmpty()) {
             next = TurnState.forSide(turn().round(), TurnPhase.DESERTION_NOTICE, snapshot.human());
         }
-        return transition(result.state(), next, messages, payment.random());
+        return transition(result.state(), next, messages, payment.random(), snapshot.recruitment());
     }
 
     /**
@@ -171,6 +171,14 @@ public final class GameState {
         return new CastleProduction(this);
     }
 
+    /**
+     * {@return управление своим замком во время отдачи приказов без открытия обязательного окна}
+     * @param cell клетка выбранного замка
+     */
+    public CastleProduction castleProduction(Cell cell) {
+        return new CastleProduction(this, cell);
+    }
+
     /** {@return подготовка, проверка и подтверждение смены заказа} */
     public ProductionChanges production() {
         return new ProductionChanges(this);
@@ -182,11 +190,10 @@ public final class GameState {
     }
 
     /**
-     * Назначает производство, если выбор не требует подтверждения.
+     * {@return позиция после выбора производства без подтверждения}
      * @param side действующая сторона
      * @param castle клетка своего замка
      * @param type доступный в нём тип войск
-     * @return новая позиция на том же этапе хода
      * @throws IllegalStateException если сейчас нельзя отдать приказ или нужно подтвердить потерю прогресса
      */
     public GameState orderProduction(Side side, Cell castle, UnitType type) {
@@ -195,9 +202,8 @@ public final class GameState {
     }
 
     /**
-     * Передаёт ход следующему цвету или завершает очередь ходов.
+     * {@return партия перед ходом следующей стороны или общим выпуском войск}
      * @param side сторона, закончившая ход
-     * @return партия перед следующим ходом или общим выпуском
      */
     public GameState endTurn(Side side) {
         require(TurnPhase.ORDERS, side);
@@ -213,11 +219,7 @@ public final class GameState {
     }
 
     GameState transition(WorldState updated, TurnState next, RoundMessages messages) {
-        return transition(updated, next, messages, snapshot.random());
-    }
-
-    private GameState transition(WorldState updated, TurnState next, RoundMessages messages, GameRandom random) {
-        return transition(updated, next, messages, random, snapshot.recruitment());
+        return transition(updated, next, messages, snapshot.random(), snapshot.recruitment());
     }
 
     GameState transition(WorldState updated, TurnState next, RoundMessages messages, GameRandom random,

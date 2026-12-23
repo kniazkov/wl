@@ -1,49 +1,61 @@
 package com.kniazkov.war.engine.turn;
 
 import com.kniazkov.war.core.map.Cell;
+import com.kniazkov.war.core.map.MapObject;
 import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.core.turn.TurnPhase;
 import com.kniazkov.war.core.turn.TurnState;
 import com.kniazkov.war.core.unit.UnitType;
 import com.kniazkov.war.core.view.CastleProductionView;
+import com.kniazkov.war.engine.state.castle.CastleState;
 import java.util.Optional;
 
-/** Управление одним захваченным замком после подбора. Каждый выбор сохраняется до закрытия окна. */
+/**
+ * Управление одним своим замком в текущей позиции. После захвата замок задаёт снимок партии,
+ * при ручном открытии его выбирает владелец. Принятые решения сохраняются в обоих случаях.
+ */
 public final class CastleProduction {
     private final GameState game;
-    private final GameSnapshot snapshot;
+    private final TurnPhase phase;
+    private final Optional<Cell> site;
 
     CastleProduction(GameState game) {
         this.game = game;
-        snapshot = game.snapshot();
+        phase = TurnPhase.CASTLE_PRODUCTION;
+        site = game.snapshot().pendingCastle();
+    }
+
+    CastleProduction(GameState game, Cell cell) {
+        this.game = game;
+        phase = TurnPhase.ORDERS;
+        site = origin(cell);
     }
 
     /**
-     * Отдаёт владельцу актуальные данные только после открытия окна.
+     * Показывает сведения о выбранном замке только действующему владельцу.
      * @param observer сторона наблюдателя
-     * @return состояние окна или пустой результат
+     * @return состояние окна или пустой результат, если управление недоступно
      */
     public Optional<CastleProductionView> view(Side observer) {
-        if (game.turn().phase() != TurnPhase.CASTLE_PRODUCTION || observer != snapshot.human()) {
-            return Optional.empty();
-        }
-        var site = snapshot.pendingCastle().orElseThrow();
-        var castle = game.world().castles().at(site);
-        var funds = game.world().economy().of(observer);
-        return Optional.of(new CastleProductionView(site, castle.spec().products(), castle.order(),
-                funds.productionBlocked(), castle.spec().tax(), castle.fortification(),
-                castle.upgradeCost(game.turn().round()), funds.gold()));
+        return controlledBy(observer).map(castle -> {
+            var funds = game.world().economy().of(observer);
+            return new CastleProductionView(site.orElseThrow(), castle.spec().products(), castle.order(),
+                    funds.productionBlocked(), castle.spec().tax(), castle.fortification(),
+                    castle.upgradeCost(game.turn().round()), funds.gold());
+        });
     }
 
     /**
-     * Выбирает тип войск, начиная подготовку с нуля.
+     * Выбирает тип войск без потери прогресса у человека. Для смены с подтверждением служит
+     * {@link GameState#production()}.
      * @param side владелец замка
      * @param cell клетка показанного замка
      * @param type тип из списка производства
-     * @return партия с выбранным заказом и открытым окном
+     * @return партия с выбранным заказом на прежнем этапе
+     * @throws IllegalStateException если нужен ответ на предупреждение или замок недоступен
      */
     public GameState order(Side side, Cell cell, UnitType type) {
-        game.require(TurnPhase.CASTLE_PRODUCTION, side);
+        requireCastle(side, cell);
         return game.orderProduction(side, cell, type);
     }
 
@@ -51,10 +63,11 @@ public final class CastleProduction {
      * Выбирает «Без производства», в том числе при блокировке новых заказов.
      * @param side владелец замка
      * @param cell клетка показанного замка
-     * @return партия без заказа и с открытым окном
+     * @return партия без заказа на прежнем этапе
+     * @throws IllegalStateException если нужен ответ на предупреждение или замок недоступен
      */
     public GameState stop(Side side, Cell cell) {
-        game.require(TurnPhase.CASTLE_PRODUCTION, side);
+        requireCastle(side, cell);
         var changes = game.production();
         return changes.apply(changes.plan(side, cell, Optional.empty()));
     }
@@ -72,23 +85,37 @@ public final class CastleProduction {
     }
 
     /**
-     * Закрывает окно с последним сделанным выбором, в том числе без заказа.
+     * Завершает управление после захвата. Ручное закрытие не меняет позицию.
      * @param side владелец замка
      * @param cell клетка показанного замка
      * @return партия перед следующим приказом той же стороны
-     * @throws IllegalStateException если окно не открыто для этой стороны или замка
+     * @throws IllegalStateException если сторона не управляет указанным замком
      */
     public GameState close(Side side, Cell cell) {
         requireCastle(side, cell);
+        if (phase == TurnPhase.ORDERS) {
+            return game;
+        }
         var next = TurnState.forSide(game.turn().round(), TurnPhase.ORDERS, side);
         return game.transition(game.world(), next, RoundMessages.EMPTY);
     }
 
     void requireCastle(Side side, Cell cell) {
-        game.require(TurnPhase.CASTLE_PRODUCTION, side);
-        var origin = game.world().map().objectAt(cell);
-        if (origin.isEmpty() || !origin.orElseThrow().origin().equals(snapshot.pendingCastle().orElseThrow())) {
-            throw new IllegalStateException("Открыто управление другим замком");
+        if (controlledBy(side).isEmpty() || !site.equals(origin(cell))) {
+            throw new IllegalStateException("Управление этим замком недоступно");
         }
+    }
+
+    private Optional<CastleState> controlledBy(Side side) {
+        if (game.turn().phase() != phase || game.turn().side().orElseThrow() != side) {
+            return Optional.empty();
+        }
+        return site.map(game.world().castles()::at).filter(castle -> castle.owner() == side);
+    }
+
+    private Optional<Cell> origin(Cell cell) {
+        return game.world().map().objectAt(cell)
+                .filter(object -> object.type() == MapObject.Type.CASTLE)
+                .map(MapObject::origin);
     }
 }
