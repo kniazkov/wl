@@ -40,7 +40,6 @@ public final class Deployment {
 
     /**
      * Перечисляет принадлежащие стороне замки, включая пустые.
-     *
      * @param side сторона партии
      * @return верхние левые клетки замков в порядке строк и столбцов
      */
@@ -49,16 +48,21 @@ public final class Deployment {
     }
 
     /**
-     * Возвращает владельцев хотя бы одного замка без обхода и сортировки городов.
-     * @return неизменяемое множество действующих цветов без заданного порядка
+     * Перечисляет замки в порядке начала непрерывного владения.
+     * @param side сторона партии
+     * @return неизменяемый список верхних левых клеток в порядке захвата
      */
+    public List<Cell> castlesInCaptureOrder(Side side) {
+        return ownership.captureOrder().of(side);
+    }
+
+    /** {@return неизменяемое множество владельцев хотя бы одного замка без заданного порядка} */
     public Set<Side> castleOwners() {
         return ownership.castleOwners();
     }
 
     /**
      * Перечисляет места всех стеков стороны, включая гарнизоны.
-     *
      * @param side сторона партии
      * @return клетки поля и начала замков в порядке строк и столбцов
      */
@@ -67,10 +71,8 @@ public final class Deployment {
     }
 
     Optional<Owner> ownerAt(StackSite site) {
-        if (site.castle()) {
-            return Optional.of(castle(site.origin()).owner());
-        }
-        return at(site.origin()).map(UnitStack::owner);
+        return site.castle() ? Optional.of(castle(site.origin()).owner())
+                : at(site.origin()).map(UnitStack::owner);
     }
 
     CastleState castle(Cell origin) {
@@ -93,7 +95,6 @@ public final class Deployment {
 
     /**
      * Находит место воина без перебора стеков.
-     *
      * @param id постоянный номер воина
      * @return клетка поля, начало замка или пустой результат для отсутствующего воина
      */

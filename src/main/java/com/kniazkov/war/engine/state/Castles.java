@@ -15,6 +15,7 @@ import com.kniazkov.war.rules.production.ReleasePlanner;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.OptionalInt;
 
 /**
@@ -40,6 +41,16 @@ public final class Castles {
      */
     public CastleState at(Cell cell) {
         return deployment.castle(origin(cell));
+    }
+
+    /**
+     * Находит текущий стартовый замок без обхода владений.
+     * @param side сторона партии
+     * @return верхняя левая клетка замка или пустой результат, если у стороны нет замков
+     */
+    public Optional<Cell> startingCastle(Side side) {
+        var order = deployment.castlesInCaptureOrder(side);
+        return order.isEmpty() ? Optional.empty() : Optional.of(order.getFirst());
     }
 
     /**

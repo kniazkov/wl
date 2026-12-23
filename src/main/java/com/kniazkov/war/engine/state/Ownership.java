@@ -18,17 +18,20 @@ import java.util.Set;
  * @param castles состояния всех замков, включая нейтральные
  * @param castleSites замки каждой стороны, включая пустые
  * @param stackSites клетки полевых стеков и гарнизонов каждой стороны
+ * @param captureOrder замки каждой стороны в порядке захвата
  */
 record Ownership(PagedIndex<Cell, CastleState> castles, SideIndex<Cell, Cell> castleSites,
-                 SideIndex<Cell, Cell> stackSites) {
+                 SideIndex<Cell, Cell> stackSites, CastleOrder captureOrder) {
     static final Ownership EMPTY = new Ownership(PagedIndex.byCell(), new SideIndex<>(PagedIndex.byCell()),
-            new SideIndex<>(PagedIndex.byCell()));
+            new SideIndex<>(PagedIndex.byCell()), CastleOrder.EMPTY);
 
     private static final Comparator<Cell> ROW_ORDER = Comparator.comparingInt(Cell::y).thenComparingInt(Cell::x);
 
     static Ownership initial(Map<Cell, CastleState> initial) {
         Ownership result = EMPTY;
-        for (Map.Entry<Cell, CastleState> entry : Map.copyOf(initial).entrySet()) {
+        // Для нескольких начальных замков одной стороны порядок обхода Map не должен влиять на старт.
+        var entries = initial.entrySet().stream().sorted(Map.Entry.comparingByKey(ROW_ORDER)).toList();
+        for (var entry : entries) {
             CastleState state = entry.getValue();
             if (!state.validAtStart()) {
                 throw new IllegalArgumentException("Неверное начальное состояние замка " + entry.getKey());
@@ -75,20 +78,22 @@ record Ownership(PagedIndex<Cell, CastleState> castles, SideIndex<Cell, Cell> ca
                 updated = updated.put(newSide, origin, origin);
             }
         }
-        return new Ownership(castles.put(Set.of(origin), state), updated, stackSites);
+        CastleOrder order = captureOrder.transfer(origin, previous, state.owner());
+        return new Ownership(castles.put(Set.of(origin), state), updated, stackSites, order);
     }
 
     Ownership withStack(Cell origin, Owner owner) {
         return owner instanceof Side side
-                ? new Ownership(castles, castleSites, stackSites.put(side, origin, origin)) : this;
+                ? new Ownership(castles, castleSites, stackSites.put(side, origin, origin), captureOrder) : this;
     }
 
     Ownership withoutStack(Cell origin, Owner owner) {
         return owner instanceof Side side
-                ? new Ownership(castles, castleSites, stackSites.remove(side, origin)) : this;
+                ? new Ownership(castles, castleSites, stackSites.remove(side, origin), captureOrder) : this;
     }
 
     void validate(WorldMap map, WorldSnapshot snapshot) {
+        captureOrder.validate(castles);
         for (MapObject object : map.objects(MapObject.Type.CASTLE)) {
             CastleState state = castle(object.origin());
             state.knownTo().forEach(side -> Accounts.require(snapshot, side));
