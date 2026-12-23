@@ -33,6 +33,7 @@ public final class PositionInspection implements Inspection {
     private final Bags bags;
     private final TaxView taxes;
     private final Optional<LibraryView> library;
+    private List<Cell> ownStackCells;
     private List<OrderView> ownOrders;
 
     /**
@@ -47,6 +48,14 @@ public final class PositionInspection implements Inspection {
         bags = world.bags();
         taxes = world.castles().taxes(observer);
         library = world.library(observer);
+    }
+
+    @Override
+    public synchronized List<Cell> ownStackCells() {
+        if (ownStackCells == null) {
+            ownStackCells = world.snapshot().deployment().stacksOf(observer);
+        }
+        return ownStackCells;
     }
 
     @Override
