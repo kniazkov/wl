@@ -15,10 +15,10 @@ import com.kniazkov.war.core.view.PositionKey;
 import com.kniazkov.war.engine.state.WorldState;
 import com.kniazkov.war.engine.state.castle.CastleState;
 import com.kniazkov.war.engine.turn.GameState;
+import com.kniazkov.war.session.position.SessionPosition;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -28,24 +28,22 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** Прохождение команды от проверки сеансом до исполнения в ядре. */
 final class CommandProcessorTest {
     private static final CommandProcessor PROCESSOR = CommandProcessor.INSTANCE;
-    private static final UUID SESSION = new UUID(0, 1);
-    private static final PositionKey RED = new PositionKey(SESSION, 7, Side.RED);
-    private static final PositionKey NEXT = new PositionKey(SESSION, 8, Side.RED);
     private static final Cell FIELD = new Cell(5, 5);
     private final WorldState world = initialWorld();
     private final UnitId id = world.troops().stackAt(FIELD).orElseThrow().members().getFirst();
     private final CancelOrder cancel = new CancelOrder(Set.of(id));
-    private final CommandRequest request = new CommandRequest(RED, cancel);
+    private final SessionPosition start = new SessionPosition(orders(world, Side.RED));
+    private final CommandRequest request = new CommandRequest(start.key(Side.RED), cancel);
 
     @Test
     void dispatchesEquivalentKeysForHumanAndComputer() {
-        var current = new PositionKey(new UUID(0, 1), 7, Side.RED);
         for (var human : List.of(Side.RED, Side.BLUE)) {
-            var game = orders(world, human);
-            var execution = PROCESSOR.prepare(game, current, request);
+            var current = new SessionPosition(orders(world, human));
+            var same = new PositionKey(current.session(), current.revision(), Side.RED);
+            var execution = PROCESSOR.prepare(current, Side.RED, new CommandRequest(same, cancel));
             assertSame(CommandResult.Applied.INSTANCE, execution.result());
             assertTrue(execution.state().world().troops().ordersAt(FIELD).isEmpty());
-            assertEquals(1, game.world().troops().ordersAt(FIELD).size());
+            assertEquals(1, current.game().world().troops().ordersAt(FIELD).size());
         }
     }
 
@@ -53,54 +51,53 @@ final class CommandProcessorTest {
     void lateCancellationKeepsNewRouteForTheSameUnit() {
         var east = new Cell(6, 5);
         var redirected = world.troops().assign(Side.RED, cancel.units(), List.of(east));
-        var game = orders(redirected, Side.RED);
-        assertRejected(game, NEXT, request, RejectionReason.STALE_POSITION);
-        assertEquals(east, game.world().troops().ordersAt(FIELD).getFirst().destination());
+        var current = start.next(orders(redirected, Side.RED));
+        assertRejected(current, Side.RED, request, RejectionReason.STALE_POSITION);
+        assertEquals(east, current.game().world().troops().ordersAt(FIELD).getFirst().destination());
     }
 
     @Test
     void distinguishesReplayFromFreshCancellationOfIdleUnit() {
-        var game = PROCESSOR.prepare(orders(world, Side.RED), RED, request).state();
-        assertRejected(game, NEXT, request, RejectionReason.STALE_POSITION);
-        var repeat = PROCESSOR.prepare(game, NEXT, new CommandRequest(NEXT, cancel));
+        var next = start.next(PROCESSOR.prepare(start, Side.RED, request).state());
+        assertRejected(next, Side.RED, request, RejectionReason.STALE_POSITION);
+        var repeat = PROCESSOR.prepare(next, Side.RED, new CommandRequest(next.key(Side.RED), cancel));
         assertSame(CommandResult.Unchanged.INSTANCE, repeat.result());
-        assertSame(game, repeat.state());
+        assertSame(next.game(), repeat.state());
     }
 
     @Test
     void rejectsRequestFromPreviousSessionAfterReload() {
-        var saved = orders(world, Side.RED).snapshot();
-        var restored = GameState.restore(world.map(), saved);
-        var reloaded = new PositionKey(new UUID(0, 2), RED.revision(), Side.RED);
-        assertRejected(restored, reloaded, request, RejectionReason.STALE_POSITION);
+        var restored = GameState.restore(world.map(), start.game().snapshot());
+        var reloaded = new SessionPosition(restored);
+        assertEquals(start.revision(), reloaded.revision());
+        assertRejected(reloaded, Side.RED, request, RejectionReason.STALE_POSITION);
     }
 
     @Test
     void distinguishesAnotherObserverFromAnotherSidesTurn() {
-        var game = orders(world, Side.RED);
-        var blue = new PositionKey(SESSION, RED.revision(), Side.BLUE);
-        var fromBlue = new CommandRequest(blue, cancel);
-        assertRejected(game, RED, fromBlue, RejectionReason.STALE_POSITION);
-        assertRejected(game, blue, fromBlue, RejectionReason.WRONG_SIDE);
+        var fromBlue = new CommandRequest(start.key(Side.BLUE), cancel);
+        assertRejected(start, Side.RED, fromBlue, RejectionReason.STALE_POSITION);
+        assertRejected(start, Side.BLUE, fromBlue, RejectionReason.WRONG_SIDE);
     }
 
     @Test
     void checksKeyBeforePhaseOrSelection() {
-        var payroll = GameState.start(world, Side.RED, 17);
-        var future = new CommandRequest(NEXT, cancel);
-        assertRejected(payroll, RED, future, RejectionReason.STALE_POSITION);
-        assertRejected(payroll, RED, request, RejectionReason.WRONG_PHASE);
-        var game = orders(world, Side.RED);
-        var missing = new CommandRequest(RED, new CancelOrder(Set.of(new UnitId(999))));
-        assertRejected(game, NEXT, missing, RejectionReason.STALE_POSITION);
-        assertRejected(game, RED, missing, RejectionReason.INVALID_SELECTION);
+        var payroll = new SessionPosition(GameState.start(world, Side.RED, 17));
+        var future = new CommandRequest(new PositionKey(payroll.session(), 1, Side.RED), cancel);
+        assertRejected(payroll, Side.RED, future, RejectionReason.STALE_POSITION);
+        var early = new CommandRequest(payroll.key(Side.RED), cancel);
+        assertRejected(payroll, Side.RED, early, RejectionReason.WRONG_PHASE);
+        var missing = new CancelOrder(Set.of(new UnitId(999)));
+        assertRejected(start, Side.RED, new CommandRequest(early.position(), missing), RejectionReason.STALE_POSITION);
+        assertRejected(start, Side.RED, new CommandRequest(request.position(), missing),
+                RejectionReason.INVALID_SELECTION);
     }
 
-    private static void assertRejected(GameState game, PositionKey current, CommandRequest submitted,
+    private static void assertRejected(SessionPosition current, Side sender, CommandRequest submitted,
                                        RejectionReason reason) {
-        var execution = PROCESSOR.prepare(game, current, submitted);
+        var execution = PROCESSOR.prepare(current, sender, submitted);
         assertEquals(new CommandResult.Rejected(reason), execution.result());
-        assertSame(game, execution.state());
+        assertSame(current.game(), execution.state());
     }
 
     private static GameState orders(WorldState initial, Side human) {

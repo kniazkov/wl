@@ -2,10 +2,10 @@ package com.kniazkov.war.session.command;
 
 import com.kniazkov.war.core.command.request.CommandRequest;
 import com.kniazkov.war.core.event.RejectionReason;
-import com.kniazkov.war.core.view.PositionKey;
+import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.engine.command.CommandExecutor;
 import com.kniazkov.war.engine.turn.CommandExecution;
-import com.kniazkov.war.engine.turn.GameState;
+import com.kniazkov.war.session.position.SessionPosition;
 
 /** Проверяет актуальность запроса в момент его обработки сеансом. */
 public enum CommandProcessor {
@@ -14,17 +14,16 @@ public enum CommandProcessor {
 
     /**
      * Сверяет сеанс, версию и наблюдателя до обращения к диспетчеру.
-     * Владелец сеанса передаёт партию и актуальный ключ отправителя из одной подтверждённой позиции.
-     * @param game текущая партия
-     * @param current ключ отправителя по данным сеанса
+     * @param current подтверждённая позиция сеанса
+     * @param sender сторона отправителя по данным сеанса
      * @param request запрос с ключом, полученным при подготовке команды
      * @return подготовленный результат или отказ с исходной позицией при несовпадении ключей
-     * @throws NullPointerException если отсутствует партия, текущий ключ или запрос
+     * @throws NullPointerException если отсутствует позиция, отправитель или запрос
      */
-    public CommandExecution prepare(GameState game, PositionKey current, CommandRequest request) {
-        if (!current.equals(request.position())) {
-            return CommandExecution.rejected(game, RejectionReason.STALE_POSITION);
+    public CommandExecution prepare(SessionPosition current, Side sender, CommandRequest request) {
+        if (!current.key(sender).equals(request.position())) {
+            return CommandExecution.rejected(current.game(), RejectionReason.STALE_POSITION);
         }
-        return CommandExecutor.INSTANCE.execute(game, current.observer(), request.command());
+        return CommandExecutor.INSTANCE.execute(current.game(), sender, request.command());
     }
 }
