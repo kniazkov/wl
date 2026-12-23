@@ -402,6 +402,36 @@ LibraryView updatedBook = changed.library(Side.RED).orElseThrow();
 При восстановлении ядро отклоняет снимок, если на карте нет библиотек, а множество читателей
 непусто, либо если в библиотеке стоит рыцарь стороны без доступа.
 
+### Осмотр руин
+
+При [осмотре руин](../game-design/visibility.md#артефакты-и-руины) человек и ИИ получают одинаковые
+сведения от лица одной и той же стороны. Если на клетке нет руин,
+[Inspection.ruins(cell)](../../src/main/java/com/kniazkov/war/core/view/Inspection.java)
+возвращает `Optional.empty()`. Для клетки руин результат содержит один из трёх вариантов
+[RuinsInspectionView](../../src/main/java/com/kniazkov/war/core/view/RuinsInspectionView.java).
+
+| Состояние руин | Доступ стороны к справочнику | Результат |
+| --- | --- | --- |
+| Охраняются | Нет | `UNKNOWN`. Защитник и награда скрыты. |
+| Охраняются | Есть | `Known(entry)`. Запись `RuinsEntry` содержит тип защитника и точную награду. |
+| Взяты | Любой | `TAKEN`. Прежняя запись недоступна всем сторонам. |
+
+`UNKNOWN` и `TAKEN` ссылаются на два общих значения перечисления `Marker`. Оба обходятся
+без ссылки на запись. Взятые руины сохраняют отметку на карте, хотя запрос
+`LibraryView.ruins(cell)` уже возвращает пустой результат. [Видимость мешка](#видимость-мешка)
+на той же клетке проверяется отдельно.
+
+```java
+Inspection scout = new PositionInspection(visiting, Side.RED);
+RuinsInspectionView seenRuins = scout.ruins(ruins).orElseThrow();
+RuinsInspectionView unseenRuins = new PositionInspection(visiting, Side.BLUE).ruins(ruins).orElseThrow();
+RuinsInspectionView clearedRuins = new PositionInspection(changed, Side.RED).ruins(ruins).orElseThrow();
+boolean sameEntry = seenRuins instanceof RuinsInspectionView.Known(var entry) && entry.equals(report);
+```
+
+В позиции `visiting` красные видят ту же запись, что в справочнике, поэтому `sameEntry` равно
+`true`. Синие видят `UNKNOWN`. В позиции `changed` обе стороны видят `TAKEN`.
+
 ## Постоянные номера воинов
 
 [UnitId](../../src/main/java/com/kniazkov/war/core/unit/UnitId.java) хранит положительное число типа `long`.

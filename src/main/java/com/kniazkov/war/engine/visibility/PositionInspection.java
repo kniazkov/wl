@@ -8,6 +8,7 @@ import com.kniazkov.war.core.unit.UnitType;
 import com.kniazkov.war.core.view.BagInspectionView;
 import com.kniazkov.war.core.view.CastleInspectionView;
 import com.kniazkov.war.core.view.Inspection;
+import com.kniazkov.war.core.view.RuinsInspectionView;
 import com.kniazkov.war.core.view.StackInspectionView;
 import com.kniazkov.war.core.view.TaxView;
 import com.kniazkov.war.core.view.library.LibraryView;
@@ -59,6 +60,22 @@ public final class PositionInspection implements Inspection {
     @Override
     public BagInspectionView bag(Cell cell) {
         return bags.inspect(observer, cell);
+    }
+
+    @Override
+    public Optional<RuinsInspectionView> ruins(Cell cell) {
+        return world.map().objectAt(cell)
+                .filter(object -> object.type() == MapObject.Type.RUINS)
+                .map(object -> inspectRuins(object.origin()));
+    }
+
+    private RuinsInspectionView inspectRuins(Cell site) {
+        if (world.ruinsTaken(site)) {
+            return RuinsInspectionView.TAKEN;
+        }
+        return library.flatMap(book -> book.ruins(site))
+                .<RuinsInspectionView>map(RuinsInspectionView.Known::new)
+                .orElse(RuinsInspectionView.UNKNOWN);
     }
 
     private Optional<CastleInspectionView> inspectCastle(Cell origin) {

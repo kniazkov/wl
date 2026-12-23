@@ -29,4 +29,13 @@ public interface Inspection {
      * @throws IndexOutOfBoundsException если клетка вне карты
      */
     BagInspectionView bag(Cell cell);
+
+    /**
+     * Показывает состояние руин с учётом доступа стороны к справочнику.
+     * @param cell клетка карты
+     * @return доступные сведения о руинах или пустой результат, если на клетке нет руин
+     * @throws IndexOutOfBoundsException если клетка вне карты
+     * @see #bag(Cell)
+     */
+    Optional<RuinsInspectionView> ruins(Cell cell);
 }
