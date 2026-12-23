@@ -1,5 +1,6 @@
 package com.kniazkov.war.engine.state;
 
+import com.kniazkov.war.core.bonus.Bag;
 import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.map.MapObject;
 import com.kniazkov.war.core.map.WorldMap;
@@ -28,9 +29,11 @@ import java.util.function.UnaryOperator;
  * @param deployment замки, стеки и индексы размещения и владения
  * @param orders действующие задания и их очерёдность
  * @param libraryAccess стороны, чьи рыцари хотя бы раз вошли в библиотеку за эту партию
+ * @param bags непустые мешки по клеткам поля и верхним левым клеткам замков
  */
 public record WorldSnapshot(GameRules rules, UnitId nextUnitId, RuinsState ruins, UnitRegistry units,
-                            Deployment deployment, MovementOrders orders, Set<Side> libraryAccess) {
+                            Deployment deployment, MovementOrders orders, Set<Side> libraryAccess,
+                            Map<Cell, Bag> bags) {
     /**
      * Создаёт снимок по правилам первой версии.
      *
@@ -65,7 +68,7 @@ public record WorldSnapshot(GameRules rules, UnitId nextUnitId, RuinsState ruins
     }
 
     /**
-     * Создаёт позицию до первого посещения библиотеки.
+     * Создаёт позицию без мешков до первого посещения библиотеки.
      *
      * @param rules версия правил партии
      * @param nextUnitId следующий свободный номер
@@ -76,11 +79,11 @@ public record WorldSnapshot(GameRules rules, UnitId nextUnitId, RuinsState ruins
      */
     public WorldSnapshot(GameRules rules, UnitId nextUnitId, RuinsState ruins, UnitRegistry units,
                          Deployment deployment, MovementOrders orders) {
-        this(rules, nextUnitId, ruins, units, deployment, orders, Set.of());
+        this(rules, nextUnitId, ruins, units, deployment, orders, Set.of(), Map.of());
     }
 
     /**
-     * Проверяет наличие всех частей позиции и фиксирует список читателей.
+     * Проверяет наличие частей позиции и фиксирует список читателей и мешки.
      *
      * @throws NullPointerException если отсутствует обязательное значение
      */
@@ -92,6 +95,7 @@ public record WorldSnapshot(GameRules rules, UnitId nextUnitId, RuinsState ruins
         Objects.requireNonNull(deployment, "deployment");
         Objects.requireNonNull(orders, "orders");
         libraryAccess = Set.copyOf(libraryAccess);
+        bags = Map.copyOf(bags);
     }
 
     /** {@return только отметки о взятии для расчёта проходимости} */
@@ -101,19 +105,22 @@ public record WorldSnapshot(GameRules rules, UnitId nextUnitId, RuinsState ruins
 
     static WorldSnapshot initial(WorldMap map, Map<Cell, CastleState> castles, Map<Cell, RuinsSpec> specs) {
         RuinsState ruins = new RuinsState(specs, Set.of());
+        var initial = Map.copyOf(castles);
         WorldSnapshot snapshot = new WorldSnapshot(GameRules.current(), new UnitId(1), ruins,
-                UnitRegistry.EMPTY, Deployment.initial(castles), MovementOrders.EMPTY);
+                UnitRegistry.EMPTY, Deployment.initial(initial), MovementOrders.EMPTY, Set.of(),
+                BagPlacement.initial(initial));
         snapshot.validate(map);
         return snapshot;
     }
 
     WorldSnapshot afterIssue(UnitRegistry updated) {
         UnitId next = new UnitId(Math.incrementExact(nextUnitId.value()));
-        return new WorldSnapshot(rules, next, ruins, updated, deployment, orders, libraryAccess);
+        return new WorldSnapshot(rules, next, ruins, updated, deployment, orders, libraryAccess, bags);
     }
 
     WorldSnapshot withRuinsTaken(Cell id) {
-        return new WorldSnapshot(rules, nextUnitId, ruins.withTaken(id), units, deployment, orders, libraryAccess);
+        return new WorldSnapshot(rules, nextUnitId, ruins.withTaken(id), units, deployment, orders,
+                libraryAccess, bags);
     }
 
     WorldSnapshot withCastleOwner(Cell origin, Side side) {
@@ -126,8 +133,15 @@ public record WorldSnapshot(GameRules rules, UnitId nextUnitId, RuinsState ruins
         return withUnits(updated, deployment, orders);
     }
 
-    WorldSnapshot withoutUnit(UnitId id) {
-        return withUnits(units.without(id), deployment.remove(id), orders.without(Set.of(id)));
+    WorldSnapshot withoutUnit(UnitId id, WorldMap map, Optional<Cell> site) {
+        UnitRegistry remaining = units.without(id);
+        var items = units.find(id).orElseThrow().bonuses();
+        return new WorldSnapshot(rules, nextUnitId, ruins, remaining, deployment.remove(id),
+                orders.without(Set.of(id)), libraryAccess, BagPlacement.afterLoss(map, bags, site, items));
+    }
+
+    WorldSnapshot withBags(Map<Cell, Bag> updated) {
+        return new WorldSnapshot(rules, nextUnitId, ruins, units, deployment, orders, libraryAccess, updated);
     }
 
     WorldSnapshot updateAndReorder(UnitId id, UnaryOperator<Unit> change) {
@@ -139,7 +153,7 @@ public record WorldSnapshot(GameRules rules, UnitId nextUnitId, RuinsState ruins
         if (units == updated && deployment == placed && orders == tasks) {
             return this;
         }
-        return new WorldSnapshot(rules, nextUnitId, ruins, updated, placed, tasks, libraryAccess);
+        return new WorldSnapshot(rules, nextUnitId, ruins, updated, placed, tasks, libraryAccess, bags);
     }
 
     WorldSnapshot afterLibraryVisit(Cell cell) {
@@ -150,12 +164,16 @@ public record WorldSnapshot(GameRules rules, UnitId nextUnitId, RuinsState ruins
         var readers = EnumSet.noneOf(Side.class);
         readers.addAll(libraryAccess);
         readers.add(reader.orElseThrow());
-        return new WorldSnapshot(rules, nextUnitId, ruins, units, deployment, orders, readers);
+        return new WorldSnapshot(rules, nextUnitId, ruins, units, deployment, orders, readers, bags);
     }
 
     private Optional<Side> newReaderAt(Cell cell) {
+        return knightSideAt(cell).filter(side -> !libraryAccess.contains(side));
+    }
+
+    Optional<Side> knightSideAt(Cell cell) {
         var stack = deployment.at(cell);
-        if (stack.isEmpty() || !(stack.orElseThrow().owner() instanceof Side side) || libraryAccess.contains(side)) {
+        if (stack.isEmpty() || !(stack.orElseThrow().owner() instanceof Side side)) {
             return Optional.empty();
         }
         UnitType knight = rules.units().knight();
@@ -172,6 +190,7 @@ public record WorldSnapshot(GameRules rules, UnitId nextUnitId, RuinsState ruins
         units.stream().forEach(unit -> validateUnit(map, unit));
         deployment.validate(map, this);
         orders.validate(map, deployment);
+        BagPlacement.validate(map, bags);
         validateLibraries(map);
     }
 

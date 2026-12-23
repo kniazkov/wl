@@ -146,6 +146,22 @@ public final class Troops {
         return arrival(moved, orders.afterStep(order), order.members(), order.nextStep());
     }
 
+    /**
+     * Записывает потерю после расчёта боя. Бонусы погибшего остаются на месте сражения,
+     * даже если он атаковал с соседней клетки. На воде без моста и в горах они пропадают.
+     *
+     * @param id номер выбывшего участника боя
+     * @param battle клетка защитника, руин или любая клетка штурмуемого замка
+     * @return позиция после выбытия воина
+     * @throws IllegalArgumentException если воин отсутствует на карте
+     * @throws IndexOutOfBoundsException если место боя за пределами карты
+     */
+    public WorldState removeCasualty(UnitId id, Cell battle) {
+        deployment.requireLocation(id);
+        Cell origin = StackSite.at(state.map(), battle).origin();
+        return state.withSnapshot(state.snapshot().withoutUnit(id, state.map(), Optional.of(origin)));
+    }
+
     private WorldState arrival(Deployment placed, MovementOrders next, Set<UnitId> members, Cell cell) {
         WorldState result = state.withTroops(placed, next);
         Optional<MapObject.Type> site = state.map().objectAt(cell).map(MapObject::type);

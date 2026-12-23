@@ -66,13 +66,12 @@ public final class WorldState {
     }
 
     /**
-     * Восстанавливает позицию на карте той же партии, сохраняя следующий свободный номер.
-     *
+     * Восстанавливает позицию на карте той же партии, включая содержимое мешков.
      * @param map карта партии
      * @param snapshot сохранённые данные позиции
      * @return восстановленная позиция
      * @throws NullPointerException если отсутствует карта или снимок
-     * @throws IndexOutOfBoundsException если координаты объекта, стека или маршрута выходят за границы карты
+     * @throws IndexOutOfBoundsException если координаты в снимке выходят за границы карты
      * @throws IllegalArgumentException если снимок противоречит карте, правилам или счётчику воинов
      */
     public static WorldState restore(WorldMap map, WorldSnapshot snapshot) {
@@ -105,7 +104,6 @@ public final class WorldState {
 
     /**
      * Выдаёт номер при размещении нового воина. Следующий номер меняется только в новой позиции.
-     *
      * @return выданный номер и позиция для дальнейших действий
      * @throws ArithmeticException если следующий свободный номер не помещается в long
      */
@@ -115,7 +113,6 @@ public final class WorldState {
 
     /**
      * Регистрирует воина и выдаёт ему номер одним переходом после проверки места размещения.
-     *
      * @param type тип из каталога партии
      * @param owner владелец воина, для нейтрального защитника {@link Owner#NEUTRAL}
      * @return номер нового воина и позиция, в которой его можно найти
@@ -177,14 +174,19 @@ public final class WorldState {
     }
 
     /**
-     * Убирает выбывшего воина из реестра, стека и задания. Его номер остаётся занятым.
-     *
+     * Убирает воина вне боя. Вещи остаются на его месте, на воде без моста и в горах пропадают.
+     * Для потерь в бою служит {@link Troops#removeCasualty(UnitId, Cell)}.
      * @param id номер выбывшего воина
      * @return позиция без этого воина
      * @throws IllegalArgumentException если воина нет в позиции
      */
     public WorldState removeUnit(UnitId id) {
-        return withSnapshot(snapshot.withoutUnit(id));
+        return withSnapshot(snapshot.withoutUnit(id, map, snapshot.deployment().location(id)));
+    }
+
+    /** {@return мешки и операции с вещами рыцарей в этой позиции} */
+    public Bags bags() {
+        return new Bags(this);
     }
 
     /** {@return размещение воинов и операции с заданиями для этой позиции} */
@@ -199,7 +201,6 @@ public final class WorldState {
 
     /**
      * Записывает результат захвата после выбытия защитников.
-     *
      * @param cell любая клетка замка
      * @param side сторона, которой принадлежит замок
      * @return позиция с новым владельцем всех четырёх клеток
@@ -226,7 +227,6 @@ public final class WorldState {
 
     /**
      * Проверяет состояние руин независимо от того, какая сторона их взяла.
-     *
      * @param cell клетка руин
      * @return истина, если защитник уже побеждён
      * @throws IllegalArgumentException если на клетке нет руин
