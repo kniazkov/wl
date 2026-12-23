@@ -7,9 +7,10 @@ import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.core.stack.UnitStack;
 import com.kniazkov.war.core.unit.Unit;
 import com.kniazkov.war.core.unit.UnitId;
-import com.kniazkov.war.core.unit.UnitType;
+import com.kniazkov.war.engine.state.castle.CastleState;
 import com.kniazkov.war.rules.stack.StackOrder;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -31,6 +32,10 @@ public final class Deployment {
         this.stacks = stacks;
         this.locations = locations;
         this.ownership = ownership;
+    }
+
+    static Deployment initial(Map<Cell, CastleState> castles) {
+        return new Deployment(EMPTY.stacks, EMPTY.locations, Ownership.initial(castles));
     }
 
     /**
@@ -55,20 +60,27 @@ public final class Deployment {
 
     Optional<Owner> ownerAt(StackSite site) {
         if (site.castle()) {
-            return Optional.of(ownership.castleOwner(site.origin()));
+            return Optional.of(castle(site.origin()).owner());
         }
         return at(site.origin()).map(UnitStack::owner);
     }
 
-    Deployment withCastleOwner(Cell origin, Side side) {
-        Objects.requireNonNull(side, "side");
-        if (ownership.castleOwner(origin) == side) {
+    CastleState castle(Cell origin) {
+        return ownership.castle(origin);
+    }
+
+    Deployment withCastle(Cell origin, CastleState updated) {
+        CastleState current = castle(origin);
+        if (current == updated) {
             return this;
         }
-        if (at(origin).isPresent()) {
+        if (current.spec() != updated.spec()) {
+            throw new IllegalArgumentException("Нельзя заменить постоянные данные замка " + origin);
+        }
+        if (current.owner() != updated.owner() && at(origin).isPresent()) {
             throw new IllegalStateException("В замке остался гарнизон прежнего владельца " + origin);
         }
-        return new Deployment(stacks, locations, ownership.withCastle(origin, side));
+        return new Deployment(stacks, locations, ownership.withCastle(origin, updated));
     }
 
     /**
@@ -153,7 +165,7 @@ public final class Deployment {
     }
 
     void validate(WorldMap map, WorldSnapshot snapshot) {
-        ownership.validate(map);
+        ownership.validate(map, snapshot);
         stacks.entries().forEach(entry -> {
             Cell cell = entry.getKey();
             StackSite site = StackSite.at(map, cell);
@@ -183,8 +195,8 @@ public final class Deployment {
             throw new IllegalArgumentException("Отряд не помещается целиком " + site.origin());
         }
         ownership.checkOwner(site, stack.owner());
-        UnitType ship = snapshot.rules().units().ship();
-        if (site.castle() && stack.members().stream().anyMatch(id -> require(snapshot.units(), id).type() == ship)) {
+        if (site.castle() && stack.members().stream()
+                .anyMatch(id -> !require(snapshot.units(), id).type().canJoinGarrison())) {
             throw new IllegalArgumentException("Корабль нельзя разместить в замке");
         }
     }

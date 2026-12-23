@@ -5,31 +5,47 @@ import com.kniazkov.war.core.map.MapObject;
 import com.kniazkov.war.core.map.WorldMap;
 import com.kniazkov.war.core.side.Owner;
 import com.kniazkov.war.core.side.Side;
+import com.kniazkov.war.engine.state.castle.CastleState;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
- * Владельцы замков и обратные индексы мест на карте. Каждый замок имеет один ключ.
+ * Состояния замков и обратные индексы мест на карте. Каждый замок имеет один ключ.
  * Уход последнего защитника меняет только индекс стеков.
  *
- * @param castles владельцы занятых сторонами замков, остальные замки нейтральны
+ * @param castles состояния всех замков, включая нейтральные
  * @param castleSites замки каждой стороны, включая пустые
  * @param stackSites клетки полевых стеков и гарнизонов каждой стороны
  */
-record Ownership(PagedIndex<Cell, Owner> castles, SideIndex<Cell, Cell> castleSites, SideIndex<Cell, Cell> stackSites) {
+record Ownership(PagedIndex<Cell, CastleState> castles, SideIndex<Cell, Cell> castleSites,
+                 SideIndex<Cell, Cell> stackSites) {
     static final Ownership EMPTY = new Ownership(PagedIndex.byCell(), new SideIndex<>(PagedIndex.byCell()),
             new SideIndex<>(PagedIndex.byCell()));
 
     private static final Comparator<Cell> ROW_ORDER = Comparator.comparingInt(Cell::y).thenComparingInt(Cell::x);
 
-    Owner castleOwner(Cell origin) {
-        return castles.find(origin).orElse(Owner.NEUTRAL);
+    static Ownership initial(Map<Cell, CastleState> initial) {
+        Ownership result = EMPTY;
+        for (Map.Entry<Cell, CastleState> entry : Map.copyOf(initial).entrySet()) {
+            CastleState state = entry.getValue();
+            if (state.order().isPresent() || state.lastUpgradeRound() != 0 || state.lastProductionRound() != 0
+                    || state.owner() instanceof Side && state.fortification() != 1) {
+                throw new IllegalArgumentException("Неверное начальное состояние замка " + entry.getKey());
+            }
+            result = result.withCastle(entry.getKey(), state);
+        }
+        return result;
+    }
+
+    CastleState castle(Cell origin) {
+        return castles.find(origin).orElseThrow(() -> new IllegalArgumentException("Не задан замок " + origin));
     }
 
     void checkOwner(StackSite site, Owner owner) {
         if (site.castle()) {
-            if (castleOwner(site.origin()) != owner) {
+            if (castle(site.origin()).owner() != owner) {
                 throw new IllegalArgumentException("Гарнизон должен принадлежать владельцу замка " + site.origin());
             }
         } else if (owner == Owner.NEUTRAL) {
@@ -45,12 +61,18 @@ record Ownership(PagedIndex<Cell, Owner> castles, SideIndex<Cell, Cell> castleSi
         return stackSites.values(side).sorted(ROW_ORDER).toList();
     }
 
-    Ownership withCastle(Cell origin, Side side) {
+    Ownership withCastle(Cell origin, CastleState state) {
         SideIndex<Cell, Cell> updated = castleSites;
-        if (castleOwner(origin) instanceof Side previous) {
-            updated = updated.remove(previous, origin);
+        Owner previous = castles.find(origin).map(CastleState::owner).orElse(Owner.NEUTRAL);
+        if (previous != state.owner()) {
+            if (previous instanceof Side oldSide) {
+                updated = updated.remove(oldSide, origin);
+            }
+            if (state.owner() instanceof Side newSide) {
+                updated = updated.put(newSide, origin, origin);
+            }
         }
-        return new Ownership(castles.put(Set.of(origin), side), updated.put(side, origin, origin), stackSites);
+        return new Ownership(castles.put(Set.of(origin), state), updated, stackSites);
     }
 
     Ownership withStack(Cell origin, Owner owner) {
@@ -63,7 +85,10 @@ record Ownership(PagedIndex<Cell, Owner> castles, SideIndex<Cell, Cell> castleSi
                 ? new Ownership(castles, castleSites, stackSites.remove(side, origin)) : this;
     }
 
-    void validate(WorldMap map) {
+    void validate(WorldMap map, WorldSnapshot snapshot) {
+        for (MapObject object : map.objects(MapObject.Type.CASTLE)) {
+            castle(object.origin()).spec().products().forEach(snapshot::validateType);
+        }
         castles.entries().forEach(entry -> {
             Cell origin = entry.getKey();
             if (!WorldSnapshot.objectId(map, origin, MapObject.Type.CASTLE).equals(origin)) {

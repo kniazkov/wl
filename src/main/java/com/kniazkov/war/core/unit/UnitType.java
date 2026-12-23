@@ -42,6 +42,12 @@ public sealed interface UnitType permits UnitTypeV1 {
      */
     boolean canCarryBonuses();
 
+    /** {@return может ли воин этого типа входить в гарнизон замка} */
+    boolean canJoinGarrison();
+
+    /** {@return может ли воин летать самостоятельно без бонусов и транспорта} */
+    boolean canFly();
+
     /**
      * Возвращает стоимость содержания одного воина.
      *

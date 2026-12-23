@@ -10,8 +10,9 @@ import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.core.unit.Unit;
 import com.kniazkov.war.core.unit.UnitId;
 import com.kniazkov.war.core.unit.UnitType;
-import java.util.HashSet;
+import com.kniazkov.war.engine.state.castle.CastleState;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -25,13 +26,25 @@ public final class WorldState {
     private final WorldSnapshot snapshot;
 
     /**
-     * Создаёт позицию до размещения начальных войск. Все руины ещё охраняются.
+     * Создаёт позицию на карте без замков.
      *
      * @param map общая карта партии
      * @throws NullPointerException если карта не задана
+     * @throws IllegalArgumentException если для замков карты нужны начальные данные
      */
     public WorldState(WorldMap map) {
-        this(map, new WorldSnapshot(GameRules.current(), new UnitId(1), Set.of()));
+        this(map, Map.of());
+    }
+
+    /**
+     * Создаёт позицию до размещения начальных войск. Все руины ещё охраняются.
+     *
+     * @param map общая карта партии
+     * @param castles начальные состояния по верхним левым клеткам всех замков
+     * @throws IllegalArgumentException если замок пропущен или данные противоречат карте и правилам
+     */
+    public WorldState(WorldMap map, Map<Cell, CastleState> castles) {
+        this(map, WorldSnapshot.initial(map, castles));
     }
 
     private WorldState(WorldMap map, WorldSnapshot snapshot) {
@@ -55,29 +68,17 @@ public final class WorldState {
         return state;
     }
 
-    /**
-     * Возвращает общедоступную географию.
-     *
-     * @return карта партии
-     */
+    /** {@return общедоступная география партии} */
     public WorldMap map() {
         return map;
     }
 
-    /**
-     * Возвращает правила, закреплённые за партией при её создании.
-     *
-     * @return версия правил из снимка
-     */
+    /** {@return правила, закреплённые за партией при её создании} */
     public GameRules rules() {
         return snapshot.rules();
     }
 
-    /**
-     * Возвращает данные позиции для сохранения вместе с остальными данными партии.
-     *
-     * @return неизменяемый снимок
-     */
+    /** {@return неизменяемый снимок для сохранения вместе с картой партии} */
     public WorldSnapshot snapshot() {
         return snapshot;
     }
@@ -107,11 +108,7 @@ public final class WorldState {
     }
 
     private UnitIdAllocation issueUnitId(UnitRegistry units) {
-        UnitId id = snapshot.nextUnitId();
-        UnitId next = new UnitId(Math.incrementExact(id.value()));
-        WorldSnapshot updated = new WorldSnapshot(rules(), next, snapshot.takenRuins(), units,
-                snapshot.deployment(), snapshot.orders());
-        return new UnitIdAllocation(id, new WorldState(map, updated));
+        return new UnitIdAllocation(snapshot.nextUnitId(), new WorldState(map, snapshot.afterIssue(units)));
     }
 
     /**
@@ -182,8 +179,13 @@ public final class WorldState {
         return new Troops(this);
     }
 
+    /** {@return состояние замков и операции с ними в этой позиции} */
+    public Castles castles() {
+        return new Castles(this);
+    }
+
     /**
-     * Записывает владельца при подготовке замка или после разрешения захвата и выбытия защитников.
+     * Записывает результат захвата после выбытия защитников.
      *
      * @param cell любая клетка замка
      * @param side сторона, которой принадлежит замок
@@ -193,7 +195,8 @@ public final class WorldState {
      */
     public WorldState withCastleOwner(Cell cell, Side side) {
         Cell origin = WorldSnapshot.objectId(map, cell, MapObject.Type.CASTLE);
-        return withTroops(snapshot.deployment().withCastleOwner(origin, side), snapshot.orders());
+        Deployment current = snapshot.deployment();
+        return withTroops(current.withCastle(origin, current.castle(origin).capturedBy(side)), snapshot.orders());
     }
 
     WorldState withTroops(Deployment deployment, MovementOrders orders) {
@@ -238,12 +241,6 @@ public final class WorldState {
      */
     public WorldState withRuinsTaken(Cell cell) {
         Cell id = WorldSnapshot.objectId(map, cell, MapObject.Type.RUINS);
-        if (snapshot.takenRuins().contains(id)) {
-            throw new IllegalStateException("Руины уже взяты " + cell);
-        }
-        Set<Cell> next = new HashSet<>(snapshot.takenRuins());
-        next.add(id);
-        return new WorldState(map, new WorldSnapshot(rules(), snapshot.nextUnitId(), next, snapshot.units(),
-                snapshot.deployment(), snapshot.orders()));
+        return new WorldState(map, snapshot.withRuinsTaken(id));
     }
 }

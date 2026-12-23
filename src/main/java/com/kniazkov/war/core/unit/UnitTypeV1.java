@@ -89,6 +89,16 @@ enum UnitTypeV1 implements UnitType {
     }
 
     @Override
+    public boolean canJoinGarrison() {
+        return this != SHIP;
+    }
+
+    @Override
+    public boolean canFly() {
+        return this == PEGASUS || this == GRIFFIN || this == DRAGON;
+    }
+
+    @Override
     public int salary() {
         return salary;
     }

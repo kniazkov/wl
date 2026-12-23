@@ -7,6 +7,9 @@ import com.kniazkov.war.core.rules.GameRules;
 import com.kniazkov.war.core.unit.Unit;
 import com.kniazkov.war.core.unit.UnitId;
 import com.kniazkov.war.core.unit.UnitType;
+import com.kniazkov.war.engine.state.castle.CastleState;
+import java.util.HashSet;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
@@ -18,7 +21,7 @@ import java.util.Set;
  * @param nextUnitId следующий свободный номер с учётом всех выбывших воинов
  * @param takenRuins идентификаторы взятых руин
  * @param units версии воинов, присутствующих в позиции
- * @param deployment стеки и обратный индекс мест воинов
+ * @param deployment замки, стеки и индексы размещения и владения
  * @param orders действующие задания и их очерёдность
  */
 public record WorldSnapshot(GameRules rules, UnitId nextUnitId, Set<Cell> takenRuins, UnitRegistry units,
@@ -68,6 +71,26 @@ public record WorldSnapshot(GameRules rules, UnitId nextUnitId, Set<Cell> takenR
         Objects.requireNonNull(units, "units");
         Objects.requireNonNull(deployment, "deployment");
         Objects.requireNonNull(orders, "orders");
+    }
+
+    static WorldSnapshot initial(WorldMap map, Map<Cell, CastleState> castles) {
+        WorldSnapshot snapshot = new WorldSnapshot(GameRules.current(), new UnitId(1), Set.of(), UnitRegistry.EMPTY,
+                Deployment.initial(castles), MovementOrders.EMPTY);
+        snapshot.validate(map);
+        return snapshot;
+    }
+
+    WorldSnapshot afterIssue(UnitRegistry updated) {
+        UnitId next = new UnitId(Math.incrementExact(nextUnitId.value()));
+        return new WorldSnapshot(rules, next, takenRuins, updated, deployment, orders);
+    }
+
+    WorldSnapshot withRuinsTaken(Cell id) {
+        Set<Cell> next = new HashSet<>(takenRuins);
+        if (!next.add(id)) {
+            throw new IllegalStateException("Руины уже взяты " + id);
+        }
+        return new WorldSnapshot(rules, nextUnitId, next, units, deployment, orders);
     }
 
     void validate(WorldMap map) {
