@@ -1,10 +1,13 @@
 package com.kniazkov.war.engine.turn;
 
+import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.side.Side;
+import com.kniazkov.war.core.turn.TurnPhase;
 import com.kniazkov.war.core.turn.TurnState;
 import com.kniazkov.war.engine.random.GameRandom;
 import com.kniazkov.war.engine.recruitment.RecruitmentState;
 import com.kniazkov.war.engine.state.WorldSnapshot;
+import com.kniazkov.war.engine.state.WorldState;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -19,9 +22,11 @@ import java.util.Optional;
  * @param random состояния игровых генераторов после завершённых действий
  * @param recruitment сроки и отложенные предложения действующих сторон
  * @param pendingPickups места подбора в порядке ожидания для каждой стороны
+ * @param pendingCastle верхняя левая клетка захваченного замка до закрытия окна управления
  */
 public record GameSnapshot(WorldSnapshot world, TurnState turn, Side human, RoundMessages messages,
-                           GameRandom random, Map<Side, RecruitmentState> recruitment, PendingPickups pendingPickups) {
+                           GameRandom random, Map<Side, RecruitmentState> recruitment,
+                           PendingPickups pendingPickups, Optional<Cell> pendingCastle) {
     /**
      * Создаёт позицию без ожидающих предложений подбора.
      * @param world позиция после всех завершённых действий
@@ -33,7 +38,7 @@ public record GameSnapshot(WorldSnapshot world, TurnState turn, Side human, Roun
      */
     public GameSnapshot(WorldSnapshot world, TurnState turn, Side human, RoundMessages messages,
                         GameRandom random, Map<Side, RecruitmentState> recruitment) {
-        this(world, turn, human, messages, random, recruitment, PendingPickups.EMPTY);
+        this(world, turn, human, messages, random, recruitment, PendingPickups.EMPTY, Optional.empty());
     }
 
     /**
@@ -47,10 +52,12 @@ public record GameSnapshot(WorldSnapshot world, TurnState turn, Side human, Roun
         Objects.requireNonNull(messages, "messages");
         Objects.requireNonNull(random, "random");
         Objects.requireNonNull(pendingPickups, "pendingPickups");
+        Objects.requireNonNull(pendingCastle, "pendingCastle");
         recruitment = Map.copyOf(recruitment);
         new TurnOrder(world, human).validate(turn);
         messages.validate(turn, human);
         pendingPickups.validate(turn, world.deployment().castleOwners());
+        validateCastle(world, turn, human, pendingCastle);
         if (turn.phase().terminal()) {
             if (!recruitment.isEmpty() || !pendingPickups.bySide().isEmpty()) {
                 throw new IllegalArgumentException("После завершения партии остались наём или подбор");
@@ -58,6 +65,35 @@ public record GameSnapshot(WorldSnapshot world, TurnState turn, Side human, Roun
         } else {
             validateRecruitment(world, turn, messages, recruitment);
         }
+    }
+
+    private static void validateCastle(WorldSnapshot world, TurnState turn, Side human, Optional<Cell> castle) {
+        if (turn.phase() == TurnPhase.CASTLE_PRODUCTION && castle.isEmpty()) {
+            throw new IllegalArgumentException("Не указан захваченный замок");
+        }
+        castle.ifPresent(cell -> validateCapture(world, turn, human, cell));
+    }
+
+    private static void validateCapture(WorldSnapshot world, TurnState turn, Side human, Cell cell) {
+        if (!turn.phase().allowsPendingCastle() || turn.side().orElseThrow() != human) {
+            throw new IllegalArgumentException("Управление захваченным замком невозможно на этапе " + turn);
+        }
+        var owned = world.deployment().castlesInCaptureOrder(human);
+        if (owned.size() < 2 || !owned.getLast().equals(cell)) {
+            throw new IllegalArgumentException("Ожидается управление последним захваченным замком");
+        }
+    }
+
+    void validateContents(WorldState restored) {
+        pendingPickups.validateSites(restored, turn);
+        messages.validateContents(restored, human);
+        messages.recruitment().ifPresent(plan -> plan.validate(restored,
+                turn.side().orElseThrow(), turn.phase() == TurnPhase.RECRUITMENT_ARRIVALS));
+        pendingCastle.flatMap(cell -> restored.castles().at(cell).order()).ifPresent(order -> {
+            if (turn.phase() == TurnPhase.PICKUP || order.spentRounds() != 0) {
+                throw new IllegalArgumentException("Захваченный замок не может продолжать прежний заказ");
+            }
+        });
     }
 
     private static void validateRecruitment(WorldSnapshot world, TurnState turn, RoundMessages messages,

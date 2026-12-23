@@ -951,8 +951,9 @@ long gold = paid.economy().of(Side.RED).gold();
 
 [GameSnapshot](../../src/main/java/com/kniazkov/war/engine/turn/GameSnapshot.java) объединяет `WorldSnapshot`
 и `TurnState`. В нём также храним цвет человека, [оставшиеся сообщения](../../src/main/java/com/kniazkov/war/engine/turn/RoundMessages.java),
-[состояния генераторов](#случайные-числа-партии-и-прогнозов), [сроки найма](#наём-рыцарей)
-и [очереди подбора бонусов](#очередь-подбора-бонусов).
+[состояния генераторов](#случайные-числа-партии-и-прогнозов), [сроки найма](#наём-рыцарей),
+[очереди подбора бонусов](#очередь-подбора-бонусов) и [захваченный замок](#производство-после-захвата)
+до закрытия окна управления.
 [GameState](../../src/main/java/com/kniazkov/war/engine/turn/GameState.java) связывает снимок с картой.
 Каждое действие возвращает новую партию. Через `snapshot()` сеанс получает позицию и место продолжения
 одной записью. После `restore(map, snapshot)` никакой этап автоматически не выполняется.
@@ -977,6 +978,7 @@ long gold = paid.economy().of(Side.RED).gold();
 | `RECRUITMENT_DECISION` | Ждём `accept(side)` или `decline(side)`. К этому моменту новый срок уже назначен. |
 | `RECRUITMENT_ARRIVALS` | У человека после оплаты `closeArrivals()` закрывает сообщение о прибывших и передаёт очередь дальше. |
 | `PICKUP` | Сторона решает, как распорядиться вещами в текущем месте. После закрытия проверяем следующее место той же стороны. |
+| `CASTLE_PRODUCTION` | Человек управляет захваченным замком. После закрытия окна продолжается его ход. |
 | `ORDERS` | Сторона может выбрать производство через `orderProduction`. Вызов `endTurn` передаёт ход следующему цвету. Только после последнего хода наступает этап производства. |
 | `PRODUCTION` | `finishProduction` продвигает все заказы за закончившийся раунд, размещает пополнения и открывает следующий раунд с очередью сообщений или первой выплатой. |
 
@@ -1167,6 +1169,62 @@ GameState continued = GameState.restore(three, watching.snapshot()).endTurn(Side
 
 В `question` доступен выбор наблюдения. В `watching` продолжается тот же ход красных.
 В `continued` ходят оранжевые, а человек остаётся зрителем.
+
+### Производство после захвата
+
+Если человек [захватил город](../game-design/production.md#смена-владельца-замка) и партия продолжается,
+`GameSnapshot.pendingCastle()` хранит верхнюю левую клетку города до закрытия окна.
+[TurnContinuation](../../src/main/java/com/kniazkov/war/engine/turn/TurnContinuation.java)
+сравнивает число замков до и после действия. При захвате в конец [списка владений](#стартовый-замок)
+добавляется один замок. Его можно определить без обхода карты. Вход в свой город число владений не меняет.
+
+Результат боя уже записан к началу показа. При загрузке сразу переходим к первому незакрытому окну.
+Если рыцарю доступен мешок, сначала обрабатываем `PICKUP`. Замок остаётся в снимке при каждом
+переносе вещей. После закрытия подбора, в том числе по команде «Оставить», переходим к
+`CASTLE_PRODUCTION`. Если подбирать нечего, этот этап начинается сразу.
+При победе, выборе наблюдения и захвате города компьютером окно управления человеку не открываем.
+
+[CastleProduction](../../src/main/java/com/kniazkov/war/engine/turn/CastleProduction.java)
+принимает решения только для показанного города. Любая из четырёх его клеток обозначает тот же замок.
+Пока окно открыто, передать ход или отдать приказ другому замку нельзя.
+
+| Операция | Результат |
+| --- | --- |
+| `view(side)` | Только владелец получает [данные окна](../../src/main/java/com/kniazkov/war/core/view/CastleProductionView.java). При первом открытии выбрано «Без производства». |
+| `order(side, cell, type)` | Новый заказ начинает подготовку с нуля. Действует общая блокировка после дезертирства. |
+| `stop(side, cell)` | Снимаем заказ. Вариант «Без производства» доступен и при блокировке. |
+| `upgrade(side, cell)` | Оплачиваем [улучшение](../game-design/cities.md#повышение-уровня-укреплений) в текущем раунде. При смене владельца сохраняется ограничение на одну покупку за раунд. |
+| `close(side, cell)` | Очищаем `pendingCastle` и возвращаемся к `ORDERS` того же игрока. Текущий выбор сохраняется. |
+
+Выбор войск и покупка укреплений сохраняются отдельно. Окно остаётся открытым после каждого
+действия. Для восстановления берём заказ, цену следующего улучшения и казну из текущей позиции.
+В снимке до завершения подбора у захваченного замка ещё нет заказа. В окне производства у нового
+заказа ещё нет затраченных раундов. При восстановлении проверяем оба условия.
+
+В примере с тремя сторонами теперь играем красными. Рыцарь синих погибает в последнем замке
+и оставляет бонус «Производство». Исход боя задан заранее.
+
+```java
+UnitIdAllocation keeper = threeSides.troops().add(catalog.knight(), Side.BLUE, blueSite);
+UnitIdAllocation conqueror = keeper.state().troops().add(catalog.knight(), Side.RED, new Cell(20, 9));
+WorldState contested = conqueror.state().withBonuses(keeper.id(), List.of(Bonus.PRODUCTION));
+GameState siegeTurn = GameState.start(contested, Side.RED, 17L)
+        .settle(Side.RED).settle(Side.ORANGE).settle(Side.BLUE)
+        .refreshMovement().finishAssessment(Side.ORANGE).finishAssessment(Side.BLUE);
+WorldState won = siegeTurn.world().troops().removeCasualty(keeper.id(), gate)
+        .withRemainingMovement(conqueror.id(), 0);
+GameState spoils = siegeTurn.elimination().capture(Side.RED, won, gate, Set.of(conqueror.id()));
+GameState management = GameState.restore(three, spoils.snapshot()).pickups().takeAll(Side.RED, blueSite);
+CastleProductionView opening = management.castleProduction().view(Side.RED).orElseThrow();
+GameState selected = management.castleProduction().order(Side.RED, gate, catalog.cavalry());
+GameState fortified = GameState.restore(three, selected.snapshot()).castleProduction().upgrade(Side.RED, gate);
+GameState commands = GameState.restore(three, fortified.snapshot()).castleProduction().close(Side.RED, blueSite);
+```
+
+В `spoils` уже запомнен `blueSite`, пока виден только мешок. В `opening` заказа нет.
+После выбора кавалерии и повторной загрузки сохраняется полный срок в четыре раунда.
+Укрепление с уровня 0 до 1 стоит 20 золотых. В `commands` деньги списаны один раз,
+ходят красные. Подобранный бонус сработает при первом переходе между раундами.
 
 ## Случайные числа партии и прогнозов
 

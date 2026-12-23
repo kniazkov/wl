@@ -100,7 +100,8 @@ public record PendingPickups(Map<Side, List<Cell>> bySide) {
         if (!active.containsAll(bySide.keySet())) {
             throw new IllegalArgumentException("Очередь подбора выбывшей стороны");
         }
-        if (turn.phase() == TurnPhase.PICKUP || turn.phase() == TurnPhase.ORDERS) {
+        if (turn.phase() == TurnPhase.PICKUP || turn.phase() == TurnPhase.ORDERS
+                || turn.phase() == TurnPhase.CASTLE_PRODUCTION) {
             boolean pending = bySide.containsKey(turn.side().orElseThrow());
             if (pending != (turn.phase() == TurnPhase.PICKUP)) {
                 throw new IllegalArgumentException("Очередь подбора не соответствует этапу " + turn);

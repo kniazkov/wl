@@ -57,10 +57,7 @@ public final class GameState {
             throw new IllegalStateException("Закрытую партию нельзя возобновить");
         }
         WorldState restored = WorldState.restore(map, snapshot.world());
-        snapshot.pendingPickups().validateSites(restored, snapshot.turn());
-        snapshot.messages().validateContents(restored, snapshot.human());
-        snapshot.messages().recruitment().ifPresent(plan -> plan.validate(restored,
-                snapshot.turn().side().orElseThrow(), snapshot.turn().phase() == TurnPhase.RECRUITMENT_ARRIVALS));
+        snapshot.validateContents(restored);
         return new GameState(restored, snapshot);
     }
 
@@ -171,6 +168,11 @@ public final class GameState {
         return new Pickups(this);
     }
 
+    /** {@return управление захваченным человеком замком} */
+    public CastleProduction castleProduction() {
+        return new CastleProduction(this);
+    }
+
     /** {@return операции выбытия, выбора наблюдения и завершения партии} */
     public Elimination elimination() {
         return new Elimination(this);
@@ -184,6 +186,9 @@ public final class GameState {
      * @return новая позиция на том же этапе хода
      */
     public GameState orderProduction(Side side, Cell castle, UnitType type) {
+        if (turn().phase() == TurnPhase.CASTLE_PRODUCTION) {
+            return castleProduction().order(side, castle, type);
+        }
         require(TurnPhase.ORDERS, side);
         return transition(world.castles().order(side, castle, type), turn(), RoundMessages.EMPTY);
     }
@@ -221,15 +226,9 @@ public final class GameState {
 
     GameState transition(WorldState updated, TurnState next, RoundMessages messages, GameRandom random,
                          Map<Side, RecruitmentState> recruitment, PendingPickups pending) {
-        if (next.phase() == TurnPhase.ORDERS) {
-            Side side = next.side().orElseThrow();
-            pending = pending.beforeOrders(updated, side);
-            if (!pending.queue(side).isEmpty()) {
-                next = TurnState.forSide(next.round(), TurnPhase.PICKUP, side);
-            }
-        }
-        var saved = new GameSnapshot(updated.snapshot(), next, snapshot.human(), messages,
-                random, recruitment, pending);
+        var step = TurnContinuation.prepare(snapshot, updated, next, pending);
+        var saved = new GameSnapshot(updated.snapshot(), step.turn(), snapshot.human(), messages,
+                random, recruitment, step.pickups(), step.castle());
         return new GameState(updated, saved);
     }
 

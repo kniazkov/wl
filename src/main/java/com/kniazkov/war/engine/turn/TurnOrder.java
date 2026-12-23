@@ -16,7 +16,8 @@ record TurnOrder(WorldSnapshot world, Side human) {
 
     private Stream<Side> participants(TurnPhase phase) {
         return switch (phase) {
-            case PRODUCTION_NOTICE, DESERTION_NOTICE, RECRUITMENT_ARRIVALS -> active().filter(side -> side == human);
+            case PRODUCTION_NOTICE, DESERTION_NOTICE, RECRUITMENT_ARRIVALS, CASTLE_PRODUCTION ->
+                    active().filter(side -> side == human);
             case ASSESSMENT -> active().filter(side -> side != human);
             default -> active();
         };

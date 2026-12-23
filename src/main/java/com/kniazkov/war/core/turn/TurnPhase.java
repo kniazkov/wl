@@ -20,6 +20,8 @@ public enum TurnPhase {
     RECRUITMENT_ARRIVALS(true),
     /** Предложить владельцу рыцарей вещи в первом доступном мешке до следующего приказа. */
     PICKUP(true),
+    /** Управлять захваченным замком до закрытия окна его новым владельцем. */
+    CASTLE_PRODUCTION(true),
     /** Принимать приказы до конца хода стороны. */
     ORDERS(true),
     /** Завершить производство всех замков в конце текущего раунда. */
@@ -45,6 +47,11 @@ public enum TurnPhase {
      */
     public boolean bySide() {
         return bySide;
+    }
+
+    /** {@return допускает ли этап незакрытое управление захваченным замком} */
+    public boolean allowsPendingCastle() {
+        return this == PICKUP || this == CASTLE_PRODUCTION;
     }
 
     /** {@return признак прекращения игровых действий, в том числе до закрытия итога} */
