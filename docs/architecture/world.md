@@ -675,7 +675,7 @@ List<MoveOrder> redOrders = position.orders().queue(Side.RED);
 | Объект | Что в нём хранится |
 | --- | --- |
 | [CastleSpec](../../src/main/java/com/kniazkov/war/core/setup/castle/CastleSpec.java) | Налог от 30 до 40 золотых, исходный артефакт при наличии и [список производства](../game-design/production-lists.md#ограничения-на-список) в порядке строя. Все позиции используют одно описание замка. |
-| [CastleState](../../src/main/java/com/kniazkov/war/engine/state/castle/CastleState.java) | Ссылка на описание, владелец, уровень укреплений, текущий заказ, номера раундов последнего улучшения и последнего шага производства. |
+| [CastleState](../../src/main/java/com/kniazkov/war/engine/state/castle/CastleState.java) | Ссылка на описание, владелец, множество сторон, знающих налог. Здесь же хранятся уровень укреплений, текущий заказ, номера раундов последнего улучшения и последнего шага производства. |
 | [ProductionOrder](../../src/main/java/com/kniazkov/war/core/production/ProductionOrder.java) | Тип воина или корабля, фактически потраченные раунды и остаток до выпуска. Пустое поле `CastleState.order()` означает «Без производства». |
 
 Список содержит от одного до четырёх разных типов. Корабль занимает одно место. Метод
@@ -710,6 +710,47 @@ boolean sharedSpec = taken.spec() == westernSpec;
 В `taken` укрепления снизились до 1, заказ сброшен, `sharedSpec` равно `true`.
 Оба экземпляра «Производства» лежат в общем мешке замка в позиции `conquered`.
 В `preparing` замок по-прежнему красный и в нём готовят всадника.
+
+### Кто знает налог замка
+
+Точный [налог за раунд](../game-design/economy.md) хранится в `CastleSpec.tax()` всю партию.
+В `CastleState.knownTo()` хранится неизменяемое множество `Set<Side>` всех сторон, которые владели
+замком хотя бы раз. Для нейтрального замка оно пусто. Для стартового в нём только владелец.
+Захват сразу добавляет победителя. Открывать окно управления или ждать первого сбора не требуется.
+
+При потере замка сторона сохраняет [знание суммы](../game-design/visibility.md#свой-замок).
+После смены владельца индекс `castlesOf` учитывает замок только у новой стороны.
+При сборе налогов ядро берёт точные суммы из описаний замков текущего владельца.
+Улучшения, заказы, выпуск и [восстановление позиции](../game-design/turns.md#незавершённые-действия)
+сохраняют всё множество `knownTo`. Ядро отклоняет состояние, в котором владелец отсутствует
+в этом множестве или кто-либо знает налог нейтрального замка.
+
+Для человека и ИИ ядро выдаёт [TaxView](../../src/main/java/com/kniazkov/war/core/view/TaxView.java)
+одной стороны в одной позиции. Через него нельзя узнать, кто ещё владел замком.
+Оба метода принимают любую из четырёх клеток замка.
+
+| Что известно наблюдателю | `knownAt(cell)` для осмотра | `estimateAt(cell)` для прогноза |
+| --- | --- | --- |
+| Никогда не владел замком | `OptionalInt.empty()` | 35 |
+| Знает налог 35 | `OptionalInt.of(35)` | 35 |
+| Знает налог 37 | `OptionalInt.of(37)` | 37 |
+
+В [прогнозе ИИ](../game-design/ai-passes.md#проверки-по-результатам-ревизии) используем сведения на момент
+начала расчёта. Предполагаемый захват не должен раскрывать действительный налог в этой ветви прогноза.
+Справочник из библиотеки также не даёт сведений о доходе.
+
+```java
+TaxView initialTaxes = before.castles().taxes(Side.RED);
+int estimate = initialTaxes.estimateAt(clicked);
+int actual = redCastle.castles().taxes(Side.RED).knownAt(id).orElseThrow();
+WorldState afterLoss = WorldState.restore(map, conquered.snapshot());
+int remembered = afterLoss.castles().taxes(Side.RED).knownAt(clicked).orElseThrow();
+TaxView outsider = afterLoss.castles().taxes(Side.GREEN);
+```
+
+Западный замок был нейтральным. В `initialTaxes` точная сумма скрыта, поэтому `estimate` равна 35.
+После захвата красные узнали налог 37. И `actual`, и `remembered` равны 37, хотя в `afterLoss`
+налог получают синие. Зелёные этим замком не владели. Для них `outsider.knownAt(id)` пуст.
 
 ### Улучшение укреплений
 

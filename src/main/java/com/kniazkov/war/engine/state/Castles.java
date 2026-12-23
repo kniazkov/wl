@@ -9,10 +9,13 @@ import com.kniazkov.war.core.production.ReleaseRequest;
 import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.core.unit.UnitType;
 import com.kniazkov.war.core.view.ReleaseView;
+import com.kniazkov.war.core.view.TaxView;
 import com.kniazkov.war.engine.state.castle.CastleState;
 import com.kniazkov.war.rules.production.ReleasePlanner;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
+import java.util.OptionalInt;
 
 /**
  * Доступ ядра к замкам одной позиции по любой из четырёх клеток.
@@ -37,6 +40,22 @@ public final class Castles {
      */
     public CastleState at(Cell cell) {
         return deployment.castle(origin(cell));
+    }
+
+    /**
+     * Открывает сведения о налогах для осмотра и прогноза одной стороны.
+     * Для начисления золота ядро использует налог из постоянного описания каждого своего замка.
+     *
+     * @param observer сторона, от лица которой выполняется запрос
+     * @return сведения этой позиции без перечня прежних владельцев
+     * @throws NullPointerException если сторона не задана
+     */
+    public TaxView taxes(Side observer) {
+        Objects.requireNonNull(observer, "observer");
+        return cell -> {
+            CastleState castle = at(cell);
+            return castle.knownTo().contains(observer) ? OptionalInt.of(castle.spec().tax()) : OptionalInt.empty();
+        };
     }
 
     /**

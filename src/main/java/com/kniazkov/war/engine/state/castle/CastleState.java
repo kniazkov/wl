@@ -5,9 +5,11 @@ import com.kniazkov.war.core.setup.castle.CastleSpec;
 import com.kniazkov.war.core.side.Owner;
 import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.core.unit.UnitType;
+import java.util.EnumSet;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.Set;
 
 /**
  * Состояние замка в одном снимке. Гарнизон находится по клетке в индексе размещения.
@@ -18,21 +20,40 @@ import java.util.OptionalInt;
  * @param lastUpgradeRound раунд последней покупки улучшения или ноль
  * @param order единственный заказ, пустое значение означает остановленное производство
  * @param lastProductionRound последний завершённый раунд, уже зачтённый производству, либо ноль
+ * @param knownTo стороны, которые владеют или когда-либо владели замком и знают его налог
  */
 public record CastleState(CastleSpec spec, Owner owner, int fortification, int lastUpgradeRound,
-                          Optional<ProductionOrder> order, int lastProductionRound) {
+                          Optional<ProductionOrder> order, int lastProductionRound, Set<Side> knownTo) {
     private static final int MAX_LEVEL = 9;
 
     /**
-     * Проверяет данные позиции, в том числе при восстановлении заказа.
+     * Создаёт замок без прежних владельцев. При восстановлении истории передают также {@link #knownTo()}.
      *
-     * @throws IllegalArgumentException если уровень, счётчики или заказ не соответствуют правилам
-     * @throws NullPointerException если отсутствуют описание, владелец или признак заказа
+     * @param spec постоянные данные замка
+     * @param owner первый владелец или {@link Owner#NEUTRAL}
+     * @param fortification уровень укреплений
+     * @param lastUpgradeRound раунд последнего улучшения или ноль
+     * @param order текущий заказ
+     * @param lastProductionRound раунд последнего шага производства или ноль
+     */
+    public CastleState(CastleSpec spec, Owner owner, int fortification, int lastUpgradeRound,
+                       Optional<ProductionOrder> order, int lastProductionRound) {
+        this(spec, owner, fortification, lastUpgradeRound, order, lastProductionRound,
+                owner instanceof Side side ? Set.of(side) : Set.of());
+    }
+
+    /**
+     * Проверяет данные позиции и фиксирует множество сторон, знающих налог.
+     *
+     * @throws IllegalArgumentException если нарушены правила укреплений, производства или знания налога
+     * @throws NullPointerException если отсутствует обязательное значение или элемент множества
      */
     public CastleState {
         Objects.requireNonNull(spec, "spec");
         Objects.requireNonNull(owner, "owner");
         Objects.requireNonNull(order, "order");
+        knownTo = Set.copyOf(knownTo);
+        checkKnowledge(owner, knownTo);
         if (fortification < 0 || fortification > MAX_LEVEL || lastUpgradeRound < 0 || lastProductionRound < 0) {
             throw new IllegalArgumentException("Недопустимый уровень укреплений или номер раунда");
         }
@@ -70,7 +91,22 @@ public record CastleState(CastleSpec spec, Owner owner, int fortification, int l
     }
 
     /**
-     * Передаёт замок победителю после разрешения боя. Лимит улучшений сохраняется при смене владельца.
+     * Проверяет допустимость состояния перед первым ходом. Нейтральный замок уже проверен
+     * при создании. В стартовом замке стороны налог известен только его владельцу.
+     *
+     * @return истина, если замок можно включить в начальную позицию
+     */
+    public boolean validAtStart() {
+        if (owner == Owner.NEUTRAL) {
+            return true;
+        }
+        return fortification == 1 && lastUpgradeRound == 0 && order.isEmpty() && lastProductionRound == 0
+                && spec.initialArtifact().isEmpty() && knownTo.size() == 1;
+    }
+
+    /**
+     * Передаёт замок победителю и открывает ему налог. Прежние владельцы сохраняют знание суммы.
+     * Лимит улучшений сохраняется при смене владельца.
      *
      * @param side новый владелец
      * @return состояние после захвата или прежнее при совпадении сторон
@@ -80,7 +116,7 @@ public record CastleState(CastleSpec spec, Owner owner, int fortification, int l
             return this;
         }
         return new CastleState(spec, side, Math.max(0, fortification - 1), lastUpgradeRound,
-                Optional.empty(), lastProductionRound);
+                Optional.empty(), lastProductionRound, including(side));
     }
 
     /**
@@ -107,7 +143,7 @@ public record CastleState(CastleSpec spec, Owner owner, int fortification, int l
         if (upgradeCost(round).isEmpty()) {
             throw new IllegalStateException("Улучшение укреплений недоступно");
         }
-        return new CastleState(spec, owner, fortification + 1, round, order, lastProductionRound);
+        return new CastleState(spec, owner, fortification + 1, round, order, lastProductionRound, knownTo);
     }
 
     /**
@@ -129,7 +165,8 @@ public record CastleState(CastleSpec spec, Owner owner, int fortification, int l
         if (order.isEmpty()) {
             return this;
         }
-        return new CastleState(spec, owner, fortification, lastUpgradeRound, Optional.empty(), lastProductionRound);
+        return new CastleState(spec, owner, fortification, lastUpgradeRound, Optional.empty(),
+                lastProductionRound, knownTo);
     }
 
     /**
@@ -165,7 +202,26 @@ public record CastleState(CastleSpec spec, Owner owner, int fortification, int l
     }
 
     private CastleState withOrder(ProductionOrder next, int round) {
-        return new CastleState(spec, owner, fortification, lastUpgradeRound, Optional.of(next), round);
+        return new CastleState(spec, owner, fortification, lastUpgradeRound, Optional.of(next), round, knownTo);
+    }
+
+    private Set<Side> including(Side side) {
+        if (knownTo.contains(side)) {
+            return knownTo;
+        }
+        var owners = EnumSet.noneOf(Side.class);
+        owners.addAll(knownTo);
+        owners.add(side);
+        return owners;
+    }
+
+    private static void checkKnowledge(Owner owner, Set<Side> knownTo) {
+        if (owner == Owner.NEUTRAL && !knownTo.isEmpty()) {
+            throw new IllegalArgumentException("Налог нейтрального замка никому не известен");
+        }
+        if (owner instanceof Side side && !knownTo.contains(side)) {
+            throw new IllegalArgumentException("Владелец должен знать налог своего замка");
+        }
     }
 
     private static void checkNeutral(int level, int upgrade, Optional<ProductionOrder> order, int production) {

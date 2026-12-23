@@ -30,9 +30,7 @@ record Ownership(PagedIndex<Cell, CastleState> castles, SideIndex<Cell, Cell> ca
         Ownership result = EMPTY;
         for (Map.Entry<Cell, CastleState> entry : Map.copyOf(initial).entrySet()) {
             CastleState state = entry.getValue();
-            if (state.order().isPresent() || state.lastUpgradeRound() != 0 || state.lastProductionRound() != 0
-                    || state.owner() instanceof Side
-                    && (state.fortification() != 1 || state.spec().initialArtifact().isPresent())) {
+            if (!state.validAtStart()) {
                 throw new IllegalArgumentException("Неверное начальное состояние замка " + entry.getKey());
             }
             result = result.withCastle(entry.getKey(), state);
