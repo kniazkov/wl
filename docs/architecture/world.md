@@ -905,6 +905,31 @@ Optional<Cell> home = held.castles().startingCastle(Side.BLUE);
 но западным они владеют дольше. После загрузки `captureOrder` содержит `[id, originalHome]`,
 а `home` указывает на `id`.
 
+### Расположение своих замков
+
+[Inspection.ownCastleCells()](../../src/main/java/com/kniazkov/war/core/view/Inspection.java)
+возвращает верхние левые клетки всех замков стороны по строкам сверху вниз, внутри строки слева
+направо. Каждый замок встречается один раз. Если сторона потеряла последний замок, список пуст.
+
+Для [обзора производства](../game-design/minimap.md#просмотр-производства) важны и пустые замки.
+После ухода последнего защитника клетка остаётся в `ownCastleCells()` и исчезает из
+[списка своих стеков](#расположение-своих-войск). При захвате клетка переходит в список нового владельца.
+
+При первом обращении `PositionInspection` получает список из `Deployment.castlesOf(observer)`
+без обхода карты. Повторные и параллельные запросы к этому экземпляру возвращают тот же неизменяемый
+список. Для [стартового замка](#стартовый-замок) по-прежнему важна давность владения.
+
+```java
+Inspection blueTerritory = new PositionInspection(extended, Side.BLUE);
+List<Cell> blueCastles = blueTerritory.ownCastleCells();
+List<Cell> remainingCastles = new PositionInspection(displaced, Side.BLUE).ownCastleCells();
+List<Cell> afterRecapture = new PositionInspection(held, Side.BLUE).ownCastleCells();
+```
+
+В `extended` синие дольше владеют восточным замком (21, 8), но первым в `blueCastles` идёт
+западный (10, 8). В `remainingCastles` остался только западный. После возвращения восточного замка
+списки `afterRecapture` и `blueCastles` совпадают, хотя стартовый замок сменился.
+
 ## Постоянные данные и состояние замка
 
 У замка один ключ во всех позициях партии. Метод `state.castles().at(cell)` принимает любую из четырёх
