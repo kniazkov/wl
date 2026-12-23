@@ -691,6 +691,40 @@ WorldState stopped = marched.troops().cancel(Side.RED, Set.of(third.id()));
 а также подтверждение боя относятся к следующим этапам реализации. При выборе очередного рейса
 используем [порядок назначения](../game-design/orders.md#посадка-к-нескольким-кораблям).
 
+### Осмотр своего стека
+
+[Inspection.ownStack(cell)](../../src/main/java/com/kniazkov/war/core/view/Inspection.java) возвращает
+[OwnStackView](../../src/main/java/com/kniazkov/war/core/view/OwnStackView.java) только владельцу воинов.
+На свободной клетке, в пустом своём замке, у чужих войск и в нейтральном замке результат пуст.
+Для [вражеского стека](#осмотр-вражеского-стека) и [чужого замка](#осмотр-чужих-замков)
+действуют отдельные правила осмотра.
+
+| Поле | Что получает владелец |
+| --- | --- |
+| `cell()` | Клетку в поле или верхнюю левую клетку замка при обращении к любой из четырёх клеток. |
+| `units()` | Всех воинов в порядке строя, включая оставленных на месте. Каждый `Unit` содержит личные характеристики, остаток очков движения, посещённые храмы и бонусы. |
+| `orders()` | По одному `MoveOrder` на каждое действующее задание в порядке назначения. Отдельно заданные одинаковые маршруты сохраняются. |
+
+Оба списка неизменяемы и содержат ссылки на объекты текущей позиции. Сначала проверяем владельца
+стека. По обратному индексу первого воина получаем общую клетку. `MovementOrders.forStack` находит
+задания по номерам участников этого стека без обхода всей очереди. Порядок воинов и порядок приказов
+могут различаться. [Выделение](../game-design/selection.md#нижняя-панель-и-выбор-из-гарнизона)
+хранит интерфейс. Даже если на нижней панели восемь мест, запрос возвращает весь гарнизон до 32 бойцов.
+
+```java
+Inspection redAtFork = new PositionInspection(split, Side.RED);
+OwnStackView defendersAtFork = redAtFork.ownStack(fork).orElseThrow();
+MoveOrder eastbound = defendersAtFork.orders().getFirst();
+OwnStackView afterCancel = new PositionInspection(stopped, Side.RED).ownStack(east).orElseThrow();
+WorldState separate = stopped.troops().assign(Side.RED, Set.of(third.id()), List.of(new Cell(7, 5)));
+OwnStackView sameDestination = new PositionInspection(separate, Side.RED).ownStack(east).orElseThrow();
+```
+
+В `defendersAtFork` четыре воина и два приказа. В `eastbound` оба копейщика. После отмены
+в `afterCancel` по-прежнему два копейщика, но приказ остался только у первого.
+Копейщик № 3 получает отдельное задание на ту же клетку. Теперь в `sameDestination` два приказа
+с одинаковым следующим шагом. Повторный запрос через `redAtFork` по-прежнему показывает исходный строй.
+
 ## Владельцы воинов, стеков и замков
 
 У каждого [воина](../../src/main/java/com/kniazkov/war/core/unit/Unit.java) есть поле `owner`.

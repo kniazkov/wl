@@ -4,24 +4,29 @@ import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.map.MapObject;
 import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.core.stack.UnitStack;
+import com.kniazkov.war.core.unit.Unit;
 import com.kniazkov.war.core.unit.UnitType;
 import com.kniazkov.war.core.view.BagInspectionView;
 import com.kniazkov.war.core.view.CastleInspectionView;
 import com.kniazkov.war.core.view.Inspection;
+import com.kniazkov.war.core.view.OwnStackView;
 import com.kniazkov.war.core.view.RuinsInspectionView;
 import com.kniazkov.war.core.view.StackInspectionView;
 import com.kniazkov.war.core.view.TaxView;
 import com.kniazkov.war.core.view.library.LibraryView;
 import com.kniazkov.war.engine.state.Bags;
+import com.kniazkov.war.engine.state.Troops;
 import com.kniazkov.war.engine.state.WorldState;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 /** Отбирает сведения для осмотра карты без передачи игроку полного состояния мира. */
 public final class PositionInspection implements Inspection {
     private final WorldState world;
     private final Side observer;
+    private final Troops troops;
     private final Bags bags;
     private final TaxView taxes;
     private final Optional<LibraryView> library;
@@ -34,14 +39,26 @@ public final class PositionInspection implements Inspection {
     public PositionInspection(WorldState world, Side observer) {
         this.world = Objects.requireNonNull(world, "world");
         this.observer = Objects.requireNonNull(observer, "observer");
+        troops = world.troops();
         bags = world.bags();
         taxes = world.castles().taxes(observer);
         library = world.library(observer);
     }
 
     @Override
+    public Optional<OwnStackView> ownStack(Cell cell) {
+        return troops.stackAt(cell)
+                .filter(stack -> stack.owner() == observer)
+                .map(stack -> {
+                    var origin = troops.location(stack.members().getFirst()).orElseThrow();
+                    var orders = world.snapshot().orders().forStack(stack);
+                    return new OwnStackView(origin, units(stack).toList(), orders);
+                });
+    }
+
+    @Override
     public Optional<StackInspectionView> stack(Cell cell) {
-        return world.troops().fieldStackAt(cell).flatMap(stack -> {
+        return troops.fieldStackAt(cell).flatMap(stack -> {
             if (stack.owner() instanceof Side owner && owner != observer) {
                 return Optional.of(new StackInspectionView(cell, owner, types(stack)));
             }
@@ -83,15 +100,17 @@ public final class PositionInspection implements Inspection {
         if (castle.owner() == observer) {
             return Optional.empty();
         }
-        var garrison = world.troops().stackAt(origin).map(this::types).orElse(List.of());
+        var garrison = troops.stackAt(origin).map(this::types).orElse(List.of());
         return Optional.of(new CastleInspectionView(origin, castle.owner(), castle.fortification(),
                 garrison, castle.spec().products(), taxes.knownAt(origin),
                 library.flatMap(book -> book.castle(origin))));
     }
 
     private List<UnitType> types(UnitStack stack) {
-        return stack.members().stream()
-                .map(id -> world.unit(id).orElseThrow().type())
-                .toList();
+        return units(stack).map(Unit::type).toList();
+    }
+
+    private Stream<Unit> units(UnitStack stack) {
+        return stack.members().stream().map(id -> world.unit(id).orElseThrow());
     }
 }

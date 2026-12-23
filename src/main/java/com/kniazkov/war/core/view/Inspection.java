@@ -6,10 +6,20 @@ import java.util.Optional;
 /** Осмотр карты от лица одной стороны в одной позиции. Для человека и ИИ действуют одинаковые ограничения. */
 public interface Inspection {
     /**
+     * Показывает своих воинов со всеми характеристиками и действующими приказами.
+     * @param cell клетка поля или любая из четырёх клеток замка
+     * @return свой стек или пустой результат, если на месте нет своих воинов
+     * @throws IndexOutOfBoundsException если клетка вне карты
+     * @see #stack(Cell)
+     */
+    Optional<OwnStackView> ownStack(Cell cell);
+
+    /**
      * Показывает весь вражеский стек на клетке вне замка независимо от заданий его участников.
      * @param cell клетка карты
      * @return состав стека, пустой результат на свободной клетке, в своём стеке или в любом замке
      * @throws IndexOutOfBoundsException если клетка вне карты
+     * @see #ownStack(Cell)
      * @see #castle(Cell)
      */
     Optional<StackInspectionView> stack(Cell cell);

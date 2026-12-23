@@ -78,7 +78,7 @@ public final class Troops {
      * @throws IndexOutOfBoundsException если клетка вне карты
      */
     public List<MoveOrder> ordersAt(Cell cell) {
-        return stackAt(cell).map(stack -> orders.forMembers(stack.members().stream())).orElse(List.of());
+        return stackAt(cell).map(orders::forStack).orElse(List.of());
     }
 
     /**

@@ -4,6 +4,7 @@ import com.kniazkov.war.core.command.MoveOrder;
 import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.map.WorldMap;
 import com.kniazkov.war.core.side.Side;
+import com.kniazkov.war.core.stack.UnitStack;
 import com.kniazkov.war.core.unit.UnitId;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -63,7 +64,16 @@ public final class MovementOrders {
         return bySide.values(side).sorted(Comparator.comparingLong(MoveOrder::sequence)).toList();
     }
 
-    List<MoveOrder> forMembers(Stream<UnitId> members) {
+    /**
+     * Находит задания по номерам участников без обхода очереди всей стороны.
+     * @param stack стек из этой позиции
+     * @return каждый действующий приказ стека один раз в порядке назначения
+     */
+    public List<MoveOrder> forStack(UnitStack stack) {
+        return forMembers(stack.members().stream());
+    }
+
+    private List<MoveOrder> forMembers(Stream<UnitId> members) {
         return inSequence(members.flatMap(id -> orderOf(id).stream()));
     }
 
