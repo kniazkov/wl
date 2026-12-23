@@ -536,8 +536,9 @@ boolean gone = blessed.removeUnit(target).unit(target).isEmpty();
 бонусы. На мосту действуют [правила суши](../game-design/bags.md#мешок-с-бонусами).
 
 [Операции с мешками](../../src/main/java/com/kniazkov/war/engine/state/Bags.java) относятся к одной
-позиции. Ядро проверяет наличие мешка через `at(cell).isPresent()`. Чтобы показать содержимое человеку
-или ИИ, запрашиваем `visibleTo(side, cell)`. Нужен свой рыцарь на месте, включая весь гарнизон замка.
+позиции. Метод `at(cell)` даёт ядру фактический мешок. Для осмотра и подбора действуют общие
+правила `Bags.inspect(side, cell)`. Метод `visibleTo(side, cell)` возвращает мешок только для
+результата `Opened`. Нужен свой рыцарь на месте, в том числе в гарнизоне замка.
 В [охраняемых руинах](../game-design/visibility.md#артефакты-и-руины) содержимое скрыто даже от читателей
 справочника. Подбор здесь возможен только после взятия руин.
 
@@ -569,6 +570,41 @@ boolean empty = balanced.bags().at(id).isEmpty();
 рыцаря и строй одним переходом. Очки движения и состав приказов сохраняются. Момент предложения
 подбора после всего боя или при [появлении без шага](../game-design/turns.md#появление-на-клетке-без-шага)
 определяет исполнитель хода.
+
+### Видимость мешка
+
+Человек и ИИ получают [сведения о мешке](../game-design/visibility.md#артефакты-и-руины) через
+[Inspection.bag(cell)](../../src/main/java/com/kniazkov/war/core/view/Inspection.java).
+На всех четырёх клетках замка результат одинаков. Цвет наблюдателя и позицию задаёт
+[PositionInspection](../../src/main/java/com/kniazkov/war/engine/visibility/PositionInspection.java).
+
+[BagInspectionView](../../src/main/java/com/kniazkov/war/core/view/BagInspectionView.java) имеет три варианта.
+
+| Результат | Условие | Доступные сведения |
+| --- | --- | --- |
+| `ABSENT` | На месте нет вещей, в том числе после подбора последней | Значка нет. |
+| `HIDDEN` | Мешок есть, но руины охраняются или на месте нет своего рыцаря | Только значок. Количество и виды бонусов скрыты. |
+| `Opened(bag)` | На месте есть мешок и хотя бы один свой рыцарь, охраны руин нет | Весь список бонусов в порядке поступления, включая повторы. |
+
+`ABSENT` и `HIDDEN` ссылаются на два общих значения перечисления `Marker`. Они не содержат
+ссылки на мешок. `Opened` хранит неизменяемый `Bag` этой позиции. Доступ к библиотеке не влияет
+на проверку. Даже если в справочнике указан исходный артефакт замка, остальные вещи в мешке
+до прихода своего рыцаря неизвестны.
+
+В примере выше оба рыцаря красные. Проверим, что видят стороны до и после передачи.
+
+```java
+Inspection redBeforePickup = new PositionInspection(loadedPair, Side.RED);
+BagInspectionView redBag = redBeforePickup.bag(clicked);
+BagInspectionView blueBag = new PositionInspection(loadedPair, Side.BLUE).bag(id);
+BagInspectionView afterPickup = new PositionInspection(balanced, Side.RED).bag(id);
+boolean sameBag = redBag instanceof BagInspectionView.Opened(var bag) && bag == commonBag;
+```
+
+Значение `sameBag` равно `true`. В `redBag` доступен тот же мешок, что и при подборе.
+У синих `blueBag` равен `HIDDEN`. После передачи `afterPickup` равен `ABSENT`, а запрос
+через `redBeforePickup` всё ещё возвращает исходный мешок. Осмотр не меняет позицию
+и не ставит место в [очередь подбора](#очередь-подбора-бонусов).
 
 ## Стек и отряды в движении
 

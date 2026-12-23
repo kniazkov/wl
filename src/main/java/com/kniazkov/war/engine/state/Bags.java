@@ -6,6 +6,7 @@ import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.core.unit.Unit;
 import com.kniazkov.war.core.unit.UnitId;
+import com.kniazkov.war.core.view.BagInspectionView;
 import com.kniazkov.war.core.view.PickupView;
 import com.kniazkov.war.rules.bonus.BonusTransfer;
 import java.util.List;
@@ -46,6 +47,26 @@ public final class Bags {
     }
 
     /**
+     * Проверяет наличие мешка и право увидеть его содержимое за одно обращение к списку мешков.
+     * В охраняемых руинах даже читатель справочника видит только значок существующего мешка.
+     * @param side сторона наблюдателя
+     * @param cell клетка поля или любая клетка замка
+     * @return доступные наблюдателю сведения
+     * @throws IndexOutOfBoundsException если клетка вне карты
+     */
+    public BagInspectionView inspect(Side side, Cell cell) {
+        Cell site = origin(cell);
+        Bag bag = snapshot.bags().get(site);
+        if (bag == null) {
+            return BagInspectionView.ABSENT;
+        }
+        if (guarded(site) || snapshot.knightSideAt(site).filter(owner -> owner == side).isEmpty()) {
+            return BagInspectionView.HIDDEN;
+        }
+        return new BagInspectionView.Opened(bag);
+    }
+
+    /**
      * Открывает содержимое мешка стороне, чей рыцарь стоит на месте или в гарнизоне.
      * В охраняемых руинах содержимое скрыто от всех.
      *
@@ -55,11 +76,8 @@ public final class Bags {
      * @throws IndexOutOfBoundsException если клетка вне карты
      */
     public Optional<Bag> visibleTo(Side side, Cell cell) {
-        Cell origin = origin(cell);
-        if (guarded(origin) || snapshot.knightSideAt(origin).filter(owner -> owner == side).isEmpty()) {
-            return Optional.empty();
-        }
-        return Optional.ofNullable(snapshot.bags().get(origin));
+        return inspect(side, cell) instanceof BagInspectionView.Opened(var bag)
+                ? Optional.of(bag) : Optional.empty();
     }
 
     /**

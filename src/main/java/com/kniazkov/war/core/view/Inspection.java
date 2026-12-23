@@ -21,4 +21,12 @@ public interface Inspection {
      * @throws IndexOutOfBoundsException если клетка вне карты
      */
     Optional<CastleInspectionView> castle(Cell cell);
+
+    /**
+     * Различает отсутствие мешка, видимый значок и доступное содержимое.
+     * @param cell клетка поля или любая из четырёх клеток замка
+     * @return сведения о мешке для этой стороны без подбора и изменения позиции
+     * @throws IndexOutOfBoundsException если клетка вне карты
+     */
+    BagInspectionView bag(Cell cell);
 }

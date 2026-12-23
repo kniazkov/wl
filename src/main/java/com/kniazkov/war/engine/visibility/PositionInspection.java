@@ -5,11 +5,13 @@ import com.kniazkov.war.core.map.MapObject;
 import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.core.stack.UnitStack;
 import com.kniazkov.war.core.unit.UnitType;
+import com.kniazkov.war.core.view.BagInspectionView;
 import com.kniazkov.war.core.view.CastleInspectionView;
 import com.kniazkov.war.core.view.Inspection;
 import com.kniazkov.war.core.view.StackInspectionView;
 import com.kniazkov.war.core.view.TaxView;
 import com.kniazkov.war.core.view.library.LibraryView;
+import com.kniazkov.war.engine.state.Bags;
 import com.kniazkov.war.engine.state.WorldState;
 import java.util.List;
 import java.util.Objects;
@@ -19,6 +21,7 @@ import java.util.Optional;
 public final class PositionInspection implements Inspection {
     private final WorldState world;
     private final Side observer;
+    private final Bags bags;
     private final TaxView taxes;
     private final Optional<LibraryView> library;
 
@@ -30,6 +33,7 @@ public final class PositionInspection implements Inspection {
     public PositionInspection(WorldState world, Side observer) {
         this.world = Objects.requireNonNull(world, "world");
         this.observer = Objects.requireNonNull(observer, "observer");
+        bags = world.bags();
         taxes = world.castles().taxes(observer);
         library = world.library(observer);
     }
@@ -50,6 +54,11 @@ public final class PositionInspection implements Inspection {
                 .filter(object -> object.type() == MapObject.Type.CASTLE)
                 .map(MapObject::origin)
                 .flatMap(this::inspectCastle);
+    }
+
+    @Override
+    public BagInspectionView bag(Cell cell) {
+        return bags.inspect(observer, cell);
     }
 
     private Optional<CastleInspectionView> inspectCastle(Cell origin) {
