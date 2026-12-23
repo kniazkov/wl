@@ -6,7 +6,6 @@ import com.kniazkov.war.core.turn.TurnPhase;
 import com.kniazkov.war.core.turn.TurnState;
 import com.kniazkov.war.core.unit.UnitType;
 import com.kniazkov.war.core.view.CastleProductionView;
-import com.kniazkov.war.engine.state.WorldState;
 import java.util.Optional;
 
 /** Управление одним захваченным замком после подбора. Каждый выбор сохраняется до закрытия окна. */
@@ -44,8 +43,8 @@ public final class CastleProduction {
      * @return партия с выбранным заказом и открытым окном
      */
     public GameState order(Side side, Cell cell, UnitType type) {
-        requireCastle(side, cell);
-        return keepOpen(game.world().castles().order(side, cell, type));
+        game.require(TurnPhase.CASTLE_PRODUCTION, side);
+        return game.orderProduction(side, cell, type);
     }
 
     /**
@@ -55,8 +54,9 @@ public final class CastleProduction {
      * @return партия без заказа и с открытым окном
      */
     public GameState stop(Side side, Cell cell) {
-        requireCastle(side, cell);
-        return keepOpen(game.world().castles().stop(side, cell));
+        game.require(TurnPhase.CASTLE_PRODUCTION, side);
+        var changes = game.production();
+        return changes.apply(changes.plan(side, cell, Optional.empty()));
     }
 
     /**
@@ -67,7 +67,8 @@ public final class CastleProduction {
      */
     public GameState upgrade(Side side, Cell cell) {
         requireCastle(side, cell);
-        return keepOpen(game.world().castles().recordUpgrade(side, cell, game.turn().round()));
+        var updated = game.world().castles().recordUpgrade(side, cell, game.turn().round());
+        return game.transition(updated, game.turn(), RoundMessages.EMPTY);
     }
 
     /**
@@ -80,21 +81,14 @@ public final class CastleProduction {
     public GameState close(Side side, Cell cell) {
         requireCastle(side, cell);
         var next = TurnState.forSide(game.turn().round(), TurnPhase.ORDERS, side);
-        return game.transition(game.world(), next, RoundMessages.EMPTY, snapshot.random(), snapshot.recruitment());
+        return game.transition(game.world(), next, RoundMessages.EMPTY);
     }
 
-    private void requireCastle(Side side, Cell cell) {
+    void requireCastle(Side side, Cell cell) {
         game.require(TurnPhase.CASTLE_PRODUCTION, side);
         var origin = game.world().map().objectAt(cell);
         if (origin.isEmpty() || !origin.orElseThrow().origin().equals(snapshot.pendingCastle().orElseThrow())) {
             throw new IllegalStateException("Открыто управление другим замком");
         }
-    }
-
-    private GameState keepOpen(WorldState updated) {
-        if (updated == game.world()) {
-            return game;
-        }
-        return game.transition(updated, game.turn(), RoundMessages.EMPTY, snapshot.random(), snapshot.recruitment());
     }
 }

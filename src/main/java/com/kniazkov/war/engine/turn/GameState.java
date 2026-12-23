@@ -12,6 +12,7 @@ import com.kniazkov.war.engine.recruitment.RecruitmentState;
 import com.kniazkov.war.engine.state.WorldState;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Неизменяемая партия во время раунда. Действие возвращает новую позицию вместе с местом продолжения.
@@ -155,10 +156,7 @@ public final class GameState {
         return advance(following);
     }
 
-    /**
-     * Открывает операции найма для данной позиции.
-     * @return проверка срока, решение стороны и закрытие сообщения о прибытии
-     */
+    /** {@return проверка срока найма, решение стороны и закрытие сообщения о прибытии} */
     public Recruitment recruitment() {
         return new Recruitment(this);
     }
@@ -173,24 +171,27 @@ public final class GameState {
         return new CastleProduction(this);
     }
 
+    /** {@return подготовка, проверка и подтверждение смены заказа} */
+    public ProductionChanges production() {
+        return new ProductionChanges(this);
+    }
+
     /** {@return операции выбытия, выбора наблюдения и завершения партии} */
     public Elimination elimination() {
         return new Elimination(this);
     }
 
     /**
-     * Назначает производство во время хода владельца.
+     * Назначает производство, если выбор не требует подтверждения.
      * @param side действующая сторона
      * @param castle клетка своего замка
      * @param type доступный в нём тип войск
      * @return новая позиция на том же этапе хода
+     * @throws IllegalStateException если сейчас нельзя отдать приказ или нужно подтвердить потерю прогресса
      */
     public GameState orderProduction(Side side, Cell castle, UnitType type) {
-        if (turn().phase() == TurnPhase.CASTLE_PRODUCTION) {
-            return castleProduction().order(side, castle, type);
-        }
-        require(TurnPhase.ORDERS, side);
-        return transition(world.castles().order(side, castle, type), turn(), RoundMessages.EMPTY);
+        var changes = production();
+        return changes.apply(changes.plan(side, castle, Optional.of(type)));
     }
 
     /**
@@ -211,7 +212,7 @@ public final class GameState {
         return new TurnOrder(world.snapshot(), snapshot.human());
     }
 
-    private GameState transition(WorldState updated, TurnState next, RoundMessages messages) {
+    GameState transition(WorldState updated, TurnState next, RoundMessages messages) {
         return transition(updated, next, messages, snapshot.random());
     }
 

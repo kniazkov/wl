@@ -33,7 +33,6 @@ public final class Castles {
 
     /**
      * Находит состояние замка вместе с его постоянным описанием.
-     *
      * @param cell любая клетка замка
      * @return состояние замка в этом снимке
      * @throws IllegalArgumentException если в указанном месте нет замка
@@ -41,6 +40,14 @@ public final class Castles {
      */
     public CastleState at(Cell cell) {
         return deployment.castle(origin(cell));
+    }
+
+    /**
+     * {@return верхняя левая клетка этого замка}
+     * @param cell любая из четырёх клеток замка
+     */
+    public Cell origin(Cell cell) {
+        return WorldSnapshot.objectId(state.map(), cell, MapObject.Type.CASTLE);
     }
 
     /**
@@ -239,9 +246,5 @@ public final class Castles {
 
     private WorldState update(Cell id, CastleState updated) {
         return state.withTroops(deployment.withCastle(id, updated), state.snapshot().orders());
-    }
-
-    private Cell origin(Cell cell) {
-        return WorldSnapshot.objectId(state.map(), cell, MapObject.Type.CASTLE);
     }
 }
