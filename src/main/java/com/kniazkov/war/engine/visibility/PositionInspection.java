@@ -13,6 +13,7 @@ import com.kniazkov.war.core.view.Inspection;
 import com.kniazkov.war.core.view.OrderView;
 import com.kniazkov.war.core.view.OwnCastleView;
 import com.kniazkov.war.core.view.OwnStackView;
+import com.kniazkov.war.core.view.OwnUnitView;
 import com.kniazkov.war.core.view.RuinsInspectionView;
 import com.kniazkov.war.core.view.StackInspectionView;
 import com.kniazkov.war.core.view.TaxView;
@@ -97,6 +98,14 @@ public final class PositionInspection implements Inspection {
                     var orders = world.snapshot().orders().forStack(stack);
                     return new OwnStackView(origin(stack.members()), units(stack).toList(), orders);
                 });
+    }
+
+    @Override
+    public Optional<OwnUnitView> ownUnit(UnitId id) {
+        return world.unit(id)
+                .filter(unit -> unit.owner() == observer)
+                .flatMap(unit -> troops.location(id)
+                        .map(cell -> new OwnUnitView(unit, cell, world.snapshot().orders().orderOf(id))));
     }
 
     @Override

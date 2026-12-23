@@ -512,7 +512,8 @@ boolean sameType = griffin == loaded;
 Например, при [преследовании](../game-design/orders.md#преследование) запоминаем номер первого бойца
 в момент отдачи приказа. Если после благословения первым стал другой, цель остаётся прежней.
 Стек, выделение, приказы и планы ИИ должны хранить номера воинов. ИИ разрешает их только по доступным
-его стороне данным соответствующей позиции. Полный реестр остаётся в ядре.
+его стороне данным соответствующей позиции. Для [поиска своего воина](#поиск-своего-воина) достаточно
+его номера. Полный реестр остаётся в ядре.
 
 ```java
 WorldState group = third.state();
@@ -757,6 +758,39 @@ OwnStackView sameDestination = new PositionInspection(separate, Side.RED).ownSta
 в `afterCancel` по-прежнему два копейщика, но приказ остался только у первого.
 Копейщик № 3 получает отдельное задание на ту же клетку. Теперь в `sameDestination` два приказа
 с одинаковым следующим шагом. Повторный запрос через `redAtFork` по-прежнему показывает исходный строй.
+
+### Поиск своего воина
+
+План ИИ хранит [постоянный номер](#постоянные-номера-воинов) рыцаря. Чтобы продолжить операцию
+в следующей позиции, ИИ запрашивает [Inspection.ownUnit(id)](../../src/main/java/com/kniazkov/war/core/view/Inspection.java).
+Переход в другой стек и перестроение после обмена бонусами сохраняют номер.
+
+[OwnUnitView](../../src/main/java/com/kniazkov/war/core/view/OwnUnitView.java) содержит самого воина
+`unit()`, его клетку `cell()` и действующий приказ `order()`. Для гарнизона это верхняя левая клетка замка.
+Если у воина нет задания, пусто только поле `order()`. Для чужого, нейтрального, выбывшего или ещё
+не размещённого воина `ownUnit(id)` возвращает `Optional.empty()`, как и для неизвестного номера.
+
+`PositionInspection` проверяет владельца по реестру, затем находит клетку через `Troops.location(id)`
+и приказ через `MovementOrders.orderOf(id)`. Обход карты, стеков и очереди не требуется.
+Воин и приказ доступны по тем же ссылкам, что при [осмотре своего стека](#осмотр-своего-стека).
+
+Вернёмся к [развилке](#стек-и-отряды-в-движении). В позиции [reassigned](#нумерация-приказов)
+рыцарь получает приказ № 3 и идёт вслед за копейщиками.
+
+```java
+UnitId knightId = guard.id();
+OwnUnitView idleGuard = redAtFork.ownUnit(knightId).orElseThrow();
+Inspection redWithOrders = new PositionInspection(reassigned, Side.RED);
+OwnUnitView movingGuard = redWithOrders.ownUnit(knightId).orElseThrow();
+WorldState regrouped = reassigned.troops().recordStep(Side.RED, first.id())
+        .troops().recordStep(Side.RED, knightId);
+Inspection redAtEast = new PositionInspection(regrouped, Side.RED);
+OwnUnitView arrivedGuard = redAtEast.ownUnit(knightId).orElseThrow();
+```
+
+В `idleGuard` и `movingGuard` рыцарь ещё на развилке. В первом случае задания нет, во втором
+следующий шаг ведёт на `east`. В `arrivedGuard` рыцарь уже на `east` и его приказ выполнен.
+Оба копейщика стоят с ним на одной клетке и сохраняют общий приказ № 1 до (7, 5).
 
 ### Очередь своих приказов
 

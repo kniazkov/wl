@@ -1,6 +1,7 @@
 package com.kniazkov.war.core.view;
 
 import com.kniazkov.war.core.map.Cell;
+import com.kniazkov.war.core.unit.UnitId;
 import java.util.List;
 import java.util.Optional;
 
@@ -51,16 +52,29 @@ public interface Inspection {
      * @return свой стек или пустой результат, если на месте нет своих воинов
      * @throws IndexOutOfBoundsException если клетка вне карты
      * @see #ownStackCells()
+     * @see #ownUnit(UnitId)
      * @see #stack(Cell)
      * @see #ownOrders()
      */
     Optional<OwnStackView> ownStack(Cell cell);
 
     /**
+     * Находит своего воина на карте по постоянному номеру в пределах партии.
+     * Воин без задания доступен с пустым приказом.
+     * @param id номер воина
+     * @return сведения о воине или пустой результат, если у наблюдателя нет такого воина на карте
+     * @throws NullPointerException если номер не задан
+     * @see #ownStack(Cell)
+     * @see #ownOrders()
+     */
+    Optional<OwnUnitView> ownUnit(UnitId id);
+
+    /**
      * Показывает каждый действующий приказ своей стороны один раз вместе с текущей клеткой отряда.
      * Выделение воинов и приоритеты посадки и высадки на порядок списка не влияют.
      * @return неизменяемый список в порядке назначения, пустой при отсутствии заданий
      * @see #ownStack(Cell)
+     * @see #ownUnit(UnitId)
      */
     List<OrderView> ownOrders();
 
