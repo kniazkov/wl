@@ -30,10 +30,10 @@ public enum MovementProfile {
      * @return цена в очках движения или пустой результат для непроходимой местности
      */
     public OptionalInt entryCost(WorldMap map, Cell cell) {
-        Terrain terrain = map.terrain(cell);
         if (this == SHIP) {
-            return terrain.water() && map.objectAt(cell).isEmpty() ? OptionalInt.of(1) : OptionalInt.empty();
+            return map.waterway(cell) ? OptionalInt.of(1) : OptionalInt.empty();
         }
+        Terrain terrain = map.terrain(cell);
         if (map.hasRoad(cell)) {
             return OptionalInt.of(1);
         }

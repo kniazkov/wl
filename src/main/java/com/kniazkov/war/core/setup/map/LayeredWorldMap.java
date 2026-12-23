@@ -5,6 +5,7 @@ import com.kniazkov.war.core.map.MapObject;
 import com.kniazkov.war.core.map.Terrain;
 import com.kniazkov.war.core.map.WorldMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -19,14 +20,17 @@ final class LayeredWorldMap implements WorldMap {
     private final boolean[] bridges;
     private final MapObject[] objects;
     private final ObjectIndex index;
+    private final ShipExits exits;
 
-    LayeredWorldMap(Grid grid, byte[] terrain, boolean[] roads, boolean[] bridges, MapObject[] objects) {
+    LayeredWorldMap(Grid grid, byte[] terrain, boolean[] roads, boolean[] bridges, MapObject[] objects,
+                    Map<Cell, Cell> outlets) {
         this.grid = grid;
         this.terrain = terrain.clone();
         this.roads = roads.clone();
         this.bridges = bridges.clone();
         this.objects = objects.clone();
         index = new ObjectIndex(grid, this.objects);
+        exits = new ShipExits(this, outlets);
     }
 
     @Override
@@ -62,5 +66,12 @@ final class LayeredWorldMap implements WorldMap {
     @Override
     public List<MapObject> objects(MapObject.Type type) {
         return index.objects(type);
+    }
+
+    @Override
+    public List<Cell> shipExits(Cell cell) {
+        MapObject castle = objectAt(cell).filter(object -> object.type() == MapObject.Type.CASTLE)
+                .orElseThrow(() -> new IllegalArgumentException("Нет замка " + cell));
+        return exits.at(castle.origin());
     }
 }

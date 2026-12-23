@@ -3,12 +3,16 @@ package com.kniazkov.war.engine.state;
 import com.kniazkov.war.core.bonus.Bonus;
 import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.map.MapObject;
+import com.kniazkov.war.core.production.PlannedRelease;
 import com.kniazkov.war.core.production.ProductionOrder;
+import com.kniazkov.war.core.production.ReleaseRequest;
 import com.kniazkov.war.core.side.Side;
-import com.kniazkov.war.core.stack.UnitStack;
 import com.kniazkov.war.core.unit.UnitType;
+import com.kniazkov.war.core.view.ReleaseView;
 import com.kniazkov.war.engine.state.castle.CastleState;
-import com.kniazkov.war.rules.movement.MovementProfile;
+import com.kniazkov.war.rules.production.ReleasePlanner;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Доступ ядра к замкам одной позиции по любой из четырёх клеток.
@@ -88,70 +92,82 @@ public final class Castles {
      */
     public WorldState advance(Cell cell, int round) {
         Cell id = origin(cell);
+        return update(id, advanced(id, round));
+    }
+
+    /** {@return сведения о занятости и проходимости для независимых прогнозов, без текущих заказов} */
+    public ReleaseView releaseView() {
+        return new ReleasePosition(state);
+    }
+
+    /**
+     * Прогнозирует следующий выпуск только для одной стороны с учётом бонусов гарнизонов.
+     * Прогноз не резервирует места и не выдаёт номера воинов.
+     *
+     * @param side сторона, для которой рассчитываем предупреждения
+     * @param round номер текущего раунда
+     * @return ожидаемые выпуски стороны в порядке обработки, включая возможные срывы
+     * @throws IllegalArgumentException если номер раунда некорректен
+     */
+    public List<PlannedRelease> forecast(Side side, int round) {
+        return prepare(List.of(side), round).releases();
+    }
+
+    /**
+     * Засчитывает завершённый раунд всем замкам и размещает готовых воинов по фактической обстановке.
+     * Срыв останавливает только соответствующий заказ. Успех начинает новый заказ того же типа.
+     *
+     * @param round номер завершающегося раунда
+     * @return позиция после выпуска и результаты для сообщений игрокам
+     * @throws IllegalArgumentException если номер раунда некорректен
+     * @throws IllegalStateException если не завершён выпуск за предыдущий раунд
+     */
+    public ProductionResult finishProduction(int round) {
+        Prepared prepared = prepare(List.of(Side.values()), round);
+        WorldState current = prepared.advanced();
+        for (PlannedRelease release : prepared.releases()) {
+            current = apply(current, release);
+        }
+        return new ProductionResult(current, prepared.releases());
+    }
+
+    private Prepared prepare(List<Side> sides, int round) {
+        if (round < 1) {
+            throw new IllegalArgumentException("Неверный раунд производства " + round);
+        }
+        var requests = new ArrayList<ReleaseRequest>();
+        Deployment updated = deployment;
+        for (Side side : sides) {
+            for (Cell id : deployment.castlesOf(side)) {
+                CastleState next = advanced(id, round);
+                updated = updated.withCastle(id, next);
+                next.order().filter(ProductionOrder::ready)
+                        .ifPresent(order -> requests.add(new ReleaseRequest(side, id, order.type())));
+            }
+        }
+        WorldState current = state.withTroops(updated, state.snapshot().orders());
+        return new Prepared(current, ReleasePlanner.INSTANCE.plan(releaseView(), requests));
+    }
+
+    private CastleState advanced(Cell id, int round) {
         CastleState castle = deployment.castle(id);
         boolean beginning = castle.order().filter(order -> order.spentRounds() == 0).isPresent();
-        return update(id, castle.advanced(round, beginning ? bonuses(id) : 0));
+        return castle.advanced(round, beginning ? bonuses(id) : 0);
     }
 
-    /**
-     * Фиксирует выпуск на заранее найденной достижимой клетке и начинает новый заказ того же типа.
-     * Поиск места по кольцам выполняет вызывающий код.
-     *
-     * @param cell клетка замка
-     * @param destination проверенное место размещения
-     * @return номер выпущенного воина и позиция с уже обновлённым заказом
-     * @throws IllegalStateException если подготовка не завершена
-     * @throws IllegalArgumentException если нет замка или размещение недопустимо
-     */
-    public UnitIdAllocation release(Cell cell, Cell destination) {
-        Cell id = origin(cell);
-        CastleState castle = deployment.castle(id);
-        CastleState next = castle.afterRelease(true);
-        ProductionOrder ready = castle.order().orElseThrow();
-        checkDestination(id, ready.type(), destination);
-        return update(id, next).troops().add(ready.type(), castle.owner(), destination);
+    private static WorldState apply(WorldState current, PlannedRelease release) {
+        ReleaseRequest request = release.request();
+        Cell id = request.castle();
+        Castles castles = current.castles();
+        CastleState next = castles.at(id).afterRelease(!release.blocked());
+        WorldState updated = castles.update(id, next);
+        return release.destination()
+                .map(cell -> updated.troops().add(request.type(), request.side(), cell).state())
+                .orElse(updated);
     }
 
-    /**
-     * Сбрасывает готовый заказ, для которого исполнитель не нашёл места.
-     *
-     * @param cell клетка замка
-     * @return позиция без нового воина и без заказа в этом замке
-     * @throws IllegalArgumentException если замка нет
-     * @throws IllegalStateException если нет готового заказа
-     */
-    public WorldState failRelease(Cell cell) {
-        Cell id = origin(cell);
-        return update(id, deployment.castle(id).afterRelease(false));
-    }
-
-    private void checkDestination(Cell id, UnitType type, Cell destination) {
-        if (!type.canJoinGarrison()) {
-            if (MovementProfile.SHIP.entryCost(state.map(), destination).isEmpty()) {
-                throw new IllegalArgumentException("Кораблю нужна вода");
-            }
-            return;
-        }
-        StackSite site = StackSite.at(state.map(), destination);
-        boolean room = deployment.at(id).map(stack -> stack.members().size()).orElse(0) < UnitStack.CASTLE_LIMIT;
-        if (room) {
-            if (!id.equals(site.origin())) {
-                throw new IllegalArgumentException("В гарнизоне есть место для нового воина");
-            }
-            return;
-        }
-        checkField(type, destination, site);
-    }
-
-    private void checkField(UnitType type, Cell cell, StackSite site) {
-        MovementProfile profile = type.canFly() ? MovementProfile.FLIGHT : MovementProfile.LAND;
-        if (site.castle() || profile.entryCost(state.map(), cell).isEmpty()) {
-            throw new IllegalArgumentException("Недоступная клетка выпуска " + cell);
-        }
-        boolean ruins = state.map().objectAt(cell).filter(object -> object.type() == MapObject.Type.RUINS).isPresent();
-        if (ruins && !state.ruinsTaken(cell)) {
-            throw new IllegalArgumentException("Нельзя выпустить воина в охраняемых руинах");
-        }
+    /** Позиция после учёта времени подготовки и ещё не применённый план размещения. */
+    private record Prepared(WorldState advanced, List<PlannedRelease> releases) {
     }
 
     private int bonuses(Cell id) {

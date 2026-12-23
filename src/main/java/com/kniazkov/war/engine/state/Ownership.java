@@ -87,7 +87,11 @@ record Ownership(PagedIndex<Cell, CastleState> castles, SideIndex<Cell, Cell> ca
 
     void validate(WorldMap map, WorldSnapshot snapshot) {
         for (MapObject object : map.objects(MapObject.Type.CASTLE)) {
-            castle(object.origin()).spec().products().forEach(snapshot::validateType);
+            var products = castle(object.origin()).spec().products();
+            products.forEach(snapshot::validateType);
+            if (products.contains(snapshot.rules().units().ship()) && map.shipExits(object.origin()).isEmpty()) {
+                throw new IllegalArgumentException("Не определён выход верфи к воде " + object.origin());
+            }
         }
         castles.entries().forEach(entry -> {
             Cell origin = entry.getKey();

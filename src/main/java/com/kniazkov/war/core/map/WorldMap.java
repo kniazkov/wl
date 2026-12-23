@@ -32,6 +32,16 @@ public interface WorldMap {
     Terrain terrain(Cell cell);
 
     /**
+     * Проверяет наличие водного пути на клетке по географии. Мост оставляет русло открытым.
+     *
+     * @param cell клетка карты
+     * @return истина для воды без неподвижного объекта
+     */
+    default boolean waterway(Cell cell) {
+        return terrain(cell).water() && objectAt(cell).isEmpty();
+    }
+
+    /**
      * Проверяет наличие дороги, включая участок на мосту.
      *
      * @param cell клетка карты
@@ -76,6 +86,16 @@ public interface WorldMap {
      * @throws NullPointerException если вид объекта не задан
      */
     List<MapObject> objects(MapObject.Type type);
+
+    /**
+     * Перечисляет выходы в один выбранный водоём по порядку первого кольца.
+     * Учитывает воду под мостами. Наличие верфи и текущую блокаду проверяем отдельно.
+     *
+     * @param cell любая клетка замка
+     * @return неизменяемый список, пустой при отсутствии однозначного выхода к воде
+     * @throws IllegalArgumentException если на клетке нет замка
+     */
+    List<Cell> shipExits(Cell cell);
 
     /**
      * Обходит кольцо вокруг всей площади объекта от верхнего левого угла против часовой стрелки.
