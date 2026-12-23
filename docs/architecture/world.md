@@ -1117,11 +1117,43 @@ StackInspectionView departed = afterMarch.stack(east).orElseThrow();
 задание. После шага в `stayed` остались лучник и рыцарь, а в `departed` видны оба копейщика.
 Прежний запрос через `beforeMarch` по-прежнему показывает всех четверых.
 
+### Расположение вражеских стеков
+
+[Inspection.enemyStackCells()](../../src/main/java/com/kniazkov/war/core/view/Inspection.java)
+перечисляет все клетки, на которых [stack(cell)](#осмотр-вражеского-стека) возвращает вражеский стек.
+У всех противников один общий порядок по строкам сверху вниз, внутри строки слева направо.
+Стек занимает одну запись, даже если у его участников разные приказы. Гарнизоны видны при
+[осмотре замков](#осмотр-чужих-замков). Если все войска противников находятся в замках, список пуст.
+
+При первом запросе [Deployment](../../src/main/java/com/kniazkov/war/engine/state/Deployment.java)
+обращается к [индексам владения](../../src/main/java/com/kniazkov/war/engine/state/Ownership.java).
+Из индексов стеков остальных сторон берём занятые клетки, исключаем по индексу замков гарнизоны
+и один раз сортируем результат. [Проход P01](../game-design/ai-passes.md#граф-позиции) получает
+координаты без обхода карты и чтения приказов.
+
+Для одного размещения и одной стороны все экземпляры `PositionInspection` получают тот же
+неизменяемый список, в том числе при одновременном первом запросе. Смена приказа сохраняет
+размещение и готовый список. После перемещения войск у нового размещения свой кеш.
+Кеш не влияет на сравнение снимков и не входит в сохранение партии.
+
+```java
+List<Cell> beforeSplit = beforeMarch.enemyStackCells();
+List<Cell> afterSplit = afterMarch.enemyStackCells();
+Inspection blueWithGarrison = new PositionInspection(defender.state(), Side.BLUE);
+List<Cell> fieldTargets = blueWithGarrison.enemyStackCells();
+List<UnitType> cityGuards = blueWithGarrison.castle(clicked).orElseThrow().garrison();
+```
+
+До шага синие видят в `beforeSplit` только развилку (5, 5). После шага в `afterSplit` две клетки
+(5, 5) и (6, 5). Когда красные ставят ещё одного копейщика в замок, в `fieldTargets` остаются
+те же две клетки. Копейщик появляется в `cityGuards`.
+
 ### Осмотр чужих замков
 
 Для человека и ИИ сеанс создаёт [PositionInspection](../../src/main/java/com/kniazkov/war/engine/visibility/PositionInspection.java)
-по одной позиции и цвету наблюдателя. Через [Inspection](../../src/main/java/com/kniazkov/war/core/view/Inspection.java)
-можно передать только клетку. Сменить сторону запросом нельзя. После изменения позиции для новых
+по одной позиции и цвету наблюдателя. Для осмотра замка через
+[Inspection](../../src/main/java/com/kniazkov/war/core/view/Inspection.java) передаём только клетку.
+Сменить сторону запросом нельзя. После изменения позиции для новых
 запросов сеанс использует новый экземпляр. Предыдущий остаётся пригодным для параллельного анализа
 своей позиции.
 

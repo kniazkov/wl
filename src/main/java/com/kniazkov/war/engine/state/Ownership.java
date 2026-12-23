@@ -67,6 +67,15 @@ record Ownership(PagedIndex<Cell, CastleState> castles, SideIndex<Cell, Cell> ca
         return stackSites.values(side).sorted(ROW_ORDER).toList();
     }
 
+    List<Cell> enemyStackCells(Side observer) {
+        return stackSites.groups().keySet().stream()
+                .filter(side -> side != observer)
+                .flatMap(stackSites::values)
+                .filter(cell -> castles.find(cell).isEmpty())
+                .sorted(ROW_ORDER)
+                .toList();
+    }
+
     Ownership withCastle(Cell origin, CastleState state) {
         SideIndex<Cell, Cell> updated = castleSites;
         Owner previous = castles.find(origin).map(CastleState::owner).orElse(Owner.NEUTRAL);

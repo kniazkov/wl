@@ -42,6 +42,7 @@ public interface Inspection {
      * Каждое место встречается один раз. Для замка указана его верхняя левая клетка.
      * @return неизменяемый список клеток по строкам сверху вниз, внутри строки слева направо
      * @see #ownCastleCells()
+     * @see #enemyStackCells()
      * @see #ownStack(Cell)
      */
     List<Cell> ownStackCells();
@@ -79,10 +80,21 @@ public interface Inspection {
     List<OrderView> ownOrders();
 
     /**
+     * Перечисляет клетки всех вражеских стеков вне замков.
+     * Каждый стек встречается один раз независимо от числа отрядов на клетке.
+     * @return неизменяемый список по строкам сверху вниз, внутри строки слева направо
+     * @see #stack(Cell)
+     * @see #castle(Cell)
+     * @see #ownStackCells()
+     */
+    List<Cell> enemyStackCells();
+
+    /**
      * Показывает весь вражеский стек на клетке вне замка независимо от заданий его участников.
      * @param cell клетка карты
      * @return состав стека, пустой результат на свободной клетке, в своём стеке или в любом замке
      * @throws IndexOutOfBoundsException если клетка вне карты
+     * @see #enemyStackCells()
      * @see #ownStack(Cell)
      * @see #castle(Cell)
      */

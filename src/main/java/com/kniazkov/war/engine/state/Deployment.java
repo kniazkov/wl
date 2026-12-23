@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Stream;
 
 /**
@@ -27,6 +28,7 @@ public final class Deployment {
     private final PagedIndex<Cell, UnitStack> stacks;
     private final PagedIndex<UnitId, Cell> locations;
     private final Ownership ownership;
+    private final Map<Side, List<Cell>> enemyStackCells = new ConcurrentHashMap<>();
 
     private Deployment(PagedIndex<Cell, UnitStack> stacks, PagedIndex<UnitId, Cell> locations, Ownership ownership) {
         this.stacks = stacks;
@@ -68,6 +70,15 @@ public final class Deployment {
      */
     public List<Cell> stacksOf(Side side) {
         return ownership.stacksOf(side);
+    }
+
+    /**
+     * Находит полевые стеки противников один раз для каждой стороны в этом размещении.
+     * @param observer сторона наблюдателя
+     * @return неизменяемый список клеток в порядке строк и столбцов
+     */
+    public List<Cell> enemyStackCells(Side observer) {
+        return enemyStackCells.computeIfAbsent(observer, ownership::enemyStackCells);
     }
 
     Optional<Owner> ownerAt(StackSite site) {
@@ -186,7 +197,7 @@ public final class Deployment {
             if (!site.origin().equals(cell) || !ordered(stack.members(), snapshot.units()).equals(stack)) {
                 throw new IllegalArgumentException("Неверное размещение или порядок стека " + cell);
             }
-            checkSite(site, stack, snapshot);
+            site.checkStack(stack, ownership, snapshot.units());
             for (UnitId id : stack.members()) {
                 if (!requireLocation(id).equals(cell)) {
                     throw new IllegalArgumentException("Неверное место воина " + id);
@@ -199,19 +210,8 @@ public final class Deployment {
         Stream<UnitId> present = at(site.origin()).stream().flatMap(stack -> stack.members().stream());
         List<UnitId> members = Stream.concat(present, arrivals.stream()).toList();
         UnitStack stack = ordered(members, snapshot.units());
-        checkSite(site, stack, snapshot);
+        site.checkStack(stack, ownership, snapshot.units());
         return stack;
-    }
-
-    private void checkSite(StackSite site, UnitStack stack, WorldSnapshot snapshot) {
-        if (stack.members().size() > site.capacity()) {
-            throw new IllegalArgumentException("Отряд не помещается целиком " + site.origin());
-        }
-        ownership.checkOwner(site, stack.owner());
-        if (site.castle() && stack.members().stream()
-                .anyMatch(id -> !snapshot.units().require(id).type().canJoinGarrison())) {
-            throw new IllegalArgumentException("Корабль нельзя разместить в замке");
-        }
     }
 
     private static UnitStack ordered(List<UnitId> members, UnitRegistry units) {

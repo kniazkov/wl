@@ -119,6 +119,11 @@ public final class PositionInspection implements Inspection {
     }
 
     @Override
+    public List<Cell> enemyStackCells() {
+        return world.snapshot().deployment().enemyStackCells(observer);
+    }
+
+    @Override
     public Optional<StackInspectionView> stack(Cell cell) {
         return troops.fieldStackAt(cell).flatMap(stack -> {
             if (stack.owner() instanceof Side owner && owner != observer) {

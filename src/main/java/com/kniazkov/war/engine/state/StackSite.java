@@ -19,8 +19,15 @@ record StackSite(Cell origin, boolean castle) {
                 .orElseGet(() -> new StackSite(cell, false));
     }
 
-    int capacity() {
-        return castle ? UnitStack.CASTLE_LIMIT : UnitStack.FIELD_LIMIT;
+    void checkStack(UnitStack stack, Ownership ownership, UnitRegistry units) {
+        int capacity = castle ? UnitStack.CASTLE_LIMIT : UnitStack.FIELD_LIMIT;
+        if (stack.members().size() > capacity) {
+            throw new IllegalArgumentException("Отряд не помещается целиком " + origin);
+        }
+        ownership.checkOwner(this, stack.owner());
+        if (castle && stack.members().stream().anyMatch(id -> !units.require(id).type().canJoinGarrison())) {
+            throw new IllegalArgumentException("Корабль нельзя разместить в замке");
+        }
     }
 
     boolean adjacentTo(StackSite next) {
