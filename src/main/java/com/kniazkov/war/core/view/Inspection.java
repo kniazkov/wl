@@ -1,12 +1,39 @@
 package com.kniazkov.war.core.view;
 
 import com.kniazkov.war.core.map.Cell;
+import com.kniazkov.war.core.map.WorldMap;
+import com.kniazkov.war.core.side.Owner;
+import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.core.unit.UnitId;
+import com.kniazkov.war.core.view.library.LibraryView;
 import java.util.List;
 import java.util.Optional;
 
 /** Осмотр карты от лица одной стороны в одной позиции. Для человека и ИИ действуют одинаковые ограничения. */
 public interface Inspection {
+    /** {@return сторона, чьи права на просмотр действуют для всех запросов} */
+    Side observer();
+
+    /** {@return общедоступная география с индексами замков, руин, храмов и библиотек} */
+    WorldMap map();
+
+    /**
+     * Находит владельца замка даже без гарнизона или владельца стека вне замка.
+     * @param cell клетка поля или любая из четырёх клеток замка
+     * @return владелец, включая {@link Owner#NEUTRAL} для нейтрального замка, или пустой результат в пустом поле
+     * @throws IndexOutOfBoundsException если клетка вне карты
+     */
+    Optional<Owner> ownerAt(Cell cell);
+
+    /**
+     * Перечисляет все стеки на карте, включая нейтральные гарнизоны. Пустые замки пропускает.
+     * Отдельные приказы участников одного стека не создают дополнительных отметок.
+     * @return общий неизменяемый список по строкам сверху вниз, внутри строки слева направо
+     * @see #ownStackCells()
+     * @see #enemyStackCells()
+     */
+    List<StackMarker> stackMarkers();
+
     /**
      * Находит стартовый замок наблюдателя по длительности непрерывного владения.
      * При повторном захвате срок владения отсчитывается заново.
@@ -110,18 +137,43 @@ public interface Inspection {
     Optional<CastleInspectionView> castle(Cell cell);
 
     /**
+     * Перечисляет места всех непустых мешков, в том числе в охраняемых руинах.
+     * Мешок в замке представлен одной верхней левой клеткой.
+     * @return общий неизменяемый список клеток по строкам сверху вниз, внутри строки слева направо
+     * @see #bag(Cell)
+     */
+    List<Cell> bagCells();
+
+    /**
      * Различает отсутствие мешка, видимый значок и доступное содержимое.
      * @param cell клетка поля или любая из четырёх клеток замка
      * @return сведения о мешке для этой стороны без подбора и изменения позиции
      * @throws IndexOutOfBoundsException если клетка вне карты
+     * @see #bagCells()
      */
     BagInspectionView bag(Cell cell);
+
+    /**
+     * {@return справочник наблюдателя или пустой результат, пока его рыцари не посетили библиотеку}
+     * @see #castle(Cell)
+     * @see #ruins(Cell)
+     */
+    Optional<LibraryView> library();
+
+    /**
+     * Перечисляет ещё не взятые руины независимо от доступа к справочнику.
+     * @return общий неизменяемый список клеток по строкам сверху вниз, внутри строки слева направо
+     * @see #ruins(Cell)
+     */
+    List<Cell> guardedRuinsCells();
 
     /**
      * Показывает состояние руин с учётом доступа стороны к справочнику.
      * @param cell клетка карты
      * @return доступные сведения о руинах или пустой результат, если на клетке нет руин
      * @throws IndexOutOfBoundsException если клетка вне карты
+     * @see #guardedRuinsCells()
+     * @see #library()
      * @see #bag(Cell)
      */
     Optional<RuinsInspectionView> ruins(Cell cell);

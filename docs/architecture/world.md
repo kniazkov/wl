@@ -426,11 +426,14 @@ Inspection scout = new PositionInspection(visiting, Side.RED);
 RuinsInspectionView seenRuins = scout.ruins(ruins).orElseThrow();
 RuinsInspectionView unseenRuins = new PositionInspection(visiting, Side.BLUE).ruins(ruins).orElseThrow();
 RuinsInspectionView clearedRuins = new PositionInspection(changed, Side.RED).ruins(ruins).orElseThrow();
+List<Cell> guardedSites = scout.guardedRuinsCells();
+boolean openBook = scout.library().isPresent();
 boolean sameEntry = seenRuins instanceof RuinsInspectionView.Known(var entry) && entry.equals(report);
 ```
 
-В позиции `visiting` красные видят ту же запись, что в справочнике, поэтому `sameEntry` равно
-`true`. Синие видят `UNKNOWN`. В позиции `changed` обе стороны видят `TAKEN`.
+В позиции `visiting` в [списке охраняемых руин](#общие-отметки-карты) обеих сторон одна клетка (15, 9).
+У красных `openBook` и `sameEntry` равны `true`. Синие видят `UNKNOWN`.
+В позиции `changed` обе стороны видят `TAKEN`, а список охраняемых руин пуст.
 
 ## Постоянные номера воинов
 
@@ -627,12 +630,18 @@ boolean empty = balanced.bags().at(id).isEmpty();
 ```java
 Inspection redBeforePickup = new PositionInspection(loadedPair, Side.RED);
 BagInspectionView redBag = redBeforePickup.bag(clicked);
-BagInspectionView blueBag = new PositionInspection(loadedPair, Side.BLUE).bag(id);
+Inspection blueBeforePickup = new PositionInspection(loadedPair, Side.BLUE);
+BagInspectionView blueBag = blueBeforePickup.bag(id);
+List<Cell> bagSites = redBeforePickup.bagCells();
+boolean sharedSites = bagSites == blueBeforePickup.bagCells();
+List<Cell> remainingBags = new PositionInspection(balanced, Side.BLUE).bagCells();
 BagInspectionView afterPickup = new PositionInspection(balanced, Side.RED).bag(id);
 boolean sameBag = redBag instanceof BagInspectionView.Opened(var bag) && bag == commonBag;
 ```
 
-Значение `sameBag` равно `true`. В `redBag` доступен тот же мешок, что и при подборе.
+В [списке мешков](#общие-отметки-карты) `bagSites` одна клетка (10, 8), общая для всего замка.
+Значения `sharedSites` и `sameBag` равны `true`. После подбора последней вещи `remainingBags` пуст.
+В `redBag` доступен тот же мешок, что и при подборе.
 У синих `blueBag` равен `HIDDEN`. После передачи `afterPickup` равен `ABSENT`, а запрос
 через `redBeforePickup` всё ещё возвращает исходный мешок. Осмотр не меняет позицию
 и не ставит место в [очередь подбора](#очередь-подбора-бонусов).
@@ -900,6 +909,52 @@ List<Cell> afterGarrison = new PositionInspection(vacated, Side.RED).ownStackCel
 Сразу после захвата в `beforeGarrison` только развилка (5, 5) и клетка копейщиков (6, 5).
 Ставим на клетку (11, 9) защитника без приказа. В `withGarrison` появляется верхняя левая клетка замка (10, 8).
 После его выбытия `afterGarrison` снова содержит две клетки. Замок остаётся красным.
+
+### Общие отметки карты
+
+[Inspection](../../src/main/java/com/kniazkov/war/core/view/Inspection.java) даёт интерфейсу и ИИ
+все сведения для [обзора карты](../game-design/minimap.md) из одной позиции.
+Сеанс выбирает сторону при создании [PositionInspection](../../src/main/java/com/kniazkov/war/engine/visibility/PositionInspection.java).
+Её возвращает `observer()`. Сменить сторону в запросе нельзя. География `map()` общая для всех наблюдателей.
+
+| Что нужно узнать | Как это сделать |
+| --- | --- |
+| Где замки и кому они принадлежат | Перебрать `map().objects(MapObject.Type.CASTLE)` и вызвать `ownerAt(origin)`. |
+| Где стоят войска всех сторон | Взять `stackMarkers()`. Каждый полевой стек и каждый непустой гарнизон дают по одной отметке. |
+| Где есть мешки с бонусами | Взять `bagCells()`. Для [просмотра вещей](#видимость-мешка) отдельно вызвать `bag(cell)`. |
+| Какие руины ещё охраняются | Взять `guardedRuinsCells()`. Доступные подробности возвращает [осмотр руин](#осмотр-руин). |
+| Где храмы и библиотеки | Взять готовые списки через `map().objects(...)` с типом `TEMPLE` или `LIBRARY`. |
+| Открыт ли справочник | Проверить `library().isPresent()`. Доступ сохраняется, даже если в справочнике больше нет записей. |
+
+`ownerAt(cell)` возвращает владельца замка по любой его клетке, даже после ухода последнего защитника.
+У нейтрального замка есть владелец `Owner.NEUTRAL`. За пределами замка запрос возвращает владельца
+стека или пустой результат, если войск на клетке нет.
+
+[StackMarker](../../src/main/java/com/kniazkov/war/core/view/StackMarker.java) содержит клетку,
+владельца, число воинов и признак гарнизона. Для гарнизона указана верхняя левая клетка замка,
+а кружок рисуем в центре. Несколько приказов в одном месте дают одну отметку.
+Корабли и пассажиры входят в общую численность. По отметке нельзя узнать номера воинов или их приказы.
+
+```java
+Inspection overview = new PositionInspection(defender.state(), Side.BLUE);
+List<StackMarker> markers = overview.stackMarkers();
+boolean sharedMarkers = markers == withDefender.stackMarkers();
+Inspection emptyCastle = new PositionInspection(vacated, Side.BLUE);
+Owner stillRed = emptyCastle.ownerAt(clicked).orElseThrow();
+```
+
+Красные и синие видят три отметки. На развилке остались лучник и рыцарь, восточнее стоят
+два копейщика, в замке один защитник. После его ухода остаются две отметки, но `stillRed`
+по-прежнему равен `Side.RED`.
+
+Все три списка отметок неизменяемы. Порядок задаёт `Cell.ROW_ORDER` — сверху вниз,
+внутри строки слева направо. При первом обращении `Deployment` берёт стеки из общего индекса
+размещения, в том числе нейтральных защитников, и сохраняет результат для этого размещения.
+[ExplorationSites](../../src/main/java/com/kniazkov/war/engine/state/ExplorationSites.java) строит два
+списка независимо при первом запросе к позиции. Для мешков достаточно ключей непустых мешков.
+Для руин из уже упорядоченного списка объектов исключаем взятые. Эти запросы не требуют обхода
+клеток карты, чтения вещей или наград. Параллельные запросы всех сторон используют готовые списки.
+В снимок партии эти кеши не входят.
 
 ### Стартовый замок
 

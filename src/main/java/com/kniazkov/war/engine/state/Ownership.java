@@ -5,8 +5,9 @@ import com.kniazkov.war.core.map.MapObject;
 import com.kniazkov.war.core.map.WorldMap;
 import com.kniazkov.war.core.side.Owner;
 import com.kniazkov.war.core.side.Side;
+import com.kniazkov.war.core.stack.UnitStack;
+import com.kniazkov.war.core.view.StackMarker;
 import com.kniazkov.war.engine.state.castle.CastleState;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -25,12 +26,10 @@ record Ownership(PagedIndex<Cell, CastleState> castles, SideIndex<Cell, Cell> ca
     static final Ownership EMPTY = new Ownership(PagedIndex.byCell(), new SideIndex<>(PagedIndex.byCell()),
             new SideIndex<>(PagedIndex.byCell()), CastleOrder.EMPTY);
 
-    private static final Comparator<Cell> ROW_ORDER = Comparator.comparingInt(Cell::y).thenComparingInt(Cell::x);
-
     static Ownership initial(Map<Cell, CastleState> initial) {
         Ownership result = EMPTY;
         // Для нескольких начальных замков одной стороны порядок обхода Map не должен влиять на старт.
-        var entries = initial.entrySet().stream().sorted(Map.Entry.comparingByKey(ROW_ORDER)).toList();
+        var entries = initial.entrySet().stream().sorted(Map.Entry.comparingByKey(Cell.ROW_ORDER)).toList();
         for (var entry : entries) {
             CastleState state = entry.getValue();
             if (!state.validAtStart()) {
@@ -56,7 +55,7 @@ record Ownership(PagedIndex<Cell, CastleState> castles, SideIndex<Cell, Cell> ca
     }
 
     List<Cell> castlesOf(Side side) {
-        return castleSites.values(side).sorted(ROW_ORDER).toList();
+        return castleSites.values(side).sorted(Cell.ROW_ORDER).toList();
     }
 
     Set<Side> castleOwners() {
@@ -64,7 +63,11 @@ record Ownership(PagedIndex<Cell, CastleState> castles, SideIndex<Cell, Cell> ca
     }
 
     List<Cell> stacksOf(Side side) {
-        return stackSites.values(side).sorted(ROW_ORDER).toList();
+        return stackSites.values(side).sorted(Cell.ROW_ORDER).toList();
+    }
+
+    StackMarker marker(Cell origin, UnitStack stack) {
+        return new StackMarker(origin, stack.owner(), stack.members().size(), castles.find(origin).isPresent());
     }
 
     List<Cell> enemyStackCells(Side observer) {
@@ -72,7 +75,7 @@ record Ownership(PagedIndex<Cell, CastleState> castles, SideIndex<Cell, Cell> ca
                 .filter(side -> side != observer)
                 .flatMap(stackSites::values)
                 .filter(cell -> castles.find(cell).isEmpty())
-                .sorted(ROW_ORDER)
+                .sorted(Cell.ROW_ORDER)
                 .toList();
     }
 

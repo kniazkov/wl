@@ -2,6 +2,8 @@ package com.kniazkov.war.engine.visibility;
 
 import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.map.MapObject;
+import com.kniazkov.war.core.map.WorldMap;
+import com.kniazkov.war.core.side.Owner;
 import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.core.stack.UnitStack;
 import com.kniazkov.war.core.unit.Unit;
@@ -16,6 +18,7 @@ import com.kniazkov.war.core.view.OwnStackView;
 import com.kniazkov.war.core.view.OwnUnitView;
 import com.kniazkov.war.core.view.RuinsInspectionView;
 import com.kniazkov.war.core.view.StackInspectionView;
+import com.kniazkov.war.core.view.StackMarker;
 import com.kniazkov.war.core.view.TaxView;
 import com.kniazkov.war.core.view.library.LibraryView;
 import com.kniazkov.war.engine.state.Bags;
@@ -54,6 +57,26 @@ public final class PositionInspection implements Inspection {
         bags = world.bags();
         taxes = castles.taxes(observer);
         library = world.library(observer);
+    }
+
+    @Override
+    public Side observer() {
+        return observer;
+    }
+
+    @Override
+    public WorldMap map() {
+        return world.map();
+    }
+
+    @Override
+    public Optional<Owner> ownerAt(Cell cell) {
+        return troops.ownerAt(cell);
+    }
+
+    @Override
+    public List<StackMarker> stackMarkers() {
+        return world.snapshot().deployment().stackMarkers();
     }
 
     @Override
@@ -139,8 +162,23 @@ public final class PositionInspection implements Inspection {
     }
 
     @Override
+    public List<Cell> bagCells() {
+        return world.sites().bagCells();
+    }
+
+    @Override
     public BagInspectionView bag(Cell cell) {
         return bags.inspect(observer, cell);
+    }
+
+    @Override
+    public Optional<LibraryView> library() {
+        return library;
+    }
+
+    @Override
+    public List<Cell> guardedRuinsCells() {
+        return world.sites().guardedRuinsCells();
     }
 
     @Override

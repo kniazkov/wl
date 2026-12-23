@@ -5,10 +5,9 @@ import com.kniazkov.war.core.map.WorldMap;
 import com.kniazkov.war.core.side.Owner;
 import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.core.stack.UnitStack;
-import com.kniazkov.war.core.unit.Unit;
 import com.kniazkov.war.core.unit.UnitId;
+import com.kniazkov.war.core.view.StackMarker;
 import com.kniazkov.war.engine.state.castle.CastleState;
-import com.kniazkov.war.rules.stack.StackOrder;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -29,6 +28,7 @@ public final class Deployment {
     private final PagedIndex<UnitId, Cell> locations;
     private final Ownership ownership;
     private final Map<Side, List<Cell>> enemyStackCells = new ConcurrentHashMap<>();
+    private List<StackMarker> stackMarkers;
 
     private Deployment(PagedIndex<Cell, UnitStack> stacks, PagedIndex<UnitId, Cell> locations, Ownership ownership) {
         this.stacks = stacks;
@@ -79,6 +79,17 @@ public final class Deployment {
      */
     public List<Cell> enemyStackCells(Side observer) {
         return enemyStackCells.computeIfAbsent(observer, ownership::enemyStackCells);
+    }
+
+    /** {@return общие для всех сторон отметки полевых стеков и гарнизонов в порядке обхода карты} */
+    public synchronized List<StackMarker> stackMarkers() {
+        if (stackMarkers == null) {
+            stackMarkers = stacks.entries()
+                    .sorted(Map.Entry.comparingByKey(Cell.ROW_ORDER))
+                    .map(entry -> ownership.marker(entry.getKey(), entry.getValue()))
+                    .toList();
+        }
+        return stackMarkers;
     }
 
     Optional<Owner> ownerAt(StackSite site) {
@@ -181,7 +192,7 @@ public final class Deployment {
         }
         Cell origin = site.orElseThrow();
         UnitStack current = at(origin).orElseThrow();
-        UnitStack sorted = ordered(current.members(), units);
+        UnitStack sorted = units.orderedStack(current.members());
         if (sorted.equals(current)) {
             return this;
         }
@@ -194,7 +205,7 @@ public final class Deployment {
             Cell cell = entry.getKey();
             StackSite site = StackSite.at(map, cell);
             UnitStack stack = entry.getValue();
-            if (!site.origin().equals(cell) || !ordered(stack.members(), snapshot.units()).equals(stack)) {
+            if (!site.origin().equals(cell) || !snapshot.units().orderedStack(stack.members()).equals(stack)) {
                 throw new IllegalArgumentException("Неверное размещение или порядок стека " + cell);
             }
             site.checkStack(stack, ownership, snapshot.units());
@@ -209,21 +220,9 @@ public final class Deployment {
     private UnitStack merge(StackSite site, List<UnitId> arrivals, WorldSnapshot snapshot) {
         Stream<UnitId> present = at(site.origin()).stream().flatMap(stack -> stack.members().stream());
         List<UnitId> members = Stream.concat(present, arrivals.stream()).toList();
-        UnitStack stack = ordered(members, snapshot.units());
+        UnitStack stack = snapshot.units().orderedStack(members);
         site.checkStack(stack, ownership, snapshot.units());
         return stack;
-    }
-
-    private static UnitStack ordered(List<UnitId> members, UnitRegistry units) {
-        List<Unit> sorted = members.stream()
-                .map(units::require)
-                .sorted(StackOrder.INSTANCE)
-                .toList();
-        Owner owner = sorted.getFirst().owner();
-        if (sorted.stream().anyMatch(unit -> unit.owner() != owner)) {
-            throw new IllegalArgumentException("Нельзя объединять воинов разных владельцев");
-        }
-        return new UnitStack(owner, sorted.stream().map(Unit::id).toList());
     }
 
     private PagedIndex<Cell, UnitStack> leaving(Cell origin, Set<UnitId> members) {

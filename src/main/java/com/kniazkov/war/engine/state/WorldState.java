@@ -27,6 +27,7 @@ public final class WorldState {
     private final WorldMap map;
     private final WorldSnapshot snapshot;
     private final Optional<LibraryView> library;
+    private final ExplorationSites sites;
 
     /**
      * Создаёт позицию без замков и руин.
@@ -61,14 +62,14 @@ public final class WorldState {
     private WorldState(WorldMap map, WorldSnapshot snapshot) {
         this.map = Objects.requireNonNull(map, "map");
         this.snapshot = Objects.requireNonNull(snapshot, "snapshot");
+        sites = new ExplorationSites(map, snapshot);
         library = snapshot.libraryAccess().isEmpty() ? Optional.empty() : Optional.of(new Library(map, snapshot));
     }
 
     /**
-     * Восстанавливает позицию на карте той же партии, включая содержимое мешков.
+     * {@return восстановленная позиция на карте той же партии, включая содержимое мешков}
      * @param map карта партии
      * @param snapshot сохранённые данные позиции
-     * @return восстановленная позиция
      * @throws NullPointerException если отсутствует карта или снимок
      * @throws IndexOutOfBoundsException если координаты в снимке выходят за границы карты
      * @throws IllegalArgumentException если снимок противоречит карте, правилам или счётчику воинов
@@ -91,6 +92,11 @@ public final class WorldState {
     /** {@return неизменяемый снимок для сохранения вместе с картой партии} */
     public WorldSnapshot snapshot() {
         return snapshot;
+    }
+
+    /** {@return общие для всех наблюдателей места мешков и охраняемых руин} */
+    public ExplorationSites sites() {
+        return sites;
     }
 
     /**
@@ -136,10 +142,9 @@ public final class WorldState {
     }
 
     /**
-     * Записывает рассчитанный остаток очков движения одного воина.
+     * {@return позиция с обновлённым остатком очков движения одного воина}
      * @param id номер воина
      * @param points остаток очков движения
-     * @return позиция с обновлённым остатком
      * @throws IllegalArgumentException если воина нет в позиции или остаток недопустим
      */
     public WorldState withRemainingMovement(UnitId id, int points) {
@@ -147,10 +152,9 @@ public final class WorldState {
     }
 
     /**
-     * Учитывает посещение храма одним воином независимо от способа появления на клетке.
+     * {@return позиция после благословения воина независимо от способа появления на клетке храма}
      * @param id номер воина
      * @param cell клетка храма
-     * @return позиция после благословения
      * @throws IllegalArgumentException если воина нет в позиции или на клетке нет храма
      */
     public WorldState withTempleVisited(UnitId id, Cell cell) {
@@ -159,10 +163,9 @@ public final class WorldState {
     }
 
     /**
-     * Записывает состав бонусов одного рыцаря после операции с его вещами.
+     * {@return позиция с обновлённым списком бонусов одного рыцаря}
      * @param id номер рыцаря
      * @param bonuses полный список его бонусов
-     * @return позиция с обновлённым списком
      * @throws IllegalArgumentException если воина нет в позиции или бонусы назначены обычному воину
      */
     public WorldState withBonuses(UnitId id, List<Bonus> bonuses) {
@@ -226,9 +229,8 @@ public final class WorldState {
     }
 
     /**
-     * Проверяет состояние руин независимо от того, какая сторона их взяла.
+     * {@return истина, если защитник уже побеждён любой из сторон}
      * @param cell клетка руин
-     * @return истина, если защитник уже побеждён
      * @throws IllegalArgumentException если на клетке нет руин
      */
     public boolean ruinsTaken(Cell cell) {

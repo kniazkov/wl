@@ -2,10 +2,13 @@ package com.kniazkov.war.engine.state;
 
 import com.kniazkov.war.core.side.Owner;
 import com.kniazkov.war.core.side.Side;
+import com.kniazkov.war.core.stack.UnitStack;
 import com.kniazkov.war.core.unit.Unit;
 import com.kniazkov.war.core.unit.UnitId;
 import com.kniazkov.war.core.unit.UnitType;
+import com.kniazkov.war.rules.stack.StackOrder;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.UnaryOperator;
@@ -41,6 +44,15 @@ public final class UnitRegistry {
 
     Unit require(UnitId id) {
         return find(id).orElseThrow(() -> new IllegalArgumentException("В позиции нет воина " + id));
+    }
+
+    UnitStack orderedStack(List<UnitId> members) {
+        List<Unit> sorted = members.stream().map(this::require).sorted(StackOrder.INSTANCE).toList();
+        Owner owner = sorted.getFirst().owner();
+        if (sorted.stream().anyMatch(unit -> unit.owner() != owner)) {
+            throw new IllegalArgumentException("Нельзя объединять воинов разных владельцев");
+        }
+        return new UnitStack(owner, sorted.stream().map(Unit::id).toList());
     }
 
     /** {@return воины в порядке выдачи номеров, независимо от размещения по страницам} */
