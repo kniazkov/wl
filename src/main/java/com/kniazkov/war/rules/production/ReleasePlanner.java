@@ -1,10 +1,14 @@
 package com.kniazkov.war.rules.production;
 
+import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.production.PlannedRelease;
 import com.kniazkov.war.core.production.ReleaseRequest;
+import com.kniazkov.war.core.side.Side;
+import com.kniazkov.war.core.unit.UnitType;
 import com.kniazkov.war.core.view.ReleaseView;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Общий расчёт размещения для перехода между раундами, предупреждений и прогноза ИИ.
@@ -23,4 +27,16 @@ public interface ReleasePlanner {
      * @throws IllegalArgumentException если повторяется замок, неверно указан его ключ или владелец
      */
     List<PlannedRelease> plan(ReleaseView view, Collection<ReleaseRequest> requests);
+
+    /**
+     * Ищет места для всей группы в одном замке и вокруг него в заданном порядке.
+     * Занятые в ходе проверки места учитываются только внутри этого вызова.
+     * @param view размещение до прихода группы
+     * @param side владелец замка
+     * @param castle верхняя левая клетка замка
+     * @param group типы прибывающих воинов в порядке размещения
+     * @return по одной клетке на воина или пустой результат, если не поместился хотя бы один
+     * @throws IllegalArgumentException если замок не принадлежит стороне или список пуст
+     */
+    Optional<List<Cell>> planGroup(ReleaseView view, Side side, Cell castle, List<UnitType> group);
 }

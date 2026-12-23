@@ -3,7 +3,7 @@ package com.kniazkov.war.rules.production;
 import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.map.MapObject;
 import com.kniazkov.war.core.map.WorldMap;
-import com.kniazkov.war.core.production.ReleaseRequest;
+import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.core.stack.UnitStack;
 import com.kniazkov.war.core.unit.UnitType;
 import com.kniazkov.war.rules.movement.MovementProfile;
@@ -16,15 +16,15 @@ import java.util.Optional;
  */
 final class ReleaseSearch {
     private final ReleaseOccupancy occupied;
-    private final ReleaseRequest request;
+    private final Side side;
     private final WorldMap map;
     private final MovementProfile profile;
 
-    ReleaseSearch(ReleaseOccupancy occupied, ReleaseRequest request) {
+    ReleaseSearch(ReleaseOccupancy occupied, Side side, UnitType type) {
         this.occupied = occupied;
-        this.request = request;
+        this.side = side;
         map = occupied.map();
-        profile = profileOf(request.type());
+        profile = profileOf(type);
     }
 
     Optional<Cell> find(MapObject castle) {
@@ -58,7 +58,7 @@ final class ReleaseSearch {
     }
 
     private boolean passable(Cell cell) {
-        if (profile.entryCost(map, cell).isEmpty() || !occupied.openTo(cell, request.side())) {
+        if (profile.entryCost(map, cell).isEmpty() || !occupied.openTo(cell, side)) {
             return false;
         }
         return map.objectAt(cell).filter(object -> object.type() == MapObject.Type.RUINS).isEmpty()

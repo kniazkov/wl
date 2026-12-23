@@ -8,9 +8,12 @@ import com.kniazkov.war.core.turn.ProductionNotice;
 import com.kniazkov.war.core.turn.TurnPhase;
 import com.kniazkov.war.core.turn.TurnState;
 import com.kniazkov.war.core.unit.UnitId;
+import com.kniazkov.war.engine.recruitment.RecruitmentPlan;
 import com.kniazkov.war.engine.state.WorldState;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.stream.Stream;
 
 /**
@@ -18,10 +21,21 @@ import java.util.stream.Stream;
  *
  * @param production незакрытые предупреждения, затем сообщения о сорванных заказах
  * @param losses потери человека для одной общей сводки
+ * @param recruitment план, по которому ждём ответа стороны или показываем прибывших
  */
-public record RoundMessages(List<ProductionNotice> production, List<PayrollLoss> losses) {
+public record RoundMessages(List<ProductionNotice> production, List<PayrollLoss> losses,
+                            Optional<RecruitmentPlan> recruitment) {
     /** Нет обязательных сообщений начала раунда. */
     public static final RoundMessages EMPTY = new RoundMessages(List.of(), List.of());
+
+    /**
+     * Собирает сообщения до начала найма.
+     * @param production незакрытые сообщения замков
+     * @param losses потери при выплате жалования
+     */
+    public RoundMessages(List<ProductionNotice> production, List<PayrollLoss> losses) {
+        this(production, losses, Optional.empty());
+    }
 
     /**
      * Копирует обе очереди и проверяет порядок.
@@ -30,6 +44,10 @@ public record RoundMessages(List<ProductionNotice> production, List<PayrollLoss>
     public RoundMessages {
         production = List.copyOf(production);
         losses = List.copyOf(losses);
+        Objects.requireNonNull(recruitment, "recruitment");
+        if (recruitment.isPresent() && (!production.isEmpty() || !losses.isEmpty())) {
+            throw new IllegalArgumentException("До закрытия сообщений о выпуске и потерях наём невозможен");
+        }
         if (!production.isEmpty() && !losses.isEmpty()) {
             throw new IllegalArgumentException("До закрытия сообщений замков выплаты ещё не начались");
         }
@@ -70,6 +88,11 @@ public record RoundMessages(List<ProductionNotice> production, List<PayrollLoss>
     }
 
     void validate(TurnState turn, Side human) {
+        boolean hiring = turn.phase() == TurnPhase.RECRUITMENT_DECISION
+                || turn.phase() == TurnPhase.RECRUITMENT_ARRIVALS;
+        if (hiring != recruitment.isPresent()) {
+            throw new IllegalArgumentException("План найма не соответствует этапу");
+        }
         boolean hasNotices = !production.isEmpty();
         if (hasNotices != (turn.phase() == TurnPhase.PRODUCTION_NOTICE)
                 || production.stream().anyMatch(n -> n.request().side() != human)) {

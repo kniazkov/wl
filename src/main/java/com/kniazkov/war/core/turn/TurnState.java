@@ -22,7 +22,11 @@ public record TurnState(int round, TurnPhase phase, Optional<Side> side) {
     public TurnState {
         Objects.requireNonNull(phase, "phase");
         Objects.requireNonNull(side, "side");
-        if (round < 1 || phase == TurnPhase.RECRUITMENT && round < FIRST_RECRUITMENT_ROUND) {
+        boolean recruitment = switch (phase) {
+            case RECRUITMENT, RECRUITMENT_DECISION, RECRUITMENT_ARRIVALS -> true;
+            default -> false;
+        };
+        if (round < 1 || recruitment && round < FIRST_RECRUITMENT_ROUND) {
             throw new IllegalArgumentException("Недопустимый раунд " + round + " для этапа " + phase);
         }
         if (phase.bySide() != side.isPresent()) {

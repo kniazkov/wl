@@ -8,8 +8,10 @@ import com.kniazkov.war.core.turn.TurnPhase;
 import com.kniazkov.war.core.turn.TurnState;
 import com.kniazkov.war.core.unit.UnitType;
 import com.kniazkov.war.engine.random.GameRandom;
+import com.kniazkov.war.engine.recruitment.RecruitmentState;
 import com.kniazkov.war.engine.state.WorldState;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Неизменяемая партия во время раунда. Действие возвращает новую позицию вместе с местом продолжения.
@@ -37,7 +39,9 @@ public final class GameState {
             throw new IllegalArgumentException("У человека нет стартового замка");
         }
         TurnState first = new TurnOrder(world.snapshot(), human).first(1, TurnPhase.PAYROLL);
-        var initial = new GameSnapshot(world.snapshot(), first, human, RoundMessages.EMPTY, GameRandom.initial(seed));
+        var dates = GameRandom.initial(seed).forRecruitment(source -> Recruitment.initial(world, source));
+        var initial = new GameSnapshot(world.snapshot(), first, human, RoundMessages.EMPTY,
+                dates.random(), dates.value());
         return new GameState(world, initial);
     }
 
@@ -50,6 +54,8 @@ public final class GameState {
     public static GameState restore(WorldMap map, GameSnapshot snapshot) {
         WorldState restored = WorldState.restore(map, snapshot.world());
         snapshot.messages().validateContents(restored, snapshot.human());
+        snapshot.messages().recruitment().ifPresent(plan -> plan.validate(restored,
+                snapshot.turn().side().orElseThrow(), snapshot.turn().phase() == TurnPhase.RECRUITMENT_ARRIVALS));
         return new GameState(restored, snapshot);
     }
 
@@ -157,13 +163,11 @@ public final class GameState {
     }
 
     /**
-     * Завершает проверку найма без изменения позиции, например при отсутствии предложения.
-     * @param side сторона, для которой завершена проверка
-     * @return партия перед проверкой следующего цвета или первым ходом
+     * Открывает операции найма для данной позиции.
+     * @return проверка срока, решение стороны и закрытие сообщения о прибытии
      */
-    public GameState finishRecruitment(Side side) {
-        require(TurnPhase.RECRUITMENT, side);
-        return advance(TurnPhase.ORDERS);
+    public Recruitment recruitment() {
+        return new Recruitment(this);
     }
 
     /**
@@ -201,11 +205,16 @@ public final class GameState {
     }
 
     private GameState transition(WorldState updated, TurnState next, RoundMessages messages, GameRandom random) {
-        var saved = new GameSnapshot(updated.snapshot(), next, snapshot.human(), messages, random);
+        return transition(updated, next, messages, random, snapshot.recruitment());
+    }
+
+    GameState transition(WorldState updated, TurnState next, RoundMessages messages, GameRandom random,
+                         Map<Side, RecruitmentState> recruitment) {
+        var saved = new GameSnapshot(updated.snapshot(), next, snapshot.human(), messages, random, recruitment);
         return new GameState(updated, saved);
     }
 
-    private void require(TurnPhase phase, Side side) {
+    void require(TurnPhase phase, Side side) {
         require(phase);
         if (turn().side().orElseThrow() != side) {
             throw new IllegalStateException("Действие другой стороны на этапе " + turn());
