@@ -148,7 +148,14 @@ public final class Troops {
 
     private WorldState arrival(Deployment placed, MovementOrders next, Set<UnitId> members, Cell cell) {
         WorldState result = state.withTroops(placed, next);
-        if (state.map().objectAt(cell).filter(object -> object.type() == MapObject.Type.TEMPLE).isPresent()) {
+        Optional<MapObject.Type> site = state.map().objectAt(cell).map(MapObject::type);
+        if (site.isEmpty()) {
+            return result;
+        }
+        if (site.orElseThrow() == MapObject.Type.LIBRARY) {
+            return result.withSnapshot(result.snapshot().afterLibraryVisit(cell));
+        }
+        if (site.orElseThrow() == MapObject.Type.TEMPLE) {
             for (UnitId id : members) {
                 result = result.withTempleVisited(id, cell);
             }

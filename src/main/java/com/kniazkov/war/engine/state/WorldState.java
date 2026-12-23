@@ -11,6 +11,7 @@ import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.core.unit.Unit;
 import com.kniazkov.war.core.unit.UnitId;
 import com.kniazkov.war.core.unit.UnitType;
+import com.kniazkov.war.core.view.library.LibraryView;
 import com.kniazkov.war.engine.state.castle.CastleState;
 import java.util.List;
 import java.util.Map;
@@ -20,15 +21,16 @@ import java.util.Optional;
 /**
  * Состояние партии в одной позиции. Доступно ядру, у всех версий одна и та же карта.
  * Переход к следующей позиции сохраняет прежний снимок для независимых расчётов.
+ * Обращение по клетке за пределами карты приводит к {@link IndexOutOfBoundsException}.
  */
 public final class WorldState {
     private final WorldMap map;
     private final WorldSnapshot snapshot;
+    private final Optional<LibraryView> library;
 
     /**
-     * Создаёт позицию на карте без замков и руин.
-     *
-     * @param map общая карта партии
+     * Создаёт позицию без замков и руин.
+     * @param map карта партии
      * @throws IllegalArgumentException если на карте есть замки или руины
      */
     public WorldState(WorldMap map) {
@@ -36,9 +38,8 @@ public final class WorldState {
     }
 
     /**
-     * Создаёт позицию на карте без руин.
-     *
-     * @param map общая карта партии
+     * Создаёт позицию с замками, без руин.
+     * @param map карта партии
      * @param castles начальные состояния по верхним левым клеткам всех замков
      * @throws IllegalArgumentException если на карте есть руины или неверно заданы замки
      */
@@ -61,6 +62,7 @@ public final class WorldState {
     private WorldState(WorldMap map, WorldSnapshot snapshot) {
         this.map = Objects.requireNonNull(map, "map");
         this.snapshot = Objects.requireNonNull(snapshot, "snapshot");
+        library = snapshot.libraryAccess().isEmpty() ? Optional.empty() : Optional.of(new Library(map, snapshot));
     }
 
     /**
@@ -74,9 +76,8 @@ public final class WorldState {
      * @throws IllegalArgumentException если снимок противоречит карте, правилам или счётчику воинов
      */
     public static WorldState restore(WorldMap map, WorldSnapshot snapshot) {
-        WorldState state = new WorldState(map, snapshot);
         snapshot.validate(map);
-        return state;
+        return new WorldState(map, snapshot);
     }
 
     /** {@return общедоступная география партии} */
@@ -92,6 +93,14 @@ public final class WorldState {
     /** {@return неизменяемый снимок для сохранения вместе с картой партии} */
     public WorldSnapshot snapshot() {
         return snapshot;
+    }
+
+    /**
+     * {@return общий справочник позиции или пустой результат до первого посещения библиотеки рыцарем стороны}
+     * @param side сторона наблюдателя
+     */
+    public Optional<LibraryView> library(Side side) {
+        return snapshot.libraryAccess().contains(side) ? library : Optional.empty();
     }
 
     /**
@@ -123,10 +132,8 @@ public final class WorldState {
     }
 
     /**
-     * Находит воина по номеру в этой позиции. В другой позиции поиск выполняется заново.
-     *
+     * {@return воин в данной позиции или пустой результат, если воина нет}
      * @param id постоянный номер воина
-     * @return состояние воина или пустой результат, если его нет в позиции
      */
     public Optional<Unit> unit(UnitId id) {
         return snapshot.units().find(id);
@@ -150,13 +157,11 @@ public final class WorldState {
      * @param id номер воина
      * @param cell клетка храма
      * @return позиция после благословения
-     * @throws IndexOutOfBoundsException если клетка вне карты
      * @throws IllegalArgumentException если воина нет в позиции или на клетке нет храма
      */
     public WorldState withTempleVisited(UnitId id, Cell cell) {
         Cell temple = WorldSnapshot.objectId(map, cell, MapObject.Type.TEMPLE);
-        UnitRegistry updated = snapshot.units().update(id, unit -> unit.withTempleVisited(temple));
-        return withSnapshot(snapshot.reordered(id, updated));
+        return withSnapshot(snapshot.updateAndReorder(id, unit -> unit.withTempleVisited(temple)));
     }
 
     /**
@@ -168,8 +173,7 @@ public final class WorldState {
      * @throws IllegalArgumentException если воина нет в позиции или бонусы назначены обычному воину
      */
     public WorldState withBonuses(UnitId id, List<Bonus> bonuses) {
-        UnitRegistry updated = snapshot.units().update(id, unit -> unit.withBonuses(bonuses));
-        return withSnapshot(snapshot.reordered(id, updated));
+        return withSnapshot(snapshot.updateAndReorder(id, unit -> unit.withBonuses(bonuses)));
     }
 
     /**
@@ -204,15 +208,14 @@ public final class WorldState {
      */
     public WorldState withCastleOwner(Cell cell, Side side) {
         Cell origin = WorldSnapshot.objectId(map, cell, MapObject.Type.CASTLE);
-        Deployment current = snapshot.deployment();
-        return withTroops(current.withCastle(origin, current.castle(origin).capturedBy(side)), snapshot.orders());
+        return withSnapshot(snapshot.withCastleOwner(origin, side));
     }
 
     WorldState withTroops(Deployment deployment, MovementOrders orders) {
         return withSnapshot(snapshot.withUnits(snapshot.units(), deployment, orders));
     }
 
-    private WorldState withSnapshot(WorldSnapshot next) {
+    WorldState withSnapshot(WorldSnapshot next) {
         return snapshot == next ? this : new WorldState(map, next);
     }
 
@@ -226,7 +229,6 @@ public final class WorldState {
      *
      * @param cell клетка руин
      * @return истина, если защитник уже побеждён
-     * @throws IndexOutOfBoundsException если клетка вне карты
      * @throws IllegalArgumentException если на клетке нет руин
      */
     public boolean ruinsTaken(Cell cell) {
@@ -238,12 +240,10 @@ public final class WorldState {
      *
      * @param cell клетка взятых руин
      * @return новая позиция после победы
-     * @throws IndexOutOfBoundsException если клетка вне карты
      * @throws IllegalArgumentException если на клетке нет руин
      * @throws IllegalStateException если руины уже взяты
      */
     public WorldState withRuinsTaken(Cell cell) {
-        Cell id = WorldSnapshot.objectId(map, cell, MapObject.Type.RUINS);
-        return withSnapshot(snapshot.withRuinsTaken(id));
+        return withSnapshot(snapshot.withRuinsTaken(WorldSnapshot.objectId(map, cell, MapObject.Type.RUINS)));
     }
 }

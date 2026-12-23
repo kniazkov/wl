@@ -1,8 +1,11 @@
 package com.kniazkov.war.core.setup.castle;
 
+import com.kniazkov.war.core.bonus.Bonus;
 import com.kniazkov.war.core.unit.UnitType;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -11,17 +14,35 @@ import java.util.Set;
  *
  * @param tax налог в золотых за раунд
  * @param products доступные типы войск в порядке строя, включая корабль для приморского замка
+ * @param initialArtifact исходный артефакт нейтрального замка для справочника или пустое значение
  */
-public record CastleSpec(int tax, List<UnitType> products) {
+public record CastleSpec(int tax, List<UnitType> products, Optional<Bonus> initialArtifact) {
+    private static final Set<Bonus> ARTIFACTS = Set.of(Bonus.COMMAND_1, Bonus.COMMAND_2,
+            Bonus.DEFENSE_1, Bonus.DEFENSE_2, Bonus.DEFENSE_3);
+
+    /**
+     * Создаёт описание замка без исходного артефакта.
+     *
+     * @param tax налог в золотых за раунд
+     * @param products доступные типы войск
+     */
+    public CastleSpec(int tax, List<UnitType> products) {
+        this(tax, products, Optional.empty());
+    }
+
     /**
      * Проверяет местные ограничения. Судоходность и распределение типов по карте проверяет генератор.
      *
-     * @throws IllegalArgumentException если налог или список не соответствуют правилам замка
-     * @throws NullPointerException если отсутствует список или один из типов
+     * @throws IllegalArgumentException если налог, артефакт или список не соответствуют правилам замка
+     * @throws NullPointerException если отсутствует обязательное поле или один из типов
      */
     public CastleSpec {
         if (tax < 30 || tax > 40) {
             throw new IllegalArgumentException("Недопустимый налог замка " + tax);
+        }
+        Objects.requireNonNull(initialArtifact, "initialArtifact");
+        if (initialArtifact.isPresent() && !ARTIFACTS.contains(initialArtifact.orElseThrow())) {
+            throw new IllegalArgumentException("Недопустимый начальный артефакт замка");
         }
         products = List.copyOf(products);
         if (products.isEmpty() || products.size() > 4 || Set.copyOf(products).size() != products.size()) {

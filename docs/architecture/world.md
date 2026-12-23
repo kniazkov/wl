@@ -85,6 +85,7 @@ Cell forest = new Cell(7, 9);
 Cell river = new Cell(8, 9);
 Cell ruins = new Cell(15, 9);
 Cell temple = new Cell(4, 12);
+Cell librarySite = new Cell(6, 14);
 WorldMap map = new WorldMapBuilder(64)
         .terrain(forest, Terrain.FOREST).road(forest)
         .terrain(river, Terrain.RIVER).bridge(river)
@@ -92,6 +93,7 @@ WorldMap map = new WorldMapBuilder(64)
         .place(new MapObject(MapObject.Type.CASTLE, new Cell(10, 8)))
         .place(new MapObject(MapObject.Type.RUINS, ruins))
         .place(new MapObject(MapObject.Type.TEMPLE, temple))
+        .place(new MapObject(MapObject.Type.LIBRARY, librarySite))
         .build();
 Terrain terrain = map.terrain(forest);
 ```
@@ -343,6 +345,60 @@ boolean untouched = before.snapshot().nextUnitId().equals(after.snapshot().nextU
 [доступ стороны к справочнику](../game-design/libraries.md#доступ-разных-сторон).
 [Мешок на клетке](../game-design/visibility.md#артефакты-и-руины) учитывается отдельно и не меняет награду.
 
+## Библиотеки и справочник
+
+В начале партии множество `WorldSnapshot.libraryAccess()` пусто. Когда рыцарь впервые оказывается
+в любой библиотеке, ядро добавляет его сторону в неизменяемое множество `Set<Side>` нового снимка.
+Доступ открывается на самом шаге, даже если маршрут продолжается. То же правило действует при
+[размещении без шага](../game-design/turns.md#появление-на-клетке-без-шага). Назначение маршрута
+и проход отряда без рыцаря доступа не дают. У самих библиотек нет изменяемого состояния.
+
+Ядро запрашивает `WorldState.library(side)` для конкретной стороны и передаёт игроку или ИИ только
+доступный ему [LibraryView](../../src/main/java/com/kniazkov/war/core/view/library/LibraryView.java).
+До первого посещения метод возвращает пустой результат. Все читатели одной позиции получают
+[один экземпляр справочника](../../src/main/java/com/kniazkov/war/engine/state/Library.java).
+Он берёт [исходные сведения](../game-design/libraries.md#сведения-в-справочнике) из описаний объектов.
+Налог и текущее содержимое мешков через этот интерфейс узнать нельзя.
+
+| Запрос | Когда есть запись | Что в ней хранится |
+| --- | --- | --- |
+| `ruins(cell)` | Пока руины охраняются | `RuinsEntry` с защитником и наградой из `RuinsSpec`. |
+| `castle(cell)` | Пока замок нейтрален, по любой из четырёх клеток | `CastleEntry` с исходным артефактом из `CastleSpec.initialArtifact()` или отметкой о его отсутствии. |
+
+В стартовых замках артефактов нет. Для нейтрального замка допустим один из
+[пяти бонусов](../game-design/bonuses.md#бонусы-в-нейтральных-замках) или пустое значение.
+Если запись есть, а `artifact()` пуст, в [окне гарнизона](../game-design/visibility.md#нейтральный-замок)
+показываем прочерк. Если сама запись недоступна, скрываем и значок книги, и подпись.
+
+В отдельной ветви из позиции `before` красный рыцарь проходит через библиотеку и выбывает.
+После восстановления снимка туда же попадает синий рыцарь.
+
+```java
+UnitIdAllocation visitor = before.troops().add(catalog.knight(), Side.RED, new Cell(5, 14));
+WorldState enRoute = visitor.state().troops().assign(Side.RED, Set.of(visitor.id()),
+        List.of(librarySite, new Cell(7, 14)));
+WorldState visiting = enRoute.troops().recordStep(Side.RED, visitor.id());
+LibraryView book = visiting.library(Side.RED).orElseThrow();
+RuinsEntry report = book.ruins(ruins).orElseThrow();
+CastleEntry westernEntry = book.castle(clicked).orElseThrow();
+WorldState left = visiting.troops().recordStep(Side.RED, visitor.id()).removeUnit(visitor.id());
+WorldState restored = WorldState.restore(map, left.snapshot());
+UnitIdAllocation blueVisitor = restored.troops().add(catalog.knight(), Side.BLUE, librarySite);
+WorldState readers = blueVisitor.state();
+boolean sameBook = readers.library(Side.RED).orElseThrow() == readers.library(Side.BLUE).orElseThrow();
+WorldState changed = readers.withRuinsTaken(ruins).withCastleOwner(id, Side.BLUE);
+LibraryView updatedBook = changed.library(Side.RED).orElseThrow();
+```
+
+В позиции `enRoute` справочник ещё закрыт. В `visiting` только красные знают про демона,
+награду в три демона и отсутствие исходного артефакта на западе. В `restored` красные
+[сохраняют доступ](../game-design/libraries.md#доступ-разных-сторон). В `readers` обе стороны
+читают один справочник, поэтому `sameBook` равно `true`. После взятия руин и захвата замка
+оба запроса к `updatedBook` возвращают пустой результат. В прежней позиции записи по-прежнему доступны.
+
+При восстановлении ядро отклоняет снимок, если на карте нет библиотек, а множество читателей
+непусто, либо если в библиотеке стоит рыцарь стороны без доступа.
+
 ## Постоянные номера воинов
 
 [UnitId](../../src/main/java/com/kniazkov/war/core/unit/UnitId.java) хранит положительное число типа `long`.
@@ -370,7 +426,7 @@ UnitIdAllocation third = resumed.addUnit(spearman, Side.RED);
 
 В примере выданы номера 1, 2 и 3. [WorldSnapshot](../../src/main/java/com/kniazkov/war/engine/state/WorldSnapshot.java)
 содержит версию правил, следующий свободный номер, описания и отметки взятия руин, реестр воинов,
-их размещение, полные состояния замков и очередь заданий.
+их размещение, полные состояния замков, очередь заданий и множество сторон с доступом к справочнику.
 Воин № 2 выбыл до сохранения. После восстановления следующим остаётся № 3. Подсчёт по выжившим дал бы повторный номер.
 
 Снимок передаётся в составе [сохранения партии](../game-design/turns.md#незавершённые-действия).
@@ -560,7 +616,7 @@ List<MoveOrder> redOrders = position.orders().queue(Side.RED);
 
 | Объект | Что в нём хранится |
 | --- | --- |
-| [CastleSpec](../../src/main/java/com/kniazkov/war/core/setup/castle/CastleSpec.java) | Налог от 30 до 40 золотых и [список производства](../game-design/production-lists.md#ограничения-на-список) в порядке строя. Все позиции используют одно описание замка. |
+| [CastleSpec](../../src/main/java/com/kniazkov/war/core/setup/castle/CastleSpec.java) | Налог от 30 до 40 золотых, исходный артефакт при наличии и [список производства](../game-design/production-lists.md#ограничения-на-список) в порядке строя. Все позиции используют одно описание замка. |
 | [CastleState](../../src/main/java/com/kniazkov/war/engine/state/castle/CastleState.java) | Ссылка на описание, владелец, уровень укреплений, текущий заказ, номера раундов последнего улучшения и последнего шага производства. |
 | [ProductionOrder](../../src/main/java/com/kniazkov/war/core/production/ProductionOrder.java) | Тип воина или корабля, фактически потраченные раунды и остаток до выпуска. Пустое поле `CastleState.order()` означает «Без производства». |
 

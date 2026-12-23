@@ -5,13 +5,17 @@ import com.kniazkov.war.core.map.MapObject;
 import com.kniazkov.war.core.map.WorldMap;
 import com.kniazkov.war.core.rules.GameRules;
 import com.kniazkov.war.core.setup.ruins.RuinsSpec;
+import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.core.unit.Unit;
 import com.kniazkov.war.core.unit.UnitId;
 import com.kniazkov.war.core.unit.UnitType;
 import com.kniazkov.war.engine.state.castle.CastleState;
+import java.util.EnumSet;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
+import java.util.function.UnaryOperator;
 
 /**
  * Неизменяемая часть сохранения с данными позиции. География хранится отдельно.
@@ -23,9 +27,10 @@ import java.util.Set;
  * @param units версии воинов, присутствующих в позиции
  * @param deployment замки, стеки и индексы размещения и владения
  * @param orders действующие задания и их очерёдность
+ * @param libraryAccess стороны, чьи рыцари хотя бы раз вошли в библиотеку за эту партию
  */
 public record WorldSnapshot(GameRules rules, UnitId nextUnitId, RuinsState ruins, UnitRegistry units,
-                            Deployment deployment, MovementOrders orders) {
+                            Deployment deployment, MovementOrders orders, Set<Side> libraryAccess) {
     /**
      * Создаёт снимок по правилам первой версии.
      *
@@ -60,7 +65,22 @@ public record WorldSnapshot(GameRules rules, UnitId nextUnitId, RuinsState ruins
     }
 
     /**
-     * Проверяет наличие всех частей позиции.
+     * Создаёт позицию до первого посещения библиотеки.
+     *
+     * @param rules версия правил партии
+     * @param nextUnitId следующий свободный номер
+     * @param ruins описания и состояние руин
+     * @param units реестр воинов
+     * @param deployment размещение войск и владельцы замков
+     * @param orders действующие задания
+     */
+    public WorldSnapshot(GameRules rules, UnitId nextUnitId, RuinsState ruins, UnitRegistry units,
+                         Deployment deployment, MovementOrders orders) {
+        this(rules, nextUnitId, ruins, units, deployment, orders, Set.of());
+    }
+
+    /**
+     * Проверяет наличие всех частей позиции и фиксирует список читателей.
      *
      * @throws NullPointerException если отсутствует обязательное значение
      */
@@ -71,6 +91,7 @@ public record WorldSnapshot(GameRules rules, UnitId nextUnitId, RuinsState ruins
         Objects.requireNonNull(units, "units");
         Objects.requireNonNull(deployment, "deployment");
         Objects.requireNonNull(orders, "orders");
+        libraryAccess = Set.copyOf(libraryAccess);
     }
 
     /** {@return только отметки о взятии для расчёта проходимости} */
@@ -88,11 +109,16 @@ public record WorldSnapshot(GameRules rules, UnitId nextUnitId, RuinsState ruins
 
     WorldSnapshot afterIssue(UnitRegistry updated) {
         UnitId next = new UnitId(Math.incrementExact(nextUnitId.value()));
-        return new WorldSnapshot(rules, next, ruins, updated, deployment, orders);
+        return new WorldSnapshot(rules, next, ruins, updated, deployment, orders, libraryAccess);
     }
 
     WorldSnapshot withRuinsTaken(Cell id) {
-        return new WorldSnapshot(rules, nextUnitId, ruins.withTaken(id), units, deployment, orders);
+        return new WorldSnapshot(rules, nextUnitId, ruins.withTaken(id), units, deployment, orders, libraryAccess);
+    }
+
+    WorldSnapshot withCastleOwner(Cell origin, Side side) {
+        CastleState captured = deployment.castle(origin).capturedBy(side);
+        return withUnits(units, deployment.withCastle(origin, captured), orders);
     }
 
     WorldSnapshot withRemainingMovement(UnitId id, int points) {
@@ -104,7 +130,8 @@ public record WorldSnapshot(GameRules rules, UnitId nextUnitId, RuinsState ruins
         return withUnits(units.without(id), deployment.remove(id), orders.without(Set.of(id)));
     }
 
-    WorldSnapshot reordered(UnitId id, UnitRegistry updated) {
+    WorldSnapshot updateAndReorder(UnitId id, UnaryOperator<Unit> change) {
+        UnitRegistry updated = units.update(id, change);
         return units == updated ? this : withUnits(updated, deployment.reorder(id, updated), orders);
     }
 
@@ -112,7 +139,32 @@ public record WorldSnapshot(GameRules rules, UnitId nextUnitId, RuinsState ruins
         if (units == updated && deployment == placed && orders == tasks) {
             return this;
         }
-        return new WorldSnapshot(rules, nextUnitId, ruins, updated, placed, tasks);
+        return new WorldSnapshot(rules, nextUnitId, ruins, updated, placed, tasks, libraryAccess);
+    }
+
+    WorldSnapshot afterLibraryVisit(Cell cell) {
+        Optional<Side> reader = newReaderAt(cell);
+        if (reader.isEmpty()) {
+            return this;
+        }
+        var readers = EnumSet.noneOf(Side.class);
+        readers.addAll(libraryAccess);
+        readers.add(reader.orElseThrow());
+        return new WorldSnapshot(rules, nextUnitId, ruins, units, deployment, orders, readers);
+    }
+
+    private Optional<Side> newReaderAt(Cell cell) {
+        var stack = deployment.at(cell);
+        if (stack.isEmpty() || !(stack.orElseThrow().owner() instanceof Side side) || libraryAccess.contains(side)) {
+            return Optional.empty();
+        }
+        UnitType knight = rules.units().knight();
+        for (UnitId id : stack.orElseThrow().members()) {
+            if (units.find(id).orElseThrow().type() == knight) {
+                return Optional.of(side);
+            }
+        }
+        return Optional.empty();
     }
 
     void validate(WorldMap map) {
@@ -120,6 +172,19 @@ public record WorldSnapshot(GameRules rules, UnitId nextUnitId, RuinsState ruins
         units.stream().forEach(unit -> validateUnit(map, unit));
         deployment.validate(map, this);
         orders.validate(map, deployment);
+        validateLibraries(map);
+    }
+
+    private void validateLibraries(WorldMap map) {
+        var libraries = map.objects(MapObject.Type.LIBRARY);
+        if (libraries.isEmpty() && !libraryAccess.isEmpty()) {
+            throw new IllegalArgumentException("Справочник открыт на карте без библиотек");
+        }
+        for (MapObject library : libraries) {
+            if (newReaderAt(library.origin()).isPresent()) {
+                throw new IllegalArgumentException("Рыцарь в библиотеке без доступа к справочнику " + library.origin());
+            }
+        }
     }
 
     private void validateUnit(WorldMap map, Unit unit) {

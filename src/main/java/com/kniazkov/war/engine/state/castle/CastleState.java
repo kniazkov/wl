@@ -48,8 +48,12 @@ public record CastleState(CastleSpec spec, Owner owner, int fortification, int l
      * @param spec данные генератора
      * @param side стартовая сторона
      * @return начальное состояние замка
+     * @throws IllegalArgumentException если в стартовом замке задан артефакт
      */
     public static CastleState starting(CastleSpec spec, Side side) {
+        if (spec.initialArtifact().isPresent()) {
+            throw new IllegalArgumentException("В стартовом замке нет артефакта");
+        }
         return new CastleState(spec, side, 1, 0, Optional.empty(), 0);
     }
 
