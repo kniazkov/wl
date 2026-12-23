@@ -12,31 +12,39 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.stream.Stream;
 
 /**
  * Действующие задания снимка. У каждого участника есть ссылка на один общий приказ своей группы.
- * Воинов без задания в индексе нет. Номер назначения задаёт порядок очереди.
+ * Воинов без задания в индексе нет. Номер назначения задаёт порядок в очереди одной стороны.
  */
 public final class MovementOrders {
     /** Очередь до первого приказа. */
-    public static final MovementOrders EMPTY = new MovementOrders(0, PagedIndex.byUnit(),
+    public static final MovementOrders EMPTY = new MovementOrders(OrderCounters.EMPTY, PagedIndex.byUnit(),
             new SideIndex<>(PagedIndex.bySequence()));
 
-    private final long lastSequence;
+    private static final Comparator<MoveOrder> BY_SIDE_AND_SEQUENCE = Comparator.comparing(MoveOrder::issuer)
+            .thenComparingLong(MoveOrder::sequence);
+
+    private final OrderCounters counters;
     private final PagedIndex<UnitId, MoveOrder> orders;
     private final SideIndex<Long, MoveOrder> bySide;
 
-    private MovementOrders(long lastSequence, PagedIndex<UnitId, MoveOrder> orders, SideIndex<Long, MoveOrder> bySide) {
-        this.lastSequence = lastSequence;
+    private MovementOrders(OrderCounters counters, PagedIndex<UnitId, MoveOrder> orders,
+                           SideIndex<Long, MoveOrder> bySide) {
+        this.counters = counters;
         this.orders = orders;
         this.bySide = bySide;
     }
 
-    /** {@return номер последнего назначения, включая отменённые и завершённые задания} */
-    public long lastSequence() {
-        return lastSequence;
+    /**
+     * Учитывает все назначения стороны, включая отменённые и завершённые задания.
+     * @param side сторона партии
+     * @return последний выданный ей номер или ноль до первого приказа
+     */
+    public long lastSequence(Side side) {
+        return counters.last(side);
     }
 
     /**
@@ -49,9 +57,12 @@ public final class MovementOrders {
         return orders.find(id);
     }
 
-    /** {@return все задания по одному разу в порядке назначения до учёта приоритетов транспорта} */
+    /** {@return все задания по одному разу в порядке ходов сторон, внутри стороны в порядке назначения} */
     public List<MoveOrder> queue() {
-        return inSequence(orders.values());
+        return bySide.groups().values().stream()
+                .flatMap(PagedIndex::values)
+                .sorted(BY_SIDE_AND_SEQUENCE)
+                .toList();
     }
 
     /**
@@ -74,24 +85,20 @@ public final class MovementOrders {
     }
 
     private List<MoveOrder> forMembers(Stream<UnitId> members) {
-        return inSequence(members.flatMap(id -> orderOf(id).stream()));
-    }
-
-    private static List<MoveOrder> inSequence(Stream<MoveOrder> selected) {
-        TreeMap<Long, MoveOrder> sorted = new TreeMap<>();
-        selected.forEach(order -> sorted.put(order.sequence(), order));
-        return List.copyOf(sorted.values());
+        var selected = new TreeSet<>(BY_SIDE_AND_SEQUENCE);
+        members.forEach(id -> orderOf(id).ifPresent(selected::add));
+        return List.copyOf(selected);
     }
 
     MovementOrders assign(Side side, Set<UnitId> members, List<Cell> route, WorldMap map, Deployment deployment) {
-        MoveOrder order = new MoveOrder(Math.incrementExact(lastSequence), side, members, route, 0);
+        OrderCounters next = counters.next(side);
+        MoveOrder order = new MoveOrder(next.last(side), side, members, route, 0);
         validateRoute(order, map, deployment);
-        MovementOrders remaining = without(order.members());
-        return remaining.put(order);
+        return without(order.members()).put(order, next);
     }
 
-    private MovementOrders put(MoveOrder order) {
-        return new MovementOrders(Math.max(lastSequence, order.sequence()), orders.put(order.members(), order),
+    private MovementOrders put(MoveOrder order, OrderCounters updated) {
+        return new MovementOrders(updated, orders.put(order.members(), order),
                 bySide.put(order.issuer(), order.sequence(), order));
     }
 
@@ -114,27 +121,31 @@ public final class MovementOrders {
                 queues = queues.put(retained.issuer(), retained.sequence(), retained);
             }
         }
-        return new MovementOrders(lastSequence, next, queues);
+        return new MovementOrders(counters, next, queues);
     }
 
     MovementOrders afterStep(MoveOrder order) {
         int cursor = order.cursor() + 1;
         if (cursor == order.route().size()) {
-            return new MovementOrders(lastSequence, orders.remove(order.members()),
+            return new MovementOrders(counters, orders.remove(order.members()),
                     bySide.remove(order.issuer(), order.sequence()));
         }
-        return put(new MoveOrder(order.sequence(), order.issuer(), order.members(), order.route(), cursor));
+        var advanced = new MoveOrder(order.sequence(), order.issuer(), order.members(), order.route(), cursor);
+        return put(advanced, counters);
     }
 
     MovementOrders without(Side side, Set<UnitId> ids) {
         if (!bySide.groups().containsKey(side)) {
             return this;
         }
-        return new MovementOrders(lastSequence, orders.remove(ids), bySide.without(side));
+        return new MovementOrders(counters, orders.remove(ids), bySide.without(side));
     }
 
     void validate(WorldMap map, Deployment deployment) {
         for (MoveOrder order : queue()) {
+            if (order.sequence() > lastSequence(order.issuer())) {
+                throw new IllegalArgumentException("Номер приказа превышает счётчик стороны " + order.issuer());
+            }
             validateRoute(order, map, deployment);
         }
     }
@@ -157,11 +168,11 @@ public final class MovementOrders {
     @Override
     public boolean equals(Object other) {
         return this == other || other instanceof MovementOrders that
-                && lastSequence == that.lastSequence && orders.equals(that.orders) && bySide.equals(that.bySide);
+                && counters.equals(that.counters) && orders.equals(that.orders) && bySide.equals(that.bySide);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(lastSequence, orders, bySide);
+        return Objects.hash(counters, orders, bySide);
     }
 }
