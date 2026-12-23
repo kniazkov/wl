@@ -11,12 +11,14 @@ import com.kniazkov.war.core.view.BagInspectionView;
 import com.kniazkov.war.core.view.CastleInspectionView;
 import com.kniazkov.war.core.view.Inspection;
 import com.kniazkov.war.core.view.OrderView;
+import com.kniazkov.war.core.view.OwnCastleView;
 import com.kniazkov.war.core.view.OwnStackView;
 import com.kniazkov.war.core.view.RuinsInspectionView;
 import com.kniazkov.war.core.view.StackInspectionView;
 import com.kniazkov.war.core.view.TaxView;
 import com.kniazkov.war.core.view.library.LibraryView;
 import com.kniazkov.war.engine.state.Bags;
+import com.kniazkov.war.engine.state.Castles;
 import com.kniazkov.war.engine.state.Troops;
 import com.kniazkov.war.engine.state.WorldState;
 import java.util.Collection;
@@ -30,6 +32,7 @@ public final class PositionInspection implements Inspection {
     private final WorldState world;
     private final Side observer;
     private final Troops troops;
+    private final Castles castles;
     private final Bags bags;
     private final TaxView taxes;
     private final Optional<LibraryView> library;
@@ -46,8 +49,9 @@ public final class PositionInspection implements Inspection {
         this.world = Objects.requireNonNull(world, "world");
         this.observer = Objects.requireNonNull(observer, "observer");
         troops = world.troops();
+        castles = world.castles();
         bags = world.bags();
-        taxes = world.castles().taxes(observer);
+        taxes = castles.taxes(observer);
         library = world.library(observer);
     }
 
@@ -57,6 +61,19 @@ public final class PositionInspection implements Inspection {
             ownCastleCells = world.snapshot().deployment().castlesOf(observer);
         }
         return ownCastleCells;
+    }
+
+    @Override
+    public Optional<OwnCastleView> ownCastle(Cell cell) {
+        return castleOrigin(cell).flatMap(origin -> {
+            var castle = castles.at(origin);
+            if (castle.owner() != observer) {
+                return Optional.empty();
+            }
+            var spec = castle.spec();
+            return Optional.of(new OwnCastleView(origin, spec.tax(), castle.fortification(),
+                    spec.products(), castle.order()));
+        });
     }
 
     @Override
@@ -99,10 +116,7 @@ public final class PositionInspection implements Inspection {
 
     @Override
     public Optional<CastleInspectionView> castle(Cell cell) {
-        return world.map().objectAt(cell)
-                .filter(object -> object.type() == MapObject.Type.CASTLE)
-                .map(MapObject::origin)
-                .flatMap(this::inspectCastle);
+        return castleOrigin(cell).flatMap(this::inspectCastle);
     }
 
     @Override
@@ -126,8 +140,14 @@ public final class PositionInspection implements Inspection {
                 .orElse(RuinsInspectionView.UNKNOWN);
     }
 
+    private Optional<Cell> castleOrigin(Cell cell) {
+        return world.map().objectAt(cell)
+                .filter(object -> object.type() == MapObject.Type.CASTLE)
+                .map(MapObject::origin);
+    }
+
     private Optional<CastleInspectionView> inspectCastle(Cell origin) {
-        var castle = world.castles().at(origin);
+        var castle = castles.at(origin);
         if (castle.owner() == observer) {
             return Optional.empty();
         }

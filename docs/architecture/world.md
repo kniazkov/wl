@@ -974,6 +974,33 @@ boolean sharedSpec = taken.spec() == westernSpec;
 Оба экземпляра «Производства» лежат в общем мешке замка в позиции `conquered`.
 В `preparing` замок по-прежнему красный и в нём готовят всадника.
 
+### Осмотр своего замка
+
+[Inspection.ownCastle(cell)](../../src/main/java/com/kniazkov/war/core/view/Inspection.java) проверяет
+владельца в текущей позиции. Подходит любая из четырёх клеток замка, даже если гарнизон пуст.
+На клетке без замка, в нейтральном или чужом замке результат пуст. Для
+[осмотра чужих замков](#осмотр-чужих-замков) служит `castle(cell)`.
+
+[OwnCastleView](../../src/main/java/com/kniazkov/war/core/view/OwnCastleView.java) содержит верхнюю
+левую клетку, налог за раунд, уровень укреплений, неизменяемый список типов войск в порядке карточек
+и текущий заказ. При остановленном производстве `order()` пуст. Для действующего заказа владелец
+видит тип воина, сколько раундов уже потрачено и сколько осталось с учётом применённых бонусов.
+Состав гарнизона и его приказы доступны отдельно через [ownStack(cell)](#осмотр-своего-стека).
+
+```java
+Inspection redOwner = new PositionInspection(preparing, Side.RED);
+OwnCastleView building = redOwner.ownCastle(clicked).orElseThrow();
+OwnCastleView capturedCity = new PositionInspection(conquered, Side.BLUE).ownCastle(id).orElseThrow();
+```
+
+В `building` красные видят тот же заказ `progress`. В `capturedCity` синие видят прежний налог
+в 37 золотых, один уровень укреплений и пустой заказ. В позиции `conquered` красным остались
+только [общедоступные сведения и известный им налог](#кто-знает-налог-замка).
+
+Осмотр доступен в любой фазе, в том числе для фоновых расчётов ИИ во время чужого хода.
+Для смены заказа, остановки производства и улучшения укреплений действуют
+[правила управления замком](#ручное-управление-замком).
+
 ### Кто знает налог замка
 
 Точный [налог за раунд](../game-design/economy.md) хранится в `CastleSpec.tax()` всю партию.
@@ -1612,6 +1639,19 @@ GameState confirmed = changes.confirm(change);
 
 В `training` до выпуска всадника остаётся один раунд. Предупреждение показывает потерю трёх раундов.
 В `confirmed` копейщик начнёт подготовку с нуля. При отказе игра продолжится с позиции `training`.
+
+Если красные оставят заказ и закончат ход, во время хода синих они по-прежнему смогут
+[проверить прогресс](#осмотр-своего-замка).
+
+```java
+GameState onBlueTurn = training.endTurn(Side.RED);
+Inspection redOnBlueTurn = new PositionInspection(onBlueTurn.world(), Side.RED);
+ProductionOrder redProgress = redOnBlueTurn.ownCastle(clicked).orElseThrow().order().orElseThrow();
+boolean canManage = onBlueTurn.castleProduction(clicked).view(Side.RED).isPresent();
+```
+
+В `redProgress` по-прежнему три потраченных раунда и один оставшийся. Пока ходят синие,
+`canManage` равно `false`.
 
 ## Случайные числа партии и прогнозов
 

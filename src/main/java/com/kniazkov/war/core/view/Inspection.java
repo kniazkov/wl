@@ -10,9 +10,21 @@ public interface Inspection {
      * Перечисляет все замки наблюдателя, включая замки без гарнизона.
      * Каждый замок представлен одной верхней левой клеткой независимо от времени захвата.
      * @return неизменяемый список клеток по строкам сверху вниз, внутри строки слева направо
+     * @see #ownCastle(Cell)
      * @see #ownStackCells()
      */
     List<Cell> ownCastleCells();
+
+    /**
+     * Показывает свой замок и ход производства независимо от того, чья сейчас очередь.
+     * @param cell любая из четырёх клеток замка
+     * @return сведения владельца или пустой результат, если на клетке нет своего замка
+     * @throws IndexOutOfBoundsException если клетка вне карты
+     * @see #ownCastleCells()
+     * @see #ownStack(Cell)
+     * @see #castle(Cell)
+     */
+    Optional<OwnCastleView> ownCastle(Cell cell);
 
     /**
      * Перечисляет все свои стеки, включая отряды без приказов и непустые гарнизоны.
@@ -57,6 +69,7 @@ public interface Inspection {
      * @param cell клетка карты
      * @return доступные сведения, пустой результат в своём замке или вне замка
      * @throws IndexOutOfBoundsException если клетка вне карты
+     * @see #ownCastle(Cell)
      */
     Optional<CastleInspectionView> castle(Cell cell);
 
