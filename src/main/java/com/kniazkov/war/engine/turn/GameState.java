@@ -1,0 +1,213 @@
+package com.kniazkov.war.engine.turn;
+
+import com.kniazkov.war.core.map.Cell;
+import com.kniazkov.war.core.map.WorldMap;
+import com.kniazkov.war.core.side.Side;
+import com.kniazkov.war.core.turn.ProductionNotice;
+import com.kniazkov.war.core.turn.TurnPhase;
+import com.kniazkov.war.core.turn.TurnState;
+import com.kniazkov.war.core.unit.UnitType;
+import com.kniazkov.war.engine.state.WorldState;
+import java.util.List;
+import java.util.random.RandomGenerator;
+
+/**
+ * Неизменяемая партия во время раунда. Действие возвращает новую позицию вместе с местом продолжения.
+ * Вызов вне своего этапа или за другой цвет отклоняется до изменений и обращения к генератору.
+ */
+public final class GameState {
+    private final WorldState world;
+    private final GameSnapshot snapshot;
+
+    private GameState(WorldState world, GameSnapshot snapshot) {
+        this.world = world;
+        this.snapshot = snapshot;
+    }
+
+    /**
+     * Открывает первый раунд с уже размещёнными гарнизонами, без выпуска войск.
+     * @param world начальная позиция
+     * @param human цвет игрока
+     * @return партия перед первым начислением налогов
+     * @throws IllegalArgumentException если у человека нет замка или отсутствует соперник
+     */
+    public static GameState start(WorldState world, Side human) {
+        if (!world.snapshot().deployment().castleOwners().contains(human)) {
+            throw new IllegalArgumentException("У человека нет стартового замка");
+        }
+        TurnState first = new TurnOrder(world.snapshot(), human).first(1, TurnPhase.PAYROLL);
+        return new GameState(world, new GameSnapshot(world.snapshot(), first, human, RoundMessages.EMPTY));
+    }
+
+    /**
+     * Восстанавливает позицию без исполнения действий.
+     * @param map география этой партии
+     * @param snapshot последняя подтверждённая точка продолжения
+     * @return партия на указанном в снимке этапе
+     */
+    public static GameState restore(WorldMap map, GameSnapshot snapshot) {
+        WorldState restored = WorldState.restore(map, snapshot.world());
+        snapshot.messages().validateContents(restored, snapshot.human());
+        return new GameState(restored, snapshot);
+    }
+
+    /**
+     * Возвращает полную позицию для ядра.
+     * @return мир после уже исполненных действий
+     */
+    public WorldState world() {
+        return world;
+    }
+
+    /**
+     * Возвращает точку продолжения партии.
+     * @return согласованные данные для записи
+     */
+    public GameSnapshot snapshot() {
+        return snapshot;
+    }
+
+    /**
+     * Указывает, какое действие ожидается сейчас.
+     * @return раунд, этап и обрабатываемая сторона
+     */
+    public TurnState turn() {
+        return snapshot.turn();
+    }
+
+    /**
+     * Завершает заказы всех сторон и готовит сообщения начала следующего раунда.
+     * @return партия перед первым сообщением или выплатой жалования
+     */
+    public GameState finishProduction() {
+        require(TurnPhase.PRODUCTION);
+        int round = Math.incrementExact(turn().round());
+        var result = world.castles().finishProduction(turn().round());
+        var messages = RoundMessages.afterProduction(result.state(), round, snapshot.human(), result.releases());
+        return beforePayroll(result.state(), round, messages);
+    }
+
+    /**
+     * Закрывает ровно одно сообщение замка.
+     * @param expected показанное сообщение
+     * @return партия с оставшейся очередью или перед первой выплатой
+     */
+    public GameState closeProductionNotice(ProductionNotice expected) {
+        require(TurnPhase.PRODUCTION_NOTICE);
+        return beforePayroll(world, turn().round(), snapshot.messages().withoutFirst(expected));
+    }
+
+    private GameState beforePayroll(WorldState updated, int round, RoundMessages messages) {
+        TurnState next = messages.production().isEmpty()
+                ? new TurnOrder(updated.snapshot(), snapshot.human()).first(round, TurnPhase.PAYROLL)
+                : TurnState.forSide(round, TurnPhase.PRODUCTION_NOTICE, snapshot.human());
+        return transition(updated, next, messages);
+    }
+
+    /**
+     * Один раз начисляет налоги и выплачивает жалование очередной стороне.
+     * @param side ожидаемый цвет
+     * @param random источник выбора дезертиров для этой выплаты
+     * @return партия после расчёта, включая ещё не показанные потери человека
+     */
+    public GameState settle(Side side, RandomGenerator random) {
+        require(TurnPhase.PAYROLL, side);
+        var result = world.economy().settle(side, random);
+        var messages = side == snapshot.human()
+                ? new RoundMessages(List.of(), result.losses()) : snapshot.messages();
+        TurnState next = order().next(turn(), TurnPhase.MOVEMENT);
+        if (next.phase() == TurnPhase.MOVEMENT && !messages.losses().isEmpty()) {
+            next = TurnState.forSide(turn().round(), TurnPhase.DESERTION_NOTICE, snapshot.human());
+        }
+        return transition(result.state(), next, messages);
+    }
+
+    /**
+     * Закрывает сводку без повторной выплаты.
+     * @return партия перед восстановлением очков
+     */
+    public GameState closeDesertionNotice() {
+        require(TurnPhase.DESERTION_NOTICE);
+        return transition(world, TurnState.global(turn().round(), TurnPhase.MOVEMENT), RoundMessages.EMPTY);
+    }
+
+    /**
+     * Восстанавливает очки уцелевших воинов всех сторон.
+     * @return позиция для первой оценки ИИ
+     */
+    public GameState refreshMovement() {
+        require(TurnPhase.MOVEMENT);
+        TurnState next = order().first(turn().round(), TurnPhase.ASSESSMENT);
+        return transition(MovementReset.apply(world), next, RoundMessages.EMPTY);
+    }
+
+    /**
+     * Продвигает очередь после подготовки оценки сторон внешним анализатором.
+     * @param side компьютерная сторона
+     * @return партия перед следующей оценкой, наймом или первым ходом
+     */
+    public GameState finishAssessment(Side side) {
+        require(TurnPhase.ASSESSMENT, side);
+        TurnPhase following = turn().round() < TurnState.FIRST_RECRUITMENT_ROUND
+                ? TurnPhase.ORDERS : TurnPhase.RECRUITMENT;
+        return advance(following);
+    }
+
+    /**
+     * Завершает проверку найма без изменения позиции, например при отсутствии предложения.
+     * @param side сторона, для которой завершена проверка
+     * @return партия перед проверкой следующего цвета или первым ходом
+     */
+    public GameState finishRecruitment(Side side) {
+        require(TurnPhase.RECRUITMENT, side);
+        return advance(TurnPhase.ORDERS);
+    }
+
+    /**
+     * Назначает производство во время хода владельца.
+     * @param side действующая сторона
+     * @param castle клетка своего замка
+     * @param type доступный в нём тип войск
+     * @return новая позиция на том же этапе хода
+     */
+    public GameState orderProduction(Side side, Cell castle, UnitType type) {
+        require(TurnPhase.ORDERS, side);
+        return transition(world.castles().order(side, castle, type), turn(), RoundMessages.EMPTY);
+    }
+
+    /**
+     * Передаёт ход следующему цвету или завершает очередь ходов.
+     * @param side сторона, закончившая ход
+     * @return партия перед следующим ходом или общим выпуском
+     */
+    public GameState endTurn(Side side) {
+        require(TurnPhase.ORDERS, side);
+        return advance(TurnPhase.PRODUCTION);
+    }
+
+    private GameState advance(TurnPhase following) {
+        return transition(world, order().next(turn(), following), RoundMessages.EMPTY);
+    }
+
+    private TurnOrder order() {
+        return new TurnOrder(world.snapshot(), snapshot.human());
+    }
+
+    private GameState transition(WorldState updated, TurnState next, RoundMessages messages) {
+        var saved = new GameSnapshot(updated.snapshot(), next, snapshot.human(), messages);
+        return new GameState(updated, saved);
+    }
+
+    private void require(TurnPhase phase, Side side) {
+        require(phase);
+        if (turn().side().orElseThrow() != side) {
+            throw new IllegalStateException("Действие другой стороны на этапе " + turn());
+        }
+    }
+
+    private void require(TurnPhase phase) {
+        if (turn().phase() != phase) {
+            throw new IllegalStateException("Сейчас ожидается " + turn() + ", запрошено " + phase);
+        }
+    }
+}

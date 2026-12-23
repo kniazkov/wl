@@ -56,6 +56,10 @@ record Ownership(PagedIndex<Cell, CastleState> castles, SideIndex<Cell, Cell> ca
         return castleSites.values(side).sorted(ROW_ORDER).toList();
     }
 
+    Set<Side> castleOwners() {
+        return castleSites.groups().keySet();
+    }
+
     List<Cell> stacksOf(Side side) {
         return stackSites.values(side).sorted(ROW_ORDER).toList();
     }
