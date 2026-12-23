@@ -7,9 +7,9 @@ import com.kniazkov.war.core.turn.ProductionNotice;
 import com.kniazkov.war.core.turn.TurnPhase;
 import com.kniazkov.war.core.turn.TurnState;
 import com.kniazkov.war.core.unit.UnitType;
+import com.kniazkov.war.engine.random.GameRandom;
 import com.kniazkov.war.engine.state.WorldState;
 import java.util.List;
-import java.util.random.RandomGenerator;
 
 /**
  * Неизменяемая партия во время раунда. Действие возвращает новую позицию вместе с местом продолжения.
@@ -28,15 +28,17 @@ public final class GameState {
      * Открывает первый раунд с уже размещёнными гарнизонами, без выпуска войск.
      * @param world начальная позиция
      * @param human цвет игрока
+     * @param seed начальное значение для игровых генераторов новой партии
      * @return партия перед первым начислением налогов
      * @throws IllegalArgumentException если у человека нет замка или отсутствует соперник
      */
-    public static GameState start(WorldState world, Side human) {
+    public static GameState start(WorldState world, Side human, long seed) {
         if (!world.snapshot().deployment().castleOwners().contains(human)) {
             throw new IllegalArgumentException("У человека нет стартового замка");
         }
         TurnState first = new TurnOrder(world.snapshot(), human).first(1, TurnPhase.PAYROLL);
-        return new GameState(world, new GameSnapshot(world.snapshot(), first, human, RoundMessages.EMPTY));
+        var initial = new GameSnapshot(world.snapshot(), first, human, RoundMessages.EMPTY, GameRandom.initial(seed));
+        return new GameState(world, initial);
     }
 
     /**
@@ -106,20 +108,21 @@ public final class GameState {
 
     /**
      * Один раз начисляет налоги и выплачивает жалование очередной стороне.
+     * Сохраняет состояние выбора дезертиров вместе с потерями и следующим этапом.
      * @param side ожидаемый цвет
-     * @param random источник выбора дезертиров для этой выплаты
      * @return партия после расчёта, включая ещё не показанные потери человека
      */
-    public GameState settle(Side side, RandomGenerator random) {
+    public GameState settle(Side side) {
         require(TurnPhase.PAYROLL, side);
-        var result = world.economy().settle(side, random);
+        var payment = snapshot.random().forDesertion(source -> world.economy().settle(side, source));
+        var result = payment.value();
         var messages = side == snapshot.human()
                 ? new RoundMessages(List.of(), result.losses()) : snapshot.messages();
         TurnState next = order().next(turn(), TurnPhase.MOVEMENT);
         if (next.phase() == TurnPhase.MOVEMENT && !messages.losses().isEmpty()) {
             next = TurnState.forSide(turn().round(), TurnPhase.DESERTION_NOTICE, snapshot.human());
         }
-        return transition(result.state(), next, messages);
+        return transition(result.state(), next, messages, payment.random());
     }
 
     /**
@@ -194,7 +197,11 @@ public final class GameState {
     }
 
     private GameState transition(WorldState updated, TurnState next, RoundMessages messages) {
-        var saved = new GameSnapshot(updated.snapshot(), next, snapshot.human(), messages);
+        return transition(updated, next, messages, snapshot.random());
+    }
+
+    private GameState transition(WorldState updated, TurnState next, RoundMessages messages, GameRandom random) {
+        var saved = new GameSnapshot(updated.snapshot(), next, snapshot.human(), messages, random);
         return new GameState(updated, saved);
     }
 

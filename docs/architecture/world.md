@@ -889,7 +889,8 @@ long gold = paid.economy().of(Side.RED).gold();
 содержит новую позицию и [потери](../../src/main/java/com/kniazkov/war/core/economy/PayrollLoss.java)
 с причиной для каждого номера. При [возобновлении партии](../game-design/turns.md#возобновление-партии-при-дезертирстве)
 `GameState` возвращает незакрытую сводку и отклоняет повторный вызов `settle` за тот же цвет.
-В примере для воспроизводимости передан отдельный генератор с фиксированным начальным значением.
+В примере выше вызван низкоуровневый расчёт с отдельным генератором. Во время партии вызываем
+`GameState.settle(side)`. Он сам выбирает и сохраняет состояние генератора дезертирства.
 
 [Блокировка](../game-design/economy.md#когда-снова-можно-заказывать-войска) относится сразу ко всем
 замкам стороны, включая вновь захваченные. Пока блокировка действует, заказы отсутствуют.
@@ -911,7 +912,8 @@ long gold = paid.economy().of(Side.RED).gold();
 цвет обязателен. Например, `PAYROLL` с синим цветом означает, что налоги синих ещё предстоит собрать.
 
 [GameSnapshot](../../src/main/java/com/kniazkov/war/engine/turn/GameSnapshot.java) объединяет `WorldSnapshot`
-и `TurnState`. В нём также храним цвет человека и [оставшиеся сообщения](../../src/main/java/com/kniazkov/war/engine/turn/RoundMessages.java).
+и `TurnState`. В нём также храним цвет человека, [оставшиеся сообщения](../../src/main/java/com/kniazkov/war/engine/turn/RoundMessages.java)
+и [состояния генераторов](#случайные-числа-партии-и-прогнозов).
 [GameState](../../src/main/java/com/kniazkov/war/engine/turn/GameState.java) связывает снимок с картой.
 Каждое действие возвращает новую партию. Через `snapshot()` сеанс получает позицию и место продолжения
 одной записью. После `restore(map, snapshot)` никакой этап автоматически не выполняется.
@@ -953,26 +955,64 @@ WorldState initialArmies = occupied.troops().add(catalog.knight(), Side.RED, id)
         .troops().add(catalog.cavalry(), Side.RED, id).state()
         .troops().add(catalog.knight(), Side.BLUE, blueSite).state()
         .troops().add(catalog.cavalry(), Side.BLUE, blueSite).state();
-Random rolls = new Random(17);
-GameState firstTurn = GameState.start(initialArmies, Side.RED)
-        .settle(Side.RED, rolls).settle(Side.BLUE, rolls)
+GameState firstTurn = GameState.start(initialArmies, Side.RED, 17L)
+        .settle(Side.RED).settle(Side.BLUE)
         .refreshMovement().finishAssessment(Side.BLUE);
 GameState nextRound = firstTurn.orderProduction(Side.RED, id, catalog.spearman())
         .endTurn(Side.RED).endTurn(Side.BLUE).finishProduction();
 GameState afterRelease = GameState.restore(map, nextRound.snapshot());
-GameSnapshot betweenPayments = afterRelease.settle(Side.RED, rolls).snapshot();
+GameSnapshot betweenPayments = afterRelease.settle(Side.RED).snapshot();
 GameState remaining = GameState.restore(map, betweenPayments);
-GameState bothPaid = remaining.settle(Side.BLUE, rolls);
+GameState bothPaid = remaining.settle(Side.BLUE);
 ```
 
 В начале второго раунда на карте пять воинов. У красных после первой выплаты было 271 золотое.
 Теперь их жалование выросло с 16 до 17, в казне 291. В `betweenPayments` у синих ещё 268 золотых.
-Повторный `remaining.settle(Side.RED, rolls)` отклоняется до обращения к генератору. В `bothPaid`
+Повторный `remaining.settle(Side.RED)` отклоняется до обращения к генератору. В `bothPaid`
 у синих 286 золотых, у красных по-прежнему 291. Дальше предстоит восстановить очки движения.
 
 Сейчас реализованы переходы и восстановление в памяти. Оценки ИИ и решения о найме получат собственные
-данные. В примере источник случайных чисел передан снаружи. Сохранение его состояния, запись на диск,
-окна интерфейса и завершение партии входят в дальнейшую работу.
+данные. Запись на диск, окна интерфейса и завершение партии входят в дальнейшую работу.
+
+## Случайные числа партии и прогнозов
+
+В [GameRandom](../../src/main/java/com/kniazkov/war/engine/random/GameRandom.java) хранятся три значения
+`long`. Бои используют `combat`, предложения рыцарей — `recruitment`, выбор дезертиров — `desertion`.
+Для новой партии `GameState.start` принимает одно начальное значение. В первой версии правил первые три
+результата [SplitMix64](../../src/main/java/com/kniazkov/war/engine/random/SplitMix64.java) становятся
+начальными состояниями этих последовательностей в указанном порядке. При загрузке берём все три
+текущих значения из снимка. Повторять предыдущие броски для поиска места в последовательности не нужно.
+
+Методы `forCombat`, `forRecruitment` и `forDesertion` выдают расчёту временный генератор на одно действие.
+[RandomResult](../../src/main/java/com/kniazkov/war/engine/random/RandomResult.java) возвращает итог
+расчёта и состояния для следующего действия. Исходный снимок остаётся прежним. При дефиците
+`GameState.settle(side)` фиксирует потери, казну, следующий этап и новое значение `desertion` вместе.
+Если выбор не потребовался, все три значения остаются прежними. Повтор записи использует готовый снимок.
+
+Для равновероятного выбора одного из `n` вариантов используем `nextInt(n)`. При `n = 1` сразу
+возвращаем ноль. В остальных случаях берём старшие 32 бита очередного числа, отбрасываем неполный
+последний блок из `n` значений и возвращаем остаток от деления на `n`. В состоянии генератора
+учтены и отброшенные числа. При изменении алгоритма сохраняем прежний вариант для старой версии правил.
+
+В отдельном расчёте проверим, как выбор дезертира влияет на дату предложения рыцаря и следующий бросок боя.
+
+```java
+GameRandom streams = GameRandom.initial(17L);
+RandomResult<Integer> choice = streams.forDesertion(source -> source.nextInt(4));
+int offerRound = choice.random().forRecruitment(source -> 5 + source.nextInt(21)).value();
+int battleRoll = choice.random().forCombat(source -> source.nextInt(5)).value();
+```
+
+Получаем индекс 0 из четырёх, раунд 23 и бросок 3. Если посчитать дату и бросок прямо от `streams`,
+они останутся теми же. Здесь мы проверяем два независимых результата. Для последовательных действий
+передаём дальше `random()` последнего принятого результата.
+
+[ForecastSeeds](../../src/main/java/com/kniazkov/war/ai/random/ForecastSeeds.java) готовит начальные
+значения [для прогнозов ИИ](../game-design/ai-execution.md#как-повторить-выборку) из отдельного
+`new Random(0L)`. Номера продолжений назначаем в порядке ключей до отправки задач в пул.
+Для каждого вызова `generator(index)` создаётся свой генератор. Сравниваемые планы с одним номером
+продолжения получают одинаковую последовательность при любом порядке запуска. В снимок партии таблица
+и временные генераторы не входят. Пакеты `ai` и `ui` не имеют доступа к `engine.random`.
 
 ## Требования к модели
 
