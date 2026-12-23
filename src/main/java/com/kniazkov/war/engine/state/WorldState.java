@@ -5,6 +5,8 @@ import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.map.MapObject;
 import com.kniazkov.war.core.map.WorldMap;
 import com.kniazkov.war.core.rules.GameRules;
+import com.kniazkov.war.core.side.Owner;
+import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.core.unit.Unit;
 import com.kniazkov.war.core.unit.UnitId;
 import com.kniazkov.war.core.unit.UnitType;
@@ -94,13 +96,14 @@ public final class WorldState {
      * Регистрирует воина и выдаёт ему номер одним переходом после проверки места размещения.
      *
      * @param type тип из каталога партии
+     * @param owner владелец воина, для нейтрального защитника {@link Owner#NEUTRAL}
      * @return номер нового воина и позиция, в которой его можно найти
      * @throws IllegalArgumentException если тип принадлежит другой версии правил
      * @throws ArithmeticException если следующий свободный номер не помещается в long
      */
-    public UnitIdAllocation addUnit(UnitType type) {
+    public UnitIdAllocation addUnit(UnitType type, Owner owner) {
         snapshot.validateType(type);
-        return issueUnitId(snapshot.units().add(snapshot.nextUnitId(), type));
+        return issueUnitId(snapshot.units().add(snapshot.nextUnitId(), type, owner));
     }
 
     private UnitIdAllocation issueUnitId(UnitRegistry units) {
@@ -177,6 +180,20 @@ public final class WorldState {
     /** {@return размещение воинов и операции с заданиями для этой позиции} */
     public Troops troops() {
         return new Troops(this);
+    }
+
+    /**
+     * Записывает владельца при подготовке замка или после разрешения захвата и выбытия защитников.
+     *
+     * @param cell любая клетка замка
+     * @param side сторона, которой принадлежит замок
+     * @return позиция с новым владельцем всех четырёх клеток
+     * @throws IllegalArgumentException если в указанном месте нет замка
+     * @throws IllegalStateException если ещё присутствует гарнизон другого владельца
+     */
+    public WorldState withCastleOwner(Cell cell, Side side) {
+        Cell origin = WorldSnapshot.objectId(map, cell, MapObject.Type.CASTLE);
+        return withTroops(snapshot.deployment().withCastleOwner(origin, side), snapshot.orders());
     }
 
     WorldState withTroops(Deployment deployment, MovementOrders orders) {

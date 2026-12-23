@@ -1,15 +1,18 @@
 package com.kniazkov.war.core.stack;
 
+import com.kniazkov.war.core.side.Owner;
 import com.kniazkov.war.core.unit.UnitId;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 /**
  * Все защитники одной клетки или одного замка в порядке строя. Задания хранятся отдельно.
  *
+ * @param owner общий владелец всех участников, определяемый при построении стека
  * @param members номера воинов от первого до последнего
  */
-public record UnitStack(List<UnitId> members) {
+public record UnitStack(Owner owner, List<UnitId> members) {
     /** Вместимость клетки вне замка и наибольший размер движущегося отряда. */
     public static final int FIELD_LIMIT = 8;
 
@@ -22,6 +25,7 @@ public record UnitStack(List<UnitId> members) {
      * @throws IllegalArgumentException если состав пуст, превышает предел гарнизона или содержит повторы
      */
     public UnitStack {
+        Objects.requireNonNull(owner, "owner");
         members = List.copyOf(members);
         if (members.isEmpty() || members.size() > CASTLE_LIMIT || Set.copyOf(members).size() != members.size()) {
             throw new IllegalArgumentException("Недопустимый состав стека " + members);
@@ -39,6 +43,6 @@ public record UnitStack(List<UnitId> members) {
         if (selected.isEmpty() || selected.size() > FIELD_LIMIT || !members.containsAll(selected)) {
             throw new IllegalArgumentException("Недопустимый выбор воинов " + selected);
         }
-        return new UnitStack(members.stream().filter(selected::contains).toList());
+        return new UnitStack(owner, members.stream().filter(selected::contains).toList());
     }
 }

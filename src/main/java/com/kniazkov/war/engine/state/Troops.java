@@ -3,6 +3,8 @@ package com.kniazkov.war.engine.state;
 import com.kniazkov.war.core.command.MoveOrder;
 import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.map.MapObject;
+import com.kniazkov.war.core.side.Owner;
+import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.core.stack.UnitStack;
 import com.kniazkov.war.core.unit.UnitId;
 import com.kniazkov.war.core.unit.UnitType;
@@ -37,6 +39,17 @@ public final class Troops {
     }
 
     /**
+     * Находит владельца замка независимо от гарнизона, а в поле владельца стека.
+     *
+     * @param cell клетка карты
+     * @return владелец, включая {@link Owner#NEUTRAL} для нейтрального замка, либо пустой результат в пустом поле
+     * @throws IndexOutOfBoundsException если клетка вне карты
+     */
+    public Optional<Owner> ownerAt(Cell cell) {
+        return deployment.ownerAt(StackSite.at(state.map(), cell));
+    }
+
+    /**
      * Находит клетку или замок по номеру воина.
      *
      * @param id номер воина
@@ -61,13 +74,14 @@ public final class Troops {
      * Регистрирует и размещает нового воина. При отказе номер остаётся свободным.
      *
      * @param type тип войск из каталога партии
+     * @param owner владелец воина
      * @param cell место выпуска
      * @return выданный номер и позиция с добавленным воином
-     * @throws IllegalArgumentException если тип не подходит, места нет или корабль попал в гарнизон
+     * @throws IllegalArgumentException если тип или владелец не подходит для выбранного места либо стек заполнен
      * @throws IndexOutOfBoundsException если клетка вне карты
      */
-    public UnitIdAllocation add(UnitType type, Cell cell) {
-        UnitIdAllocation added = state.addUnit(type);
+    public UnitIdAllocation add(UnitType type, Owner owner, Cell cell) {
+        UnitIdAllocation added = state.addUnit(type, owner);
         return new UnitIdAllocation(added.id(), added.state().troops().place(added.id(), cell));
     }
 
@@ -89,26 +103,28 @@ public final class Troops {
     /**
      * Записывает отдельное задание только для выбранных воинов, в том числе при нуле очков движения.
      *
-     * @param members от одного до восьми воинов одного стека
+     * @param side сторона, отдающая приказ
+     * @param members от одного до восьми воинов одного своего стека
      * @param route последовательные клетки готового пути без исходной клетки
      * @return позиция с новым заданием в конце очереди
      * @throws IllegalArgumentException если выбор или последовательность шагов недопустимы
      * @throws IndexOutOfBoundsException если путь выходит за карту
      */
-    public WorldState assign(Set<UnitId> members, List<Cell> route) {
-        return state.withTroops(deployment, orders.assign(members, route, state.map(), deployment));
+    public WorldState assign(Side side, Set<UnitId> members, List<Cell> route) {
+        return state.withTroops(deployment, orders.assign(side, members, route, state.map(), deployment));
     }
 
     /**
      * Снимает задания выделенных воинов, сохраняя очередь и маршрут остальных участников.
      *
-     * @param members выбранные воины одного стека
+     * @param side сторона, отменяющая задание
+     * @param members выбранные воины одного своего стека
      * @return позиция после отмены
-     * @throws IllegalArgumentException если выбор пуст, превышает восемь или захватывает разные стеки
+     * @throws IllegalArgumentException если выбраны чужие воины, больше восьми, никто или разные стеки
      */
-    public WorldState cancel(Set<UnitId> members) {
+    public WorldState cancel(Side side, Set<UnitId> members) {
         Set<UnitId> selected = Set.copyOf(members);
-        deployment.commonLocation(selected);
+        deployment.commonLocation(side, selected);
         return state.withTroops(deployment, orders.without(selected));
     }
 
@@ -116,15 +132,17 @@ public final class Troops {
      * Записывает один уже разрешённый шаг всей группы. По прибытии на последнюю клетку
      * обычного маршрута снимает задание. Очки движения учитываются отдельно.
      *
+     * @param side сторона, продолжающая движение
      * @param member номер любого участника исполняемого приказа
      * @return позиция с новым размещением и обновлённым заданием
-     * @throws IllegalArgumentException если задания нет или отряд не помещается на следующей клетке
+     * @throws IllegalArgumentException если своего задания нет или следующий стек нельзя сформировать
      */
-    public WorldState recordStep(UnitId member) {
+    public WorldState recordStep(Side side, UnitId member) {
         MoveOrder order = orders.orderOf(member)
-                .orElseThrow(() -> new IllegalArgumentException("Нет задания у воина " + member));
+                .filter(active -> active.issuer() == side)
+                .orElseThrow(() -> new IllegalArgumentException("Нет своего задания у воина " + member));
         StackSite site = StackSite.at(state.map(), order.nextStep());
-        Deployment moved = deployment.move(order.members(), site, state.snapshot());
+        Deployment moved = deployment.move(side, order.members(), site, state.snapshot());
         return arrival(moved, orders.afterStep(order), order.members(), order.nextStep());
     }
 

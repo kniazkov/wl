@@ -1,5 +1,6 @@
 package com.kniazkov.war.engine.state;
 
+import com.kniazkov.war.core.side.Owner;
 import com.kniazkov.war.core.unit.Unit;
 import com.kniazkov.war.core.unit.UnitId;
 import com.kniazkov.war.core.unit.UnitType;
@@ -38,18 +39,18 @@ public final class UnitRegistry {
         return units.values().sorted(Comparator.comparing(Unit::id));
     }
 
-    UnitRegistry add(UnitId id, UnitType type) {
+    UnitRegistry add(UnitId id, UnitType type, Owner owner) {
         if (find(id).isPresent()) {
             throw new IllegalArgumentException("Номер воина уже занят " + id);
         }
-        return put(new Unit(id, type));
+        return put(new Unit(id, type, owner));
     }
 
     UnitRegistry update(UnitId id, UnaryOperator<Unit> change) {
         Unit current = find(id).orElseThrow(() -> new IllegalArgumentException("В позиции нет воина " + id));
         Unit updated = change.apply(current);
-        if (!id.equals(updated.id()) || updated.type() != current.type()) {
-            throw new IllegalArgumentException("Нельзя изменить номер или тип воина " + id);
+        if (!id.equals(updated.id()) || updated.type() != current.type() || updated.owner() != current.owner()) {
+            throw new IllegalArgumentException("Нельзя изменить номер, тип или владельца воина " + id);
         }
         return current == updated ? this : put(updated);
     }

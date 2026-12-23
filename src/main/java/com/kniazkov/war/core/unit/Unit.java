@@ -2,6 +2,7 @@ package com.kniazkov.war.core.unit;
 
 import com.kniazkov.war.core.bonus.Bonus;
 import com.kniazkov.war.core.map.Cell;
+import com.kniazkov.war.core.side.Owner;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -12,11 +13,13 @@ import java.util.Set;
  *
  * @param id постоянный номер воина в партии
  * @param type общее описание типа войск
+ * @param owner сторона воина или {@link Owner#NEUTRAL} для защитника нейтрального замка
  * @param remainingMovement неизрасходованные очки движения
  * @param temples клетки посещённых храмов
  * @param bonuses собственные бонусы рыцаря с учётом повторений
  */
-public record Unit(UnitId id, UnitType type, int remainingMovement, Set<Cell> temples, List<Bonus> bonuses) {
+public record Unit(UnitId id, UnitType type, Owner owner, int remainingMovement,
+                   Set<Cell> temples, List<Bonus> bonuses) {
     private static final int MAX_STRENGTH = 9;
 
     /**
@@ -24,9 +27,10 @@ public record Unit(UnitId id, UnitType type, int remainingMovement, Set<Cell> te
      *
      * @param id выданный номер
      * @param type тип войск из каталога партии
+     * @param owner владелец при появлении воина
      */
-    public Unit(UnitId id, UnitType type) {
-        this(id, type, type.movement(), Set.of(), List.of());
+    public Unit(UnitId id, UnitType type, Owner owner) {
+        this(id, type, owner, type.movement(), Set.of(), List.of());
     }
 
     /**
@@ -38,6 +42,7 @@ public record Unit(UnitId id, UnitType type, int remainingMovement, Set<Cell> te
     public Unit {
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(type, "type");
+        Objects.requireNonNull(owner, "owner");
         temples = Set.copyOf(temples);
         bonuses = List.copyOf(bonuses);
         if (remainingMovement < 0 || remainingMovement > 2 * type.movement()) {
@@ -66,7 +71,7 @@ public record Unit(UnitId id, UnitType type, int remainingMovement, Set<Cell> te
      * @throws IllegalArgumentException если остаток отрицателен или превышает удвоенный запас
      */
     public Unit withRemainingMovement(int points) {
-        return points == remainingMovement ? this : new Unit(id, type, points, temples, bonuses);
+        return points == remainingMovement ? this : new Unit(id, type, owner, points, temples, bonuses);
     }
 
     /**
@@ -81,7 +86,7 @@ public record Unit(UnitId id, UnitType type, int remainingMovement, Set<Cell> te
         }
         Set<Cell> visited = new HashSet<>(temples);
         visited.add(temple);
-        return new Unit(id, type, remainingMovement, visited, bonuses);
+        return new Unit(id, type, owner, remainingMovement, visited, bonuses);
     }
 
     /**
@@ -92,6 +97,6 @@ public record Unit(UnitId id, UnitType type, int remainingMovement, Set<Cell> te
      * @throws IllegalArgumentException если бонусы назначены обычному воину
      */
     public Unit withBonuses(List<Bonus> items) {
-        return bonuses.equals(items) ? this : new Unit(id, type, remainingMovement, temples, items);
+        return bonuses.equals(items) ? this : new Unit(id, type, owner, remainingMovement, temples, items);
     }
 }

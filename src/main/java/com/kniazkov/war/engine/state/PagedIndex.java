@@ -31,6 +31,11 @@ final class PagedIndex<K, V> {
         return new PagedIndex<>(id -> (id.value() - 1) / 64, Map.of());
     }
 
+    /** {@return пустой индекс по номерам назначения приказов} */
+    static <V> PagedIndex<Long, V> bySequence() {
+        return new PagedIndex<>(number -> (number - 1) / 64, Map.of());
+    }
+
     /** {@return пустой индекс по квадратам 8 на 8 клеток карты размером до 256 на 256} */
     static <V> PagedIndex<Cell, V> byCell() {
         return new PagedIndex<>(cell -> 32L * (cell.y() / 8) + cell.x() / 8, Map.of());
@@ -38,6 +43,10 @@ final class PagedIndex<K, V> {
 
     Optional<V> find(K key) {
         return Optional.ofNullable(page(pageNumber.applyAsLong(key)).get(key));
+    }
+
+    boolean isEmpty() {
+        return pages.isEmpty();
     }
 
     Stream<V> values() {

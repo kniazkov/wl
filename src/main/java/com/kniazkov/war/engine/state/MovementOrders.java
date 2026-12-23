@@ -3,7 +3,9 @@ package com.kniazkov.war.engine.state;
 import com.kniazkov.war.core.command.MoveOrder;
 import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.map.WorldMap;
+import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.core.unit.UnitId;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -18,14 +20,17 @@ import java.util.stream.Stream;
  */
 public final class MovementOrders {
     /** Очередь до первого приказа. */
-    public static final MovementOrders EMPTY = new MovementOrders(0, PagedIndex.byUnit());
+    public static final MovementOrders EMPTY = new MovementOrders(0, PagedIndex.byUnit(),
+            new SideIndex<>(PagedIndex.bySequence()));
 
     private final long lastSequence;
     private final PagedIndex<UnitId, MoveOrder> orders;
+    private final SideIndex<Long, MoveOrder> bySide;
 
-    private MovementOrders(long lastSequence, PagedIndex<UnitId, MoveOrder> orders) {
+    private MovementOrders(long lastSequence, PagedIndex<UnitId, MoveOrder> orders, SideIndex<Long, MoveOrder> bySide) {
         this.lastSequence = lastSequence;
         this.orders = orders;
+        this.bySide = bySide;
     }
 
     /** {@return номер последнего назначения, включая отменённые и завершённые задания} */
@@ -48,6 +53,16 @@ public final class MovementOrders {
         return inSequence(orders.values());
     }
 
+    /**
+     * Выбирает только задания указанной стороны без просмотра чужих приказов.
+     *
+     * @param side сторона партии
+     * @return неизменяемый список её приказов в порядке назначения
+     */
+    public List<MoveOrder> queue(Side side) {
+        return bySide.values(side).sorted(Comparator.comparingLong(MoveOrder::sequence)).toList();
+    }
+
     List<MoveOrder> forMembers(Stream<UnitId> members) {
         return inSequence(members.flatMap(id -> orderOf(id).stream()));
     }
@@ -58,11 +73,16 @@ public final class MovementOrders {
         return List.copyOf(sorted.values());
     }
 
-    MovementOrders assign(Set<UnitId> members, List<Cell> route, WorldMap map, Deployment deployment) {
-        MoveOrder order = new MoveOrder(Math.incrementExact(lastSequence), members, route, 0);
+    MovementOrders assign(Side side, Set<UnitId> members, List<Cell> route, WorldMap map, Deployment deployment) {
+        MoveOrder order = new MoveOrder(Math.incrementExact(lastSequence), side, members, route, 0);
         validateRoute(order, map, deployment);
         MovementOrders remaining = without(order.members());
-        return new MovementOrders(order.sequence(), remaining.orders.put(order.members(), order));
+        return remaining.put(order);
+    }
+
+    private MovementOrders put(MoveOrder order) {
+        return new MovementOrders(Math.max(lastSequence, order.sequence()), orders.put(order.members(), order),
+                bySide.put(order.issuer(), order.sequence(), order));
     }
 
     MovementOrders without(Set<UnitId> members) {
@@ -71,24 +91,29 @@ public final class MovementOrders {
             return this;
         }
         PagedIndex<UnitId, MoveOrder> next = orders.remove(members);
+        SideIndex<Long, MoveOrder> queues = bySide;
         for (MoveOrder order : affected) {
             Set<UnitId> rest = new HashSet<>(order.members());
             rest.removeAll(members);
-            if (!rest.isEmpty()) {
-                MoveOrder retained = new MoveOrder(order.sequence(), rest, order.route(), order.cursor());
+            if (rest.isEmpty()) {
+                queues = queues.remove(order.issuer(), order.sequence());
+            } else {
+                MoveOrder retained = new MoveOrder(order.sequence(), order.issuer(), rest,
+                        order.route(), order.cursor());
                 next = next.put(rest, retained);
+                queues = queues.put(retained.issuer(), retained.sequence(), retained);
             }
         }
-        return new MovementOrders(lastSequence, next);
+        return new MovementOrders(lastSequence, next, queues);
     }
 
     MovementOrders afterStep(MoveOrder order) {
         int cursor = order.cursor() + 1;
         if (cursor == order.route().size()) {
-            return new MovementOrders(lastSequence, orders.remove(order.members()));
+            return new MovementOrders(lastSequence, orders.remove(order.members()),
+                    bySide.remove(order.issuer(), order.sequence()));
         }
-        MoveOrder moved = new MoveOrder(order.sequence(), order.members(), order.route(), cursor);
-        return new MovementOrders(lastSequence, orders.put(moved.members(), moved));
+        return put(new MoveOrder(order.sequence(), order.issuer(), order.members(), order.route(), cursor));
     }
 
     void validate(WorldMap map, Deployment deployment) {
@@ -98,7 +123,7 @@ public final class MovementOrders {
     }
 
     private static void validateRoute(MoveOrder order, WorldMap map, Deployment deployment) {
-        Cell origin = deployment.commonLocation(order.members());
+        Cell origin = deployment.commonLocation(order.issuer(), order.members());
         StackSite previous = StackSite.at(map, origin);
         if (order.cursor() > 0 && !StackSite.at(map, order.route().get(order.cursor() - 1)).equals(previous)) {
             throw new IllegalArgumentException("Положение отряда не совпадает с пройденным шагом");
@@ -115,11 +140,11 @@ public final class MovementOrders {
     @Override
     public boolean equals(Object other) {
         return this == other || other instanceof MovementOrders that
-                && lastSequence == that.lastSequence && orders.equals(that.orders);
+                && lastSequence == that.lastSequence && orders.equals(that.orders) && bySide.equals(that.bySide);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(lastSequence, orders);
+        return Objects.hash(lastSequence, orders, bySide);
     }
 }

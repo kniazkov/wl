@@ -301,22 +301,22 @@ WorldState after = before.withRuinsTaken(ruins);
 Если место не найдено, счётчик остаётся на месте. Смена владельца, перемещение, разделение и слияние
 стеков сохраняют номера воинов. Номера выбывших остаются занятыми до конца партии.
 
-Метод `WorldState.addUnit(type)` за один переход выдаёт номер и добавляет воина в реестр.
+Метод `WorldState.addUnit(type, owner)` за один переход выдаёт номер и добавляет воина в реестр.
 Он возвращает [выданный номер и новую позицию](../../src/main/java/com/kniazkov/war/engine/state/UnitIdAllocation.java).
 Низкоуровневый метод `issueUnitId()` только продвигает счётчик. Перед `addUnit` вызывать его не нужно.
 
 ```java
 UnitType spearman = after.rules().units().spearman();
-UnitIdAllocation first = after.addUnit(spearman);
-UnitIdAllocation second = first.state().addUnit(spearman);
+UnitIdAllocation first = after.addUnit(spearman, Side.RED);
+UnitIdAllocation second = first.state().addUnit(spearman, Side.RED);
 WorldSnapshot saved = second.state().removeUnit(second.id()).snapshot();
 WorldState resumed = WorldState.restore(map, saved);
-UnitIdAllocation third = resumed.addUnit(spearman);
+UnitIdAllocation third = resumed.addUnit(spearman, Side.RED);
 ```
 
 В примере выданы номера 1, 2 и 3. [WorldSnapshot](../../src/main/java/com/kniazkov/war/engine/state/WorldSnapshot.java)
 содержит версию правил, следующий свободный номер, множество взятых руин, реестр воинов,
-их размещение и очередь заданий.
+их размещение, владельцев замков и очередь заданий.
 Воин № 2 выбыл до сохранения. После восстановления следующим остаётся № 3. Подсчёт по выжившим дал бы повторный номер.
 
 Снимок передаётся в составе [сохранения партии](../game-design/turns.md#незавершённые-действия).
@@ -401,11 +401,11 @@ boolean gone = blessed.removeUnit(target).unit(target).isEmpty();
 ## Стек и отряды в движении
 
 **У стека есть место, у отряда есть общий приказ.** Номера `StackId` у стека нет.
-[UnitStack](../../src/main/java/com/kniazkov/war/core/stack/UnitStack.java) хранит упорядоченный список
+[UnitStack](../../src/main/java/com/kniazkov/war/core/stack/UnitStack.java) хранит общего владельца и упорядоченный список
 `UnitId`. При обороне участвует [весь стек](../game-design/combat.md#участники-боя). Для отдельного действия
 `select` выбирает воинов из списка в текущем порядке строя. Само выделение заданий не меняет.
 
-[Deployment](../../src/main/java/com/kniazkov/war/engine/state/Deployment.java) поддерживает два индекса.
+[Deployment](../../src/main/java/com/kniazkov/war/engine/state/Deployment.java) поддерживает прямой и обратный поиск.
 По клетке находим стек, по номеру воина находим клетку. В поле помещается до восьми воинов.
 У [гарнизона](../game-design/cities.md#гарнизоны-городов) до 32 защитников. Все четыре клетки замка
 возвращают один стек. В обратном индексе для них хранится верхняя левая клетка. Корабли в гарнизон не входят.
@@ -416,7 +416,7 @@ boolean gone = blessed.removeUnit(target).unit(target).isEmpty();
 при объединении первыми идут уже стоявшие на месте. Перестановка в строю сохраняет номера участников приказа.
 
 [MoveOrder](../../src/main/java/com/kniazkov/war/core/command/MoveOrder.java) объединяет от одного до восьми
-воинов одного стека. У них общий маршрут, индекс следующего шага и номер назначения в очереди.
+воинов одного стека. В приказе хранятся сторона, маршрут, индекс следующего шага и номер назначения в очереди.
 [MovementOrders](../../src/main/java/com/kniazkov/war/engine/state/MovementOrders.java) хранит для каждого
 участника ссылку на один и тот же неизменяемый приказ. Для воина без задания записи нет.
 Даже при полном совпадении путей два отдельных приказа сохраняют свои места в [очереди](../game-design/orders.md#общая-команда-идти).
@@ -426,15 +426,15 @@ Cell fork = new Cell(5, 5);
 Cell east = new Cell(6, 5);
 Cell west = new Cell(4, 5);
 WorldState pair = group.troops().place(first.id(), fork).troops().place(third.id(), fork);
-UnitIdAllocation archer = pair.troops().add(rules.units().archer(), fork);
-UnitIdAllocation guard = archer.state().troops().add(rules.units().knight(), fork);
+UnitIdAllocation archer = pair.troops().add(rules.units().archer(), Side.RED, fork);
+UnitIdAllocation guard = archer.state().troops().add(rules.units().knight(), Side.RED, fork);
 WorldState split = guard.state().troops()
-        .assign(Set.of(first.id(), third.id()), List.of(east, new Cell(7, 5)))
-        .troops().assign(Set.of(archer.id()), List.of(west));
+        .assign(Side.RED, Set.of(first.id(), third.id()), List.of(east, new Cell(7, 5)))
+        .troops().assign(Side.RED, Set.of(archer.id()), List.of(west));
 int defenders = split.troops().stackAt(fork).orElseThrow().members().size();
 int missions = split.troops().ordersAt(fork).size();
-WorldState marched = split.troops().recordStep(first.id());
-WorldState stopped = marched.troops().cancel(Set.of(third.id()));
+WorldState marched = split.troops().recordStep(Side.RED, first.id());
+WorldState stopped = marched.troops().cancel(Side.RED, Set.of(third.id()));
 ```
 
 До шага на развилке четыре защитника и два задания. Рыцарь остаётся без приказа.
@@ -445,13 +445,60 @@ WorldState stopped = marched.troops().cancel(Set.of(third.id()));
 
 [Операции с войсками](../../src/main/java/com/kniazkov/war/engine/state/Troops.java) относятся к одному
 снимку. Метод `assign` принимает уже рассчитанный путь для обычного движения. Метод `recordStep`
-записывает разрешённый шаг сразу всей группы. Он проверяет вместимость, обновляет оба индекса,
+записывает разрешённый шаг сразу всей группы. Он проверяет сторону и вместимость, обновляет индексы,
 учитывает посещение храма и продвигает только этот приказ. Если мест не хватает, переход отклоняется целиком.
 При загрузке проверяем состав, расположение, порядок строя и соответствие заданий позиции.
 
-Поиск пути, проверка владельца, проходимости и расхода очков, правила посадки и высадки,
+Поиск пути, проверка проходимости и расхода очков, правила посадки и высадки,
 а также подтверждение боя относятся к следующим этапам реализации. При выборе очередного рейса
 используем [порядок назначения](../game-design/orders.md#посадка-к-нескольким-кораблям).
+
+## Владельцы воинов, стеков и замков
+
+У каждого [воина](../../src/main/java/com/kniazkov/war/core/unit/Unit.java) есть поле `owner`.
+Проверка `unit.owner() == Side.RED` обходится без поиска в стеке или на карте. При изменении очков
+движения, благословений или бонусов воин сохраняет своего владельца.
+
+[Owner](../../src/main/java/com/kniazkov/war/core/side/Owner.java) допускает восемь цветов
+[Side](../../src/main/java/com/kniazkov/war/core/side/Side.java) и общую отметку `Owner.NEUTRAL`
+для [нейтральных замков и их защитников](../game-design/cities.md#начальные-гарнизоны-нейтральных-городов).
+Отдать приказ может только сторона партии. У нейтральных гарнизонов нет хода и очереди приказов.
+
+| Где храним данные | Как проверяем |
+| --- | --- |
+| `Unit.owner()` | При создании обязательно указываем владельца. На карте нейтральный воин допустим только в нейтральном замке. |
+| `UnitStack.owner()` | Выводим из состава стека. При размещении, объединении и восстановлении проверяем всех участников. |
+| Владелец замка | Храним по верхней левой клетке независимо от гарнизона. Все защитники должны принадлежать владельцу замка. |
+| `MoveOrder.issuer()` | Назначить, отменить или продолжить задание может только сторона его участников. При загрузке сверяем её с владельцем стека. |
+
+В начале подготовки все замки нейтральны. Метод `withCastleOwner` задаёт владельца стартового замка
+или записывает результат уже разрешённого захвата. Если в замке ещё есть защитники прежней стороны,
+сначала нужно обработать их выбытие или отступление. При уходе собственного гарнизона замок сохраняет цвет.
+Например, [корабль может занять город без десанта](../game-design/combat.md#атака-с-корабля-на-сушу)
+и остаться на воде. У пустой клетки поля `ownerAt` возвращает `Optional.empty()`.
+
+```java
+WorldState redCastle = stopped.withCastleOwner(clicked, Side.RED);
+Owner castleOwner = redCastle.troops().ownerAt(id).orElseThrow();
+UnitIdAllocation defender = redCastle.troops().add(spearman, Side.RED, clicked);
+Unit soldier = defender.state().unit(defender.id()).orElseThrow();
+boolean sameOwner = soldier.owner() == castleOwner;
+WorldSnapshot position = defender.state().snapshot();
+List<Cell> redCastles = position.deployment().castlesOf(Side.RED);
+List<Cell> redStacks = position.deployment().stacksOf(Side.RED);
+List<MoveOrder> redOrders = position.orders().queue(Side.RED);
+```
+
+Здесь `clicked` и `id` указывают на разные клетки одного замка, а `sameOwner` равно `true`.
+В `redCastles` замок встречается один раз. В `redStacks` есть два полевых стека и гарнизон.
+В `redOrders` остаются два приказа. [Индексы по сторонам](../../src/main/java/com/kniazkov/war/engine/state/SideIndex.java)
+позволяют получить эти списки без обхода чужих войск и заданий. Места перечисляются по строкам и столбцам,
+приказы по времени назначения.
+
+Если [город на маршруте сменил владельца](../game-design/orders.md#потеря-города-в-который-шёл-отряд),
+он остаётся целью. Обычный шаг в чужой или нейтральный замок запрещён даже без гарнизона.
+Для захвата требуется отдельное действие. Проверка текущего хода, бой и последствия захвата
+относятся к исполнителю команд.
 
 ## Требования к модели
 
