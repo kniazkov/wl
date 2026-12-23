@@ -49,7 +49,6 @@ public final class WorldState {
 
     /**
      * Создаёт позицию до размещения начальных войск. Все руины ещё охраняются.
-     *
      * @param map общая карта партии
      * @param castles начальные состояния по верхним левым клеткам всех замков
      * @param ruins исходные записи для всех клеток руин
@@ -138,7 +137,6 @@ public final class WorldState {
 
     /**
      * Записывает рассчитанный остаток очков движения одного воина.
-     *
      * @param id номер воина
      * @param points остаток очков движения
      * @return позиция с обновлённым остатком
@@ -150,7 +148,6 @@ public final class WorldState {
 
     /**
      * Учитывает посещение храма одним воином независимо от способа появления на клетке.
-     *
      * @param id номер воина
      * @param cell клетка храма
      * @return позиция после благословения
@@ -163,7 +160,6 @@ public final class WorldState {
 
     /**
      * Записывает состав бонусов одного рыцаря после операции с его вещами.
-     *
      * @param id номер рыцаря
      * @param bonuses полный список его бонусов
      * @return позиция с обновлённым списком
@@ -181,7 +177,12 @@ public final class WorldState {
      * @throws IllegalArgumentException если воина нет в позиции
      */
     public WorldState removeUnit(UnitId id) {
-        return withSnapshot(snapshot.withoutUnit(id, map, snapshot.deployment().location(id)));
+        return troops().removeUnit(id);
+    }
+
+    /** {@return казна, бюджет и расчёты сторон в этой позиции} */
+    public Economy economy() {
+        return new Economy(this);
     }
 
     /** {@return мешки и операции с вещами рыцарей в этой позиции} */
@@ -208,8 +209,7 @@ public final class WorldState {
      * @throws IllegalStateException если ещё присутствует гарнизон другого владельца
      */
     public WorldState withCastleOwner(Cell cell, Side side) {
-        Cell origin = WorldSnapshot.objectId(map, cell, MapObject.Type.CASTLE);
-        return withSnapshot(snapshot.withCastleOwner(origin, side));
+        return castles().capture(cell, side);
     }
 
     WorldState withTroops(Deployment deployment, MovementOrders orders) {
@@ -237,7 +237,6 @@ public final class WorldState {
 
     /**
      * Фиксирует победу над защитником. Исходная позиция сохраняется.
-     *
      * @param cell клетка взятых руин
      * @return новая позиция после победы
      * @throws IllegalArgumentException если на клетке нет руин

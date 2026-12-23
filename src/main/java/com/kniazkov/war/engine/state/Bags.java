@@ -93,7 +93,7 @@ public final class Bags {
 
     private Cell site(UnitId id) {
         Cell cell = snapshot.deployment().requireLocation(id);
-        if (!BagPlacement.supported(state.map(), cell) || guarded(cell)) {
+        if (!state.map().hasGround(cell) || guarded(cell)) {
             throw new IllegalArgumentException("Передача бонусов недоступна на клетке " + cell);
         }
         return cell;

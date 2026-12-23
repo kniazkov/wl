@@ -3,7 +3,6 @@ package com.kniazkov.war.engine.state;
 import com.kniazkov.war.core.bonus.Bag;
 import com.kniazkov.war.core.bonus.Bonus;
 import com.kniazkov.war.core.map.Cell;
-import com.kniazkov.war.core.map.Terrain;
 import com.kniazkov.war.core.map.WorldMap;
 import com.kniazkov.war.engine.state.castle.CastleState;
 import java.util.ArrayList;
@@ -26,24 +25,16 @@ final class BagPlacement {
         return Map.copyOf(result);
     }
 
-    static boolean supported(WorldMap map, Cell cell) {
-        if (map.hasBridge(cell) || map.objectAt(cell).isPresent()) {
-            return true;
-        }
-        Terrain terrain = map.terrain(cell);
-        return !terrain.water() && terrain != Terrain.MOUNTAINS;
-    }
-
     static void validate(WorldMap map, Map<Cell, Bag> bags) {
         for (Cell cell : bags.keySet()) {
-            if (!StackSite.at(map, cell).origin().equals(cell) || !supported(map, cell)) {
+            if (!StackSite.at(map, cell).origin().equals(cell) || !map.hasGround(cell)) {
                 throw new IllegalArgumentException("Недопустимое место мешка " + cell);
             }
         }
     }
 
     static Map<Cell, Bag> afterLoss(WorldMap map, Map<Cell, Bag> bags, Optional<Cell> site, List<Bonus> bonuses) {
-        if (bonuses.isEmpty() || site.isEmpty() || !supported(map, site.orElseThrow())) {
+        if (bonuses.isEmpty() || site.isEmpty() || !map.hasGround(site.orElseThrow())) {
             return bags;
         }
         Cell cell = site.orElseThrow();

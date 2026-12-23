@@ -149,6 +149,7 @@ public final class Troops {
     /**
      * Записывает потерю после расчёта боя. Бонусы погибшего остаются на месте сражения,
      * даже если он атаковал с соседней клетки. На воде без моста и в горах они пропадают.
+     * Бюджет проверяют после всех потерь и смены владельца через {@link Economy#review(Side)}.
      *
      * @param id номер выбывшего участника боя
      * @param battle клетка защитника, руин или любая клетка штурмуемого замка
@@ -160,6 +161,15 @@ public final class Troops {
         deployment.requireLocation(id);
         Cell origin = StackSite.at(state.map(), battle).origin();
         return state.withSnapshot(state.snapshot().withoutUnit(id, state.map(), Optional.of(origin)));
+    }
+
+    WorldState removeUnit(UnitId id) {
+        var cell = deployment.location(id);
+        WorldState next = state.withSnapshot(state.snapshot().withoutUnit(id, state.map(), cell));
+        if (cell.isPresent() && state.unit(id).orElseThrow().owner() instanceof Side side) {
+            return next.economy().review(side);
+        }
+        return next;
     }
 
     private WorldState arrival(Deployment placed, MovementOrders next, Set<UnitId> members, Cell cell) {

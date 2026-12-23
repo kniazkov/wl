@@ -1,6 +1,7 @@
 package com.kniazkov.war.engine.state;
 
 import com.kniazkov.war.core.bonus.Bag;
+import com.kniazkov.war.core.economy.SideEconomy;
 import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.map.MapObject;
 import com.kniazkov.war.core.map.WorldMap;
@@ -30,10 +31,11 @@ import java.util.function.UnaryOperator;
  * @param orders действующие задания и их очерёдность
  * @param libraryAccess стороны, чьи рыцари хотя бы раз вошли в библиотеку за эту партию
  * @param bags непустые мешки по клеткам поля и верхним левым клеткам замков
+ * @param economies казна и блокировка заказов каждой стороны
  */
 public record WorldSnapshot(GameRules rules, UnitId nextUnitId, RuinsState ruins, UnitRegistry units,
                             Deployment deployment, MovementOrders orders, Set<Side> libraryAccess,
-                            Map<Cell, Bag> bags) {
+                            Map<Cell, Bag> bags, Map<Side, SideEconomy> economies) {
     /**
      * Создаёт снимок по правилам первой версии.
      *
@@ -68,7 +70,7 @@ public record WorldSnapshot(GameRules rules, UnitId nextUnitId, RuinsState ruins
     }
 
     /**
-     * Создаёт позицию без мешков до первого посещения библиотеки.
+     * Создаёт позицию с начальной казной, без мешков, до первого посещения библиотеки.
      *
      * @param rules версия правил партии
      * @param nextUnitId следующий свободный номер
@@ -79,11 +81,12 @@ public record WorldSnapshot(GameRules rules, UnitId nextUnitId, RuinsState ruins
      */
     public WorldSnapshot(GameRules rules, UnitId nextUnitId, RuinsState ruins, UnitRegistry units,
                          Deployment deployment, MovementOrders orders) {
-        this(rules, nextUnitId, ruins, units, deployment, orders, Set.of(), Map.of());
+        this(rules, nextUnitId, ruins, units, deployment, orders, Set.of(), Map.of(),
+                Accounts.initial(deployment, units));
     }
 
     /**
-     * Проверяет наличие частей позиции и фиксирует список читателей и мешки.
+     * Проверяет наличие частей позиции и фиксирует коллекции снимка.
      *
      * @throws NullPointerException если отсутствует обязательное значение
      */
@@ -96,6 +99,7 @@ public record WorldSnapshot(GameRules rules, UnitId nextUnitId, RuinsState ruins
         Objects.requireNonNull(orders, "orders");
         libraryAccess = Set.copyOf(libraryAccess);
         bags = Map.copyOf(bags);
+        economies = Map.copyOf(economies);
     }
 
     /** {@return только отметки о взятии для расчёта проходимости} */
@@ -106,26 +110,30 @@ public record WorldSnapshot(GameRules rules, UnitId nextUnitId, RuinsState ruins
     static WorldSnapshot initial(WorldMap map, Map<Cell, CastleState> castles, Map<Cell, RuinsSpec> specs) {
         RuinsState ruins = new RuinsState(specs, Set.of());
         var initial = Map.copyOf(castles);
+        Deployment deployment = Deployment.initial(initial);
         WorldSnapshot snapshot = new WorldSnapshot(GameRules.current(), new UnitId(1), ruins,
-                UnitRegistry.EMPTY, Deployment.initial(initial), MovementOrders.EMPTY, Set.of(),
-                BagPlacement.initial(initial));
+                UnitRegistry.EMPTY, deployment, MovementOrders.EMPTY, Set.of(),
+                BagPlacement.initial(initial), Accounts.initial(deployment, UnitRegistry.EMPTY));
         snapshot.validate(map);
         return snapshot;
     }
 
     WorldSnapshot afterIssue(UnitRegistry updated) {
         UnitId next = new UnitId(Math.incrementExact(nextUnitId.value()));
-        return new WorldSnapshot(rules, next, ruins, updated, deployment, orders, libraryAccess, bags);
+        var accounts = updated == units ? economies
+                : Accounts.include(economies, updated.find(nextUnitId).orElseThrow().owner());
+        return new WorldSnapshot(rules, next, ruins, updated, deployment, orders, libraryAccess, bags, accounts);
     }
 
     WorldSnapshot withRuinsTaken(Cell id) {
         return new WorldSnapshot(rules, nextUnitId, ruins.withTaken(id), units, deployment, orders,
-                libraryAccess, bags);
+                libraryAccess, bags, economies);
     }
 
     WorldSnapshot withCastleOwner(Cell origin, Side side) {
         CastleState captured = deployment.castle(origin).capturedBy(side);
-        return withUnits(units, deployment.withCastle(origin, captured), orders);
+        var next = withUnits(units, deployment.withCastle(origin, captured), orders);
+        return next.withEconomies(Accounts.include(economies, side));
     }
 
     WorldSnapshot withRemainingMovement(UnitId id, int points) {
@@ -137,11 +145,17 @@ public record WorldSnapshot(GameRules rules, UnitId nextUnitId, RuinsState ruins
         UnitRegistry remaining = units.without(id);
         var items = units.find(id).orElseThrow().bonuses();
         return new WorldSnapshot(rules, nextUnitId, ruins, remaining, deployment.remove(id),
-                orders.without(Set.of(id)), libraryAccess, BagPlacement.afterLoss(map, bags, site, items));
+                orders.without(Set.of(id)), libraryAccess, BagPlacement.afterLoss(map, bags, site, items), economies);
     }
 
     WorldSnapshot withBags(Map<Cell, Bag> updated) {
-        return new WorldSnapshot(rules, nextUnitId, ruins, units, deployment, orders, libraryAccess, updated);
+        return new WorldSnapshot(rules, nextUnitId, ruins, units, deployment, orders,
+                libraryAccess, updated, economies);
+    }
+
+    WorldSnapshot withEconomies(Map<Side, SideEconomy> updated) {
+        return updated == economies ? this
+                : new WorldSnapshot(rules, nextUnitId, ruins, units, deployment, orders, libraryAccess, bags, updated);
     }
 
     WorldSnapshot updateAndReorder(UnitId id, UnaryOperator<Unit> change) {
@@ -153,7 +167,7 @@ public record WorldSnapshot(GameRules rules, UnitId nextUnitId, RuinsState ruins
         if (units == updated && deployment == placed && orders == tasks) {
             return this;
         }
-        return new WorldSnapshot(rules, nextUnitId, ruins, updated, placed, tasks, libraryAccess, bags);
+        return new WorldSnapshot(rules, nextUnitId, ruins, updated, placed, tasks, libraryAccess, bags, economies);
     }
 
     WorldSnapshot afterLibraryVisit(Cell cell) {
@@ -164,7 +178,7 @@ public record WorldSnapshot(GameRules rules, UnitId nextUnitId, RuinsState ruins
         var readers = EnumSet.noneOf(Side.class);
         readers.addAll(libraryAccess);
         readers.add(reader.orElseThrow());
-        return new WorldSnapshot(rules, nextUnitId, ruins, units, deployment, orders, readers, bags);
+        return new WorldSnapshot(rules, nextUnitId, ruins, units, deployment, orders, readers, bags, economies);
     }
 
     private Optional<Side> newReaderAt(Cell cell) {
@@ -191,6 +205,7 @@ public record WorldSnapshot(GameRules rules, UnitId nextUnitId, RuinsState ruins
         deployment.validate(map, this);
         orders.validate(map, deployment);
         BagPlacement.validate(map, bags);
+        Accounts.validate(this);
         validateLibraries(map);
     }
 
@@ -211,6 +226,9 @@ public record WorldSnapshot(GameRules rules, UnitId nextUnitId, RuinsState ruins
             throw new IllegalArgumentException("Не выдан номер воина " + unit.id());
         }
         validateType(unit.type());
+        if (unit.owner() instanceof Side side) {
+            Accounts.require(this, side);
+        }
         for (Cell temple : unit.temples()) {
             objectId(map, temple, MapObject.Type.TEMPLE);
         }

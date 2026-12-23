@@ -59,17 +59,22 @@ public final class Castles {
     }
 
     /**
-     * Фиксирует подтверждённый заказ после проверки права стороны начать производство.
+     * Фиксирует подтверждённый заказ, проверяя общую блокировку стороны после дезертирства.
      *
      * @param side сторона, отдающая приказ
      * @param cell клетка замка
      * @param type тип из списка производства
      * @return позиция после выбора
      * @throws IllegalArgumentException если своего замка нет или тип недоступен
+     * @throws IllegalStateException если сторона временно не может давать заказы
      */
     public WorldState order(Side side, Cell cell, UnitType type) {
         Cell id = origin(cell);
-        return update(id, ownedBy(side, id).producing(type));
+        CastleState castle = ownedBy(side, id);
+        if (state.economy().of(side).productionBlocked()) {
+            throw new IllegalStateException("Производство заблокировано для стороны " + side);
+        }
+        return update(id, castle.producing(type));
     }
 
     /**
@@ -86,18 +91,21 @@ public final class Castles {
     }
 
     /**
-     * Записывает улучшение после проверки и списания стоимости исполнителем команды.
+     * Одним переходом оплачивает подтверждённую покупку и повышает уровень укреплений.
      *
      * @param side владелец замка
      * @param cell клетка замка
      * @param round раунд покупки
      * @return позиция с улучшенными укреплениями
      * @throws IllegalArgumentException если в указанном месте нет своего замка
-     * @throws IllegalStateException если сейчас улучшение недоступно
+     * @throws IllegalStateException если сейчас улучшение недоступно или не хватает золота
      */
     public WorldState recordUpgrade(Side side, Cell cell, int round) {
         Cell id = origin(cell);
-        return update(id, ownedBy(side, id).upgraded(round));
+        CastleState castle = ownedBy(side, id);
+        int cost = castle.upgradeCost(round)
+                .orElseThrow(() -> new IllegalStateException("Улучшение недоступно в этом раунде"));
+        return state.economy().spend(side, cost).castles().update(id, castle.upgraded(round));
     }
 
     /**
@@ -195,6 +203,19 @@ public final class Castles {
                 .flatMap(member -> state.unit(member).orElseThrow().bonuses().stream())
                 .filter(bonus -> bonus == Bonus.PRODUCTION)
                 .count());
+    }
+
+    WorldState capture(Cell cell, Side side) {
+        Cell id = origin(cell);
+        var previous = deployment.castle(id).owner();
+        if (previous == side) {
+            return state;
+        }
+        WorldState captured = state.withSnapshot(state.snapshot().withCastleOwner(id, side));
+        if (previous instanceof Side defender) {
+            captured = captured.economy().review(defender);
+        }
+        return captured.economy().review(side);
     }
 
     private CastleState ownedBy(Side side, Cell id) {

@@ -42,6 +42,18 @@ public interface WorldMap {
     }
 
     /**
+     * Проверяет, есть ли опора для пешего воина и оставленных вещей.
+     * Мост и неподвижный объект дают опору независимо от исходного рельефа.
+     *
+     * @param cell клетка карты
+     * @return истина на суше вне гор, на мосту или в неподвижном объекте
+     */
+    default boolean hasGround(Cell cell) {
+        Terrain type = terrain(cell);
+        return (!type.water() && type != Terrain.MOUNTAINS) || hasBridge(cell) || objectAt(cell).isPresent();
+    }
+
+    /**
      * Проверяет наличие дороги, включая участок на мосту.
      *
      * @param cell клетка карты
