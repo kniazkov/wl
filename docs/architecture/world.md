@@ -794,6 +794,53 @@ TaxView outsider = afterLoss.castles().taxes(Side.GREEN);
 После захвата красные узнали налог 37. И `actual`, и `remembered` равны 37, хотя в `afterLoss`
 налог получают синие. Зелёные этим замком не владели. Для них `outsider.knownAt(id)` пуст.
 
+### Осмотр чужих замков
+
+Для человека и ИИ сеанс создаёт [PositionInspection](../../src/main/java/com/kniazkov/war/engine/visibility/PositionInspection.java)
+по одной позиции и цвету наблюдателя. Через [Inspection](../../src/main/java/com/kniazkov/war/core/view/Inspection.java)
+можно передать только клетку. Сменить сторону запросом нельзя. После изменения позиции для новых
+запросов сеанс использует новый экземпляр. Предыдущий остаётся пригодным для параллельного анализа
+своей позиции.
+
+Метод `castle(cell)` принимает любую из четырёх клеток [чужого города](../game-design/visibility.md#сведения-о-замках).
+Вне замка и в своём городе результат пуст. Для своего города есть [управление](#ручное-управление-замком).
+У пустого вражеского города есть владелец, укрепления и список производства, а список защитников пуст.
+
+В [CastleInspectionView](../../src/main/java/com/kniazkov/war/core/view/CastleInspectionView.java)
+попадают только доступные наблюдателю данные.
+
+| Поле | Содержимое |
+| --- | --- |
+| `castle`, `owner`, `fortification` | Верхняя левая клетка, текущий владелец или `Owner.NEUTRAL` и уровень укреплений. |
+| `garrison` | По одному `UnitType` на каждого защитника в порядке боя. Два копейщика дают два одинаковых значка. |
+| `products` | Все типы из списка производства в порядке карточек, включая корабль в замке с верфью. |
+| `knownTax` | Результат `TaxView.knownAt`. Оценка для прогноза сюда не попадает. |
+| `libraryEntry` | Запись [справочника](#библиотеки-и-справочник) только для нейтрального замка, пока он не захвачен. |
+
+Состав берём из общего гарнизона, где защитники уже выстроены. Перестановка двух рыцарей из-за
+изменения ценности бонусов оставляет тот же ряд типов. В результате осмотра нет номеров воинов,
+личной силы, оставшихся очков движения, бонусов рыцарей, приказов и текущего заказа замка.
+
+В позиции `visiting` красные уже открыли справочник. В позиции `afterLoss` они помнят налог
+утраченного замка. В этой ветви синие ставят в гарнизон всадника и двух копейщиков, затем заказывают
+следующего всадника.
+
+```java
+Inspection reader = new PositionInspection(visiting, Side.RED);
+CastleInspectionView neutralView = reader.castle(clicked).orElseThrow();
+WorldState defended = afterLoss.troops().add(catalog.cavalry(), Side.BLUE, id).state()
+        .troops().add(catalog.spearman(), Side.BLUE, clicked).state()
+        .troops().add(catalog.spearman(), Side.BLUE, id).state();
+WorldState producing = defended.castles().order(Side.BLUE, clicked, catalog.cavalry());
+Inspection redInspection = new PositionInspection(producing, Side.RED);
+CastleInspectionView enemyView = redInspection.castle(id).orElseThrow();
+boolean sameReport = enemyView.equals(new PositionInspection(defended, Side.RED).castle(clicked).orElseThrow());
+```
+
+В `neutralView` налог неизвестен. Запись есть, но поле `artifact` пусто, поэтому возле книги
+будет прочерк. В `enemyView` видны два копейщика и всадник, налог равен 37, запись недоступна.
+Начало производства не меняет результат осмотра, поэтому `sameReport` равно `true`.
+
 ### Улучшение укреплений
 
 `upgradeCost(round)` возвращает цену [следующего уровня](../game-design/cities.md#повышение-уровня-укреплений).
