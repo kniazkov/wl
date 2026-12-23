@@ -5,6 +5,7 @@ import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.map.MapObject;
 import com.kniazkov.war.core.map.WorldMap;
 import com.kniazkov.war.core.rules.GameRules;
+import com.kniazkov.war.core.setup.ruins.RuinsSpec;
 import com.kniazkov.war.core.side.Owner;
 import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.core.unit.Unit;
@@ -15,7 +16,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 
 /**
  * Состояние партии в одной позиции. Доступно ядру, у всех версий одна и та же карта.
@@ -26,14 +26,24 @@ public final class WorldState {
     private final WorldSnapshot snapshot;
 
     /**
-     * Создаёт позицию на карте без замков.
+     * Создаёт позицию на карте без замков и руин.
      *
      * @param map общая карта партии
-     * @throws NullPointerException если карта не задана
-     * @throws IllegalArgumentException если для замков карты нужны начальные данные
+     * @throws IllegalArgumentException если на карте есть замки или руины
      */
     public WorldState(WorldMap map) {
         this(map, Map.of());
+    }
+
+    /**
+     * Создаёт позицию на карте без руин.
+     *
+     * @param map общая карта партии
+     * @param castles начальные состояния по верхним левым клеткам всех замков
+     * @throws IllegalArgumentException если на карте есть руины или неверно заданы замки
+     */
+    public WorldState(WorldMap map, Map<Cell, CastleState> castles) {
+        this(map, castles, Map.of());
     }
 
     /**
@@ -41,10 +51,11 @@ public final class WorldState {
      *
      * @param map общая карта партии
      * @param castles начальные состояния по верхним левым клеткам всех замков
-     * @throws IllegalArgumentException если замок пропущен или данные противоречат карте и правилам
+     * @param ruins исходные записи для всех клеток руин
+     * @throws IllegalArgumentException если данные неполны или противоречат карте и правилам
      */
-    public WorldState(WorldMap map, Map<Cell, CastleState> castles) {
-        this(map, WorldSnapshot.initial(map, castles));
+    public WorldState(WorldMap map, Map<Cell, CastleState> castles, Map<Cell, RuinsSpec> ruins) {
+        this(map, WorldSnapshot.initial(map, castles, ruins));
     }
 
     private WorldState(WorldMap map, WorldSnapshot snapshot) {
@@ -130,8 +141,7 @@ public final class WorldState {
      * @throws IllegalArgumentException если воина нет в позиции или остаток недопустим
      */
     public WorldState withRemainingMovement(UnitId id, int points) {
-        UnitRegistry updated = snapshot.units().update(id, unit -> unit.withRemainingMovement(points));
-        return withUnits(updated, snapshot.deployment(), snapshot.orders());
+        return withSnapshot(snapshot.withRemainingMovement(id, points));
     }
 
     /**
@@ -146,7 +156,7 @@ public final class WorldState {
     public WorldState withTempleVisited(UnitId id, Cell cell) {
         Cell temple = WorldSnapshot.objectId(map, cell, MapObject.Type.TEMPLE);
         UnitRegistry updated = snapshot.units().update(id, unit -> unit.withTempleVisited(temple));
-        return reordered(id, updated);
+        return withSnapshot(snapshot.reordered(id, updated));
     }
 
     /**
@@ -159,7 +169,7 @@ public final class WorldState {
      */
     public WorldState withBonuses(UnitId id, List<Bonus> bonuses) {
         UnitRegistry updated = snapshot.units().update(id, unit -> unit.withBonuses(bonuses));
-        return reordered(id, updated);
+        return withSnapshot(snapshot.reordered(id, updated));
     }
 
     /**
@@ -170,8 +180,7 @@ public final class WorldState {
      * @throws IllegalArgumentException если воина нет в позиции
      */
     public WorldState removeUnit(UnitId id) {
-        return withUnits(snapshot.units().without(id), snapshot.deployment().remove(id),
-                snapshot.orders().without(Set.of(id)));
+        return withSnapshot(snapshot.withoutUnit(id));
     }
 
     /** {@return размещение воинов и операции с заданиями для этой позиции} */
@@ -200,22 +209,16 @@ public final class WorldState {
     }
 
     WorldState withTroops(Deployment deployment, MovementOrders orders) {
-        return withUnits(snapshot.units(), deployment, orders);
+        return withSnapshot(snapshot.withUnits(snapshot.units(), deployment, orders));
     }
 
-    private WorldState reordered(UnitId id, UnitRegistry units) {
-        if (snapshot.units() == units) {
-            return this;
-        }
-        return withUnits(units, snapshot.deployment().reorder(id, units), snapshot.orders());
+    private WorldState withSnapshot(WorldSnapshot next) {
+        return snapshot == next ? this : new WorldState(map, next);
     }
 
-    private WorldState withUnits(UnitRegistry units, Deployment deployment, MovementOrders orders) {
-        if (snapshot.units() == units && snapshot.deployment() == deployment && snapshot.orders() == orders) {
-            return this;
-        }
-        return new WorldState(map, new WorldSnapshot(rules(), snapshot.nextUnitId(), snapshot.takenRuins(),
-                units, deployment, orders));
+    /** {@return исходные описания руин и отметки об их взятии для ядра} */
+    public RuinsState ruins() {
+        return snapshot.ruins();
     }
 
     /**
@@ -241,6 +244,6 @@ public final class WorldState {
      */
     public WorldState withRuinsTaken(Cell cell) {
         Cell id = WorldSnapshot.objectId(map, cell, MapObject.Type.RUINS);
-        return new WorldState(map, snapshot.withRuinsTaken(id));
+        return withSnapshot(snapshot.withRuinsTaken(id));
     }
 }

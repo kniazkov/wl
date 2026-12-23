@@ -277,18 +277,21 @@ Optional<MapObject> closest = nearest.targetFrom(between);
 
 В [WorldState](../../src/main/java/com/kniazkov/war/engine/state/WorldState.java) учёт
 [взятых руин](../game-design/ruins.md#взятие-руин) и счётчик воинов меняются независимо.
-При создании позиции указываем начальное состояние каждого замка по его верхней левой клетке.
-Ядро отклоняет лишние ключи и пропуски. Конструктор `new WorldState(map)` подходит для карт без замков.
+При создании позиции для каждого замка задаём его начальное состояние, а для каждой клетки руин —
+защитника и награду. Ключом замка служит верхняя левая клетка. Ядро отклоняет лишние ключи и пропуски.
+Для карт без руин доступен `new WorldState(map, castles)`, а без замков и руин — `new WorldState(map)`.
 
 На карте из примера западный замок нейтрален, восточный принадлежит синим.
+Руины охраняет один демон. За победу рыцарь получит трёх демонов.
 
 ```java
 UnitCatalog catalog = GameRules.current().units();
 CastleSpec westernSpec = new CastleSpec(37, List.of(catalog.cavalry(), catalog.spearman()));
 CastleSpec easternSpec = new CastleSpec(34, List.of(catalog.archer(), catalog.cavalry()));
+RuinsSpec den = new RuinsSpec(catalog.demon(), new UnitsReward(catalog.demon(), 3));
 WorldState before = new WorldState(map, Map.of(
         id, CastleState.neutral(westernSpec, 3),
-        new Cell(21, 8), CastleState.starting(easternSpec, Side.BLUE)));
+        new Cell(21, 8), CastleState.starting(easternSpec, Side.BLUE)), Map.of(ruins, den));
 WorldState after = before.withRuinsTaken(ruins);
 ```
 
@@ -296,6 +299,49 @@ WorldState after = before.withRuinsTaken(ruins);
 возвращает `false`. Обе позиции используют один экземпляр карты. Повторное взятие тех же руин
 в позиции `after` отклоняется. При поражении отметка о взятии не ставится.
 Расчёт поединка и выдача награды в этот переход не входят.
+
+## Защитники и награды руин
+
+[RuinsSpec](../../src/main/java/com/kniazkov/war/core/setup/ruins/RuinsSpec.java) содержит две ссылки.
+`guard()` возвращает тип единственного защитника из каталога партии. Его базовая сила доступна через
+`guard().strength()`. Защитник не входит в стек и не получает `UnitId`.
+`reward()` возвращает выбранную при создании карты награду.
+
+Интерфейс [RuinsReward](../../src/main/java/com/kniazkov/war/core/ruins/RuinsReward.java)
+объявлен `sealed` и допускает три неизменяемые реализации.
+
+| Тип | Что задано при создании | Что проверяется |
+| --- | --- | --- |
+| [GoldReward](../../src/main/java/com/kniazkov/war/core/ruins/GoldReward.java) | Точная сумма золота | Сумма входит в диапазон защитника, включая обе границы. |
+| [BonusReward](../../src/main/java/com/kniazkov/war/core/ruins/BonusReward.java) | Один вид бонуса | Бонус разрешён этому защитнику. «Полёт» и «Передвижение» охраняют только драконы. |
+| [UnitsReward](../../src/main/java/com/kniazkov/war/core/ruins/UnitsReward.java) | Тип и численность подкрепления | Тип совпадает с защитником. Волшебников и драконов бывает от 1 до 2, чертей и демонов от 1 до 3. |
+
+[Ограничения наград](../../src/main/java/com/kniazkov/war/core/ruins/RewardLimits.java) соответствуют
+[таблице ТЗ](../game-design/ruins-rewards.md#защитник-и-награда). При создании и восстановлении позиции
+ядро сверяет клетки с картой и типы с версией правил. По всем исходным записям допускается не более
+одного «Полёта», одного «Передвижения» и восьми «Неуязвимостей». За обязательное наличие двух особых
+наград на полной карте, пропорции и [случайное распределение](../game-design/ruins-rewards.md#распределение-по-клеткам)
+отвечает генератор. Для проверки отдельных переходов можно собрать фрагмент карты, как в примере выше.
+
+[RuinsState](../../src/main/java/com/kniazkov/war/engine/state/RuinsState.java) хранит исходные записи
+и отдельно множество взятых клеток. Взятие меняет только множество в новой позиции.
+
+```java
+RuinsSpec encounter = before.ruins().guarded(ruins).orElseThrow();
+int guardStrength = encounter.guard().strength();
+boolean preserved = after.ruins().at(ruins) == encounter;
+boolean cleared = after.ruins().guarded(ruins).isEmpty();
+boolean untouched = before.snapshot().nextUnitId().equals(after.snapshot().nextUnitId());
+```
+
+В примере сила защитника равна 8. Все три проверки возвращают `true`.
+Воины из награды получат номера только при [размещении](../game-design/ruins.md#размещение-воинов-полученных-в-награду).
+Неудачная попытка оставляет того же защитника и ту же награду для следующего поединка.
+
+Методы `at` и `guarded` доступны ядру. Первый возвращает исходную запись даже после взятия.
+Второй возвращает её только для охраняемых руин. Для показа игроку или ИИ дополнительно требуется
+[доступ стороны к справочнику](../game-design/libraries.md#доступ-разных-сторон).
+[Мешок на клетке](../game-design/visibility.md#артефакты-и-руины) учитывается отдельно и не меняет награду.
 
 ## Постоянные номера воинов
 
@@ -323,7 +369,7 @@ UnitIdAllocation third = resumed.addUnit(spearman, Side.RED);
 ```
 
 В примере выданы номера 1, 2 и 3. [WorldSnapshot](../../src/main/java/com/kniazkov/war/engine/state/WorldSnapshot.java)
-содержит версию правил, следующий свободный номер, множество взятых руин, реестр воинов,
+содержит версию правил, следующий свободный номер, описания и отметки взятия руин, реестр воинов,
 их размещение, полные состояния замков и очередь заданий.
 Воин № 2 выбыл до сохранения. После восстановления следующим остаётся № 3. Подсчёт по выжившим дал бы повторный номер.
 
