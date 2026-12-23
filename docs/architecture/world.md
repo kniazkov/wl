@@ -794,6 +794,40 @@ TaxView outsider = afterLoss.castles().taxes(Side.GREEN);
 После захвата красные узнали налог 37. И `actual`, и `remembered` равны 37, хотя в `afterLoss`
 налог получают синие. Зелёные этим замком не владели. Для них `outsider.knownAt(id)` пуст.
 
+### Осмотр вражеского стека
+
+Метод [Inspection.stack(cell)](../../src/main/java/com/kniazkov/war/core/view/Inspection.java)
+показывает [вражеский отряд](../game-design/visibility.md#вражеский-отряд) вне замка.
+[StackInspectionView](../../src/main/java/com/kniazkov/war/core/view/StackInspectionView.java)
+содержит клетку, цвет владельца и неизменяемый список `types()`. В нём по одному `UnitType` на каждого
+участника в порядке строя. Для человека и ИИ действуют одинаковые правила.
+
+| Где запрошен осмотр | Результат `stack(cell)` |
+| --- | --- |
+| Свободная клетка или собственный отряд | Пустой результат. |
+| Любая из четырёх клеток замка | Пустой результат. Для чужого гарнизона служит [осмотр замка](#осмотр-чужих-замков). |
+| Вражеский стек на суше, в храме, библиотеке или взятых руинах | Видны все воины, в том числе оставшиеся без приказа. |
+| Вражеские корабли на воде или под мостом | Один [общий стек](../game-design/transport.md#несколько-кораблей-в-одном-стеке) со всеми пассажирами. |
+| Рыцарь на грифоне над горой | Сначала грифон, затем рыцарь. Особая [очередность в бою](../game-design/knights-in-battle.md) порядок значков не меняет. |
+
+`Troops.fieldStackAt` исключает гарнизоны до чтения состава. Для поля и замка
+`PositionInspection` одинаково преобразует номера участников в типы. Номера, личная сила,
+бонусы, оставшиеся очки движения и приказы в результат не входят.
+
+Вернёмся к [отряду на развилке](#стек-и-отряды-в-движении). Синие осматривают красных до шага и после него.
+
+```java
+Inspection beforeMarch = new PositionInspection(split, Side.BLUE);
+StackInspectionView together = beforeMarch.stack(fork).orElseThrow();
+Inspection afterMarch = new PositionInspection(marched, Side.BLUE);
+StackInspectionView stayed = afterMarch.stack(fork).orElseThrow();
+StackInspectionView departed = afterMarch.stack(east).orElseThrow();
+```
+
+В `together` видны два копейщика, лучник и рыцарь. Из осмотра нельзя узнать, кто из них получил
+задание. После шага в `stayed` остались лучник и рыцарь, а в `departed` видны оба копейщика.
+Прежний запрос через `beforeMarch` по-прежнему показывает всех четверых.
+
 ### Осмотр чужих замков
 
 Для человека и ИИ сеанс создаёт [PositionInspection](../../src/main/java/com/kniazkov/war/engine/visibility/PositionInspection.java)

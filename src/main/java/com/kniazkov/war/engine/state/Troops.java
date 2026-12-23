@@ -40,6 +40,16 @@ public final class Troops {
     }
 
     /**
+     * Находит только полевой стек, в том числе на воде, мосту и в зданиях вне замков.
+     * @param cell клетка карты
+     * @return стек на клетке или пустой результат для любой клетки замка и свободного места
+     * @throws IndexOutOfBoundsException если клетка вне карты
+     */
+    public Optional<UnitStack> fieldStackAt(Cell cell) {
+        return StackSite.at(state.map(), cell).castle() ? Optional.empty() : deployment.at(cell);
+    }
+
+    /**
      * Находит владельца замка независимо от гарнизона, а в поле владельца стека.
      *
      * @param cell клетка карты

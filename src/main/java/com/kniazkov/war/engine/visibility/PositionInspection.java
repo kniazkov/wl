@@ -3,9 +3,11 @@ package com.kniazkov.war.engine.visibility;
 import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.map.MapObject;
 import com.kniazkov.war.core.side.Side;
+import com.kniazkov.war.core.stack.UnitStack;
 import com.kniazkov.war.core.unit.UnitType;
 import com.kniazkov.war.core.view.CastleInspectionView;
 import com.kniazkov.war.core.view.Inspection;
+import com.kniazkov.war.core.view.StackInspectionView;
 import com.kniazkov.war.core.view.TaxView;
 import com.kniazkov.war.core.view.library.LibraryView;
 import com.kniazkov.war.engine.state.WorldState;
@@ -33,6 +35,16 @@ public final class PositionInspection implements Inspection {
     }
 
     @Override
+    public Optional<StackInspectionView> stack(Cell cell) {
+        return world.troops().fieldStackAt(cell).flatMap(stack -> {
+            if (stack.owner() instanceof Side owner && owner != observer) {
+                return Optional.of(new StackInspectionView(cell, owner, types(stack)));
+            }
+            return Optional.empty();
+        });
+    }
+
+    @Override
     public Optional<CastleInspectionView> castle(Cell cell) {
         return world.map().objectAt(cell)
                 .filter(object -> object.type() == MapObject.Type.CASTLE)
@@ -45,14 +57,14 @@ public final class PositionInspection implements Inspection {
         if (castle.owner() == observer) {
             return Optional.empty();
         }
+        var garrison = world.troops().stackAt(origin).map(this::types).orElse(List.of());
         return Optional.of(new CastleInspectionView(origin, castle.owner(), castle.fortification(),
-                garrison(origin), castle.spec().products(), taxes.knownAt(origin),
+                garrison, castle.spec().products(), taxes.knownAt(origin),
                 library.flatMap(book -> book.castle(origin))));
     }
 
-    private List<UnitType> garrison(Cell origin) {
-        return world.troops().stackAt(origin).stream()
-                .flatMap(stack -> stack.members().stream())
+    private List<UnitType> types(UnitStack stack) {
+        return stack.members().stream()
                 .map(id -> world.unit(id).orElseThrow().type())
                 .toList();
     }
