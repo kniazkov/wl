@@ -10,6 +10,7 @@ import com.kniazkov.war.core.unit.UnitType;
 import com.kniazkov.war.engine.random.GameRandom;
 import com.kniazkov.war.engine.recruitment.RecruitmentState;
 import com.kniazkov.war.engine.state.WorldState;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 
@@ -53,32 +54,24 @@ public final class GameState {
      */
     public static GameState restore(WorldMap map, GameSnapshot snapshot) {
         WorldState restored = WorldState.restore(map, snapshot.world());
+        snapshot.pendingPickups().validateSites(restored, snapshot.turn());
         snapshot.messages().validateContents(restored, snapshot.human());
         snapshot.messages().recruitment().ifPresent(plan -> plan.validate(restored,
                 snapshot.turn().side().orElseThrow(), snapshot.turn().phase() == TurnPhase.RECRUITMENT_ARRIVALS));
         return new GameState(restored, snapshot);
     }
 
-    /**
-     * Возвращает полную позицию для ядра.
-     * @return мир после уже исполненных действий
-     */
+    /** {@return полная позиция ядра после уже исполненных действий} */
     public WorldState world() {
         return world;
     }
 
-    /**
-     * Возвращает точку продолжения партии.
-     * @return согласованные данные для записи
-     */
+    /** {@return согласованные данные для записи и продолжения партии} */
     public GameSnapshot snapshot() {
         return snapshot;
     }
 
-    /**
-     * Указывает, какое действие ожидается сейчас.
-     * @return раунд, этап и обрабатываемая сторона
-     */
+    /** {@return раунд, этап и обрабатываемая сторона} */
     public TurnState turn() {
         return snapshot.turn();
     }
@@ -170,6 +163,11 @@ public final class GameState {
         return new Recruitment(this);
     }
 
+    /** {@return постановка мест в очередь и решения о подборе бонусов} */
+    public Pickups pickups() {
+        return new Pickups(this);
+    }
+
     /**
      * Назначает производство во время хода владельца.
      * @param side действующая сторона
@@ -210,7 +208,27 @@ public final class GameState {
 
     GameState transition(WorldState updated, TurnState next, RoundMessages messages, GameRandom random,
                          Map<Side, RecruitmentState> recruitment) {
-        var saved = new GameSnapshot(updated.snapshot(), next, snapshot.human(), messages, random, recruitment);
+        return transition(updated, next, messages, random, recruitment, snapshot.pendingPickups());
+    }
+
+    GameState transition(WorldState updated, TurnState next, RoundMessages messages, GameRandom random,
+                         Map<Side, RecruitmentState> recruitment, PendingPickups pending) {
+        var owners = updated.snapshot().deployment().castleOwners();
+        if (!owners.equals(recruitment.keySet())) {
+            var remaining = new EnumMap<>(recruitment);
+            remaining.keySet().retainAll(owners);
+            recruitment = remaining;
+            pending = pending.forActive(owners);
+        }
+        if (next.phase() == TurnPhase.ORDERS) {
+            Side side = next.side().orElseThrow();
+            pending = pending.beforeOrders(updated, side);
+            if (!pending.queue(side).isEmpty()) {
+                next = TurnState.forSide(next.round(), TurnPhase.PICKUP, side);
+            }
+        }
+        var saved = new GameSnapshot(updated.snapshot(), next, snapshot.human(), messages,
+                random, recruitment, pending);
         return new GameState(updated, saved);
     }
 

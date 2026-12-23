@@ -116,11 +116,11 @@ public final class Recruitment {
         for (int index = 0; index < types.size(); index++) {
             hired = hired.troops().add(types.get(index), side, plan.destinations().get(index)).state();
         }
-        if (side != snapshot.human()) {
-            return advance(hired);
-        }
-        var next = TurnState.forSide(turn.round(), TurnPhase.RECRUITMENT_ARRIVALS, side);
-        return game.transition(hired, next, snapshot.messages(), snapshot.random(), snapshot.recruitment());
+        var pending = snapshot.pendingPickups().afterEvent(hired, plan.destinations().getFirst());
+        boolean human = side == snapshot.human();
+        var next = human ? TurnState.forSide(turn.round(), TurnPhase.RECRUITMENT_ARRIVALS, side) : following();
+        var messages = human ? snapshot.messages() : RoundMessages.EMPTY;
+        return game.transition(hired, next, messages, snapshot.random(), snapshot.recruitment(), pending);
     }
 
     /**

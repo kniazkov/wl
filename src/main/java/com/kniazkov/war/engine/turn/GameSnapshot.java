@@ -17,9 +17,24 @@ import java.util.Objects;
  * @param messages оставшиеся сообщения и предложение, ожидающее решения
  * @param random состояния игровых генераторов после завершённых действий
  * @param recruitment сроки и отложенные предложения действующих сторон
+ * @param pendingPickups места подбора в порядке ожидания для каждой стороны
  */
 public record GameSnapshot(WorldSnapshot world, TurnState turn, Side human, RoundMessages messages,
-                           GameRandom random, Map<Side, RecruitmentState> recruitment) {
+                           GameRandom random, Map<Side, RecruitmentState> recruitment, PendingPickups pendingPickups) {
+    /**
+     * Создаёт позицию без ожидающих предложений подбора.
+     * @param world позиция после всех завершённых действий
+     * @param turn следующее действие
+     * @param human цвет человека
+     * @param messages оставшиеся сообщения
+     * @param random состояния генераторов
+     * @param recruitment данные найма
+     */
+    public GameSnapshot(WorldSnapshot world, TurnState turn, Side human, RoundMessages messages,
+                        GameRandom random, Map<Side, RecruitmentState> recruitment) {
+        this(world, turn, human, messages, random, recruitment, PendingPickups.EMPTY);
+    }
+
     /**
      * Проверяет согласованность позиции, очереди и текущего этапа.
      * @throws IllegalArgumentException если продолжать раунд с этих данных нельзя
@@ -30,9 +45,11 @@ public record GameSnapshot(WorldSnapshot world, TurnState turn, Side human, Roun
         Objects.requireNonNull(human, "human");
         Objects.requireNonNull(messages, "messages");
         Objects.requireNonNull(random, "random");
+        Objects.requireNonNull(pendingPickups, "pendingPickups");
         recruitment = Map.copyOf(recruitment);
         new TurnOrder(world, human).validate(turn);
         messages.validate(turn, human);
+        pendingPickups.validate(turn, world.deployment().castleOwners());
         if (!recruitment.keySet().equals(world.deployment().castleOwners())) {
             throw new IllegalArgumentException("Набор сроков найма не соответствует действующим сторонам");
         }

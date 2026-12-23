@@ -6,6 +6,7 @@ import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.core.unit.Unit;
 import com.kniazkov.war.core.unit.UnitId;
+import com.kniazkov.war.core.view.PickupView;
 import com.kniazkov.war.rules.bonus.BonusTransfer;
 import java.util.List;
 import java.util.Optional;
@@ -25,6 +26,15 @@ public final class Bags {
     }
 
     /**
+     * Определяет общий ключ мешка и предложения подбора.
+     * @param cell клетка поля или любая клетка замка
+     * @return сама клетка поля или верхняя левая клетка замка
+     */
+    public Cell origin(Cell cell) {
+        return StackSite.at(state.map(), cell).origin();
+    }
+
+    /**
      * Находит мешок для ядра независимо от прав наблюдателя.
      *
      * @param cell клетка поля или любая из четырёх клеток замка
@@ -32,8 +42,7 @@ public final class Bags {
      * @throws IndexOutOfBoundsException если клетка вне карты
      */
     public Optional<Bag> at(Cell cell) {
-        Cell origin = StackSite.at(state.map(), cell).origin();
-        return Optional.ofNullable(snapshot.bags().get(origin));
+        return Optional.ofNullable(snapshot.bags().get(origin(cell)));
     }
 
     /**
@@ -46,11 +55,33 @@ public final class Bags {
      * @throws IndexOutOfBoundsException если клетка вне карты
      */
     public Optional<Bag> visibleTo(Side side, Cell cell) {
-        Cell origin = StackSite.at(state.map(), cell).origin();
+        Cell origin = origin(cell);
         if (guarded(origin) || snapshot.knightSideAt(origin).filter(owner -> owner == side).isEmpty()) {
             return Optional.empty();
         }
         return Optional.ofNullable(snapshot.bags().get(origin));
+    }
+
+    /**
+     * Собирает текущее содержимое уже открытого окна, включая весь гарнизон после перестроения.
+     * Перед первым показом наличие мешка проверяется через {@link #visibleTo(Side, Cell)}.
+     * @param side владелец рыцарей
+     * @param cell место подбора
+     * @return рыцари и доступные им вещи
+     * @throws IllegalArgumentException если продолжать подбор в этом месте нельзя
+     */
+    public PickupView pickupView(Side side, Cell cell) {
+        Cell site = origin(cell);
+        if (!state.map().hasGround(site) || guarded(site)) {
+            throw new IllegalArgumentException("Подбор недоступен на клетке " + site);
+        }
+        var knights = state.troops().stackAt(site).stream()
+                .filter(stack -> stack.owner() == side)
+                .flatMap(stack -> stack.members().stream())
+                .map(id -> state.unit(id).orElseThrow())
+                .filter(unit -> unit.type() == state.rules().units().knight())
+                .toList();
+        return new PickupView(site, knights, BagPlacement.contents(snapshot.bags(), site));
     }
 
     /**
