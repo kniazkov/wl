@@ -83,7 +83,6 @@ public final class Troops {
 
     /**
      * Регистрирует и размещает нового воина. При отказе номер остаётся свободным.
-     *
      * @param type тип войск из каталога партии
      * @param owner владелец воина
      * @param cell место выпуска
@@ -98,7 +97,6 @@ public final class Troops {
 
     /**
      * Размещает ранее зарегистрированного воина без изменения остальных заданий.
-     *
      * @param id номер воина
      * @param cell клетка размещения
      * @return позиция после размещения
@@ -113,7 +111,6 @@ public final class Troops {
 
     /**
      * Записывает отдельное задание только для выбранных воинов, в том числе при нуле очков движения.
-     *
      * @param side сторона, отдающая приказ
      * @param members от одного до восьми воинов одного своего стека
      * @param route последовательные клетки готового пути без исходной клетки
@@ -127,22 +124,31 @@ public final class Troops {
 
     /**
      * Снимает задания выделенных воинов, сохраняя очередь и маршрут остальных участников.
-     *
      * @param side сторона, отменяющая задание
      * @param members выбранные воины одного своего стека
      * @return позиция после отмены
      * @throws IllegalArgumentException если выбраны чужие воины, больше восьми, никто или разные стеки
      */
     public WorldState cancel(Side side, Set<UnitId> members) {
+        return tryCancel(side, members)
+                .orElseThrow(() -> new IllegalArgumentException("Для отмены нужны воины одного своего стека"));
+    }
+
+    /**
+     * Проверяет весь выбор до отмены. Если заданий не было, сохраняет исходный экземпляр позиции.
+     * @param side сторона, отменяющая задание
+     * @param members номера выделенных воинов
+     * @return позиция после отмены или пустой результат при недопустимом выборе
+     */
+    public Optional<WorldState> tryCancel(Side side, Set<UnitId> members) {
         Set<UnitId> selected = Set.copyOf(members);
-        deployment.commonLocation(side, selected);
-        return state.withTroops(deployment, orders.without(selected));
+        return deployment.selectedLocation(side, selected)
+                .map(origin -> state.withTroops(deployment, orders.without(selected)));
     }
 
     /**
      * Записывает один уже разрешённый шаг всей группы. По прибытии на последнюю клетку
      * обычного маршрута снимает задание. Очки движения учитываются отдельно.
-     *
      * @param side сторона, продолжающая движение
      * @param member номер любого участника исполняемого приказа
      * @return позиция с новым размещением и обновлённым заданием
@@ -161,7 +167,6 @@ public final class Troops {
      * Записывает потерю после расчёта боя. Бонусы погибшего остаются на месте сражения,
      * даже если он атаковал с соседней клетки. На воде без моста и в горах они пропадают.
      * Бюджет проверяют после всех потерь и смены владельца через {@link Economy#review(Side)}.
-     *
      * @param id номер выбывшего участника боя
      * @param battle клетка защитника, руин или любая клетка штурмуемого замка
      * @return позиция после выбытия воина
