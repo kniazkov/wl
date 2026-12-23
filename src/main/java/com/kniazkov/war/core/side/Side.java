@@ -4,7 +4,7 @@ package com.kniazkov.war.core.side;
  * Цвет стороны. Порядок перечисления совпадает с очерёдностью ходов.
  * Нейтральные владения не принадлежат ни одной из восьми сторон.
  */
-public enum Side {
+public enum Side implements Owner {
     /** Красные. */
     RED,
     /** Оранжевые. */
