@@ -879,6 +879,12 @@ List<Cell> afterGarrison = new PositionInspection(vacated, Side.RED).ownStackCel
 Нейтральные замки в списки сторон не входят. При нескольких захватах за раунд важен порядок
 самих действий. Смена гарнизона, производство, укрепление и наём его сохраняют.
 
+[Inspection.startingCastle()](../../src/main/java/com/kniazkov/war/core/view/Inspection.java)
+возвращает верхнюю левую клетку текущего стартового замка наблюдателя, даже если гарнизон пуст.
+Интерфейс использует её для [фокуса в начале раунда](../game-design/turns.md#фокус-в-начале-раунда)
+и [после отказа от найма рыцаря](#пример-восстановления-при-найме). Метод запрашивает первый замок
+из списка непрерывного владения для своей стороны. Обход карты и отдельный кэш не нужны.
+
 - `Castles.startingCastle(side)` возвращает первую клетку списка за постоянное время.
   Если сторона потеряла последний замок, результатом будет `Optional.empty()`.
 - `Deployment.castlesInCaptureOrder(side)` возвращает весь неизменяемый список.
@@ -897,7 +903,7 @@ WorldState displaced = extended.withCastleOwner(originalHome, Side.RED);
 WorldState returned = displaced.withCastleOwner(originalHome, Side.BLUE);
 WorldState held = WorldState.restore(map, returned.snapshot());
 List<Cell> captureOrder = held.snapshot().deployment().castlesInCaptureOrder(Side.BLUE);
-Optional<Cell> home = held.castles().startingCastle(Side.BLUE);
+Optional<Cell> home = new PositionInspection(held, Side.BLUE).startingCastle();
 ```
 
 Синие владели восточным замком `originalHome`, затем взяли западный замок `id`.
@@ -921,14 +927,15 @@ Optional<Cell> home = held.castles().startingCastle(Side.BLUE);
 
 ```java
 Inspection blueTerritory = new PositionInspection(extended, Side.BLUE);
+Optional<Cell> homeBeforeLoss = blueTerritory.startingCastle();
 List<Cell> blueCastles = blueTerritory.ownCastleCells();
 List<Cell> remainingCastles = new PositionInspection(displaced, Side.BLUE).ownCastleCells();
 List<Cell> afterRecapture = new PositionInspection(held, Side.BLUE).ownCastleCells();
 ```
 
-В `extended` синие дольше владеют восточным замком (21, 8), но первым в `blueCastles` идёт
-западный (10, 8). В `remainingCastles` остался только западный. После возвращения восточного замка
-списки `afterRecapture` и `blueCastles` совпадают, хотя стартовый замок сменился.
+В `extended` стартовый замок `homeBeforeLoss` находится на востоке (21, 8). Первым в `blueCastles`
+идёт западный (10, 8). В `remainingCastles` остался только западный. После возвращения восточного
+замка списки `afterRecapture` и `blueCastles` совпадают, хотя стартовый замок сменился.
 
 ## Постоянные данные и состояние замка
 
@@ -1766,6 +1773,18 @@ GameState blueCheck = arrivals.recruitment().closeArrivals();
 Перед решением у красных 355 золотых. В `terms` доступны западный замок и цена 250. В `arrivals`
 осталось 105 золотых, в `newcomers` видны волшебник и рыцарь. Следующий срок красных назначен
 на 17-й раунд. В `blueCheck` всё ещё пятый раунд, очередь проверки перешла к синим.
+
+Если после загрузки игрок откажется от найма, интерфейсу понадобятся координаты
+[стартового замка](#стартовый-замок).
+
+```java
+GameState declined = decision.recruitment().decline(Side.RED);
+Optional<Cell> focusAfterDecline = new PositionInspection(declined.world(), Side.RED).startingCastle();
+```
+
+Здесь у красных один замок, поэтому `focusAfterDecline` указывает на тот же западный замок, что и
+`terms.castle()`. Если рыцарь предложил услуги в другом городе, при отказе камера возвращается
+к стартовому замку, при согласии остаётся в месте найма. В обоих случаях порядок владения сохраняется.
 
 ## Требования к модели
 

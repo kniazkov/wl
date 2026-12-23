@@ -56,6 +56,11 @@ public final class PositionInspection implements Inspection {
     }
 
     @Override
+    public Optional<Cell> startingCastle() {
+        return castles.startingCastle(observer);
+    }
+
+    @Override
     public synchronized List<Cell> ownCastleCells() {
         if (ownCastleCells == null) {
             ownCastleCells = world.snapshot().deployment().castlesOf(observer);
