@@ -41,6 +41,15 @@ final class PagedIndex<K, V> {
         return new PagedIndex<>(cell -> 32L * (cell.y() / 8) + cell.x() / 8, Map.of());
     }
 
+    /** Строит все страницы сохранённого индекса за один обход данных. */
+    PagedIndex<K, V> rebuild(Map<K, V> values) {
+        Map<Long, Map<K, V>> grouped = new HashMap<>();
+        values.forEach((key, value) -> grouped.computeIfAbsent(pageNumber.applyAsLong(key),
+                ignored -> new HashMap<>()).put(key, value));
+        grouped.replaceAll((index, page) -> Map.copyOf(page));
+        return new PagedIndex<>(pageNumber, grouped);
+    }
+
     Optional<V> find(K key) {
         return Optional.ofNullable(page(pageNumber.applyAsLong(key)).get(key));
     }

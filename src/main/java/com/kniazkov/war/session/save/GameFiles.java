@@ -3,29 +3,54 @@ package com.kniazkov.war.session.save;
 import java.io.IOException;
 import java.util.List;
 
-/** Доступ сеанса к целым записям. Постоянные номера партий начинаются с единицы. */
+/** Доступ сеанса к парам файлов. Постоянные номера партий начинаются с единицы. */
 public interface GameFiles {
     /**
-     * Перечисляет опубликованные файлы, в том числе повреждённые или неизвестной версии.
+     * Перечисляет опубликованные позиции, в том числе повреждённые или неизвестной версии.
      * @return неизменяемый список занятых номеров по возрастанию
      * @throws IOException если каталог недоступен
      */
     List<Long> numbers() throws IOException;
 
     /**
-     * Читает запись целиком, ограничивая объём до выделения памяти.
+     * Подбирает свободный номер. Его занимает только успешное создание файлов.
+     * @return номер, для которого ещё нет ни карты, ни позиции
+     * @throws IOException если каталог недоступен или все номера заняты
+     */
+    long nextNumber() throws IOException;
+
+    /**
+     * Читает неизменяемую карту с исходными данными замков и руин.
      * @param number номер партии
-     * @param limit наибольшая длина записи в байтах
+     * @param limit наибольшая длина файла в байтах
      * @return независимая копия данных
      * @throws IOException если чтение невозможно или размер превышает ограничение
      */
-    byte[] read(long number, int limit) throws IOException;
+    byte[] readMap(long number, int limit) throws IOException;
 
     /**
-     * Заменяет прежнюю запись только после успешной записи всех данных.
+     * Читает последнюю опубликованную позицию.
      * @param number номер партии
-     * @param data полный набор байтов, неизменный до возврата из вызова
+     * @param limit наибольшая длина файла в байтах
+     * @return независимая копия данных
+     * @throws IOException если чтение невозможно или размер превышает ограничение
+     */
+    byte[] readPosition(long number, int limit) throws IOException;
+
+    /**
+     * Записывает карту до публикации первой позиции. Перезапись занятого номера запрещена.
+     * @param number свободный номер партии
+     * @param map полные данные карты
+     * @param position первая позиция на этой карте
+     * @throws IOException если номер занят или запись невозможна
+     */
+    void create(long number, byte[] map, byte[] position) throws IOException;
+
+    /**
+     * Атомарно заменяет только позицию существующей партии.
+     * @param number номер партии
+     * @param position новое состояние
      * @throws IOException если запись или атомарная замена невозможна
      */
-    void write(long number, byte[] data) throws IOException;
+    void update(long number, byte[] position) throws IOException;
 }

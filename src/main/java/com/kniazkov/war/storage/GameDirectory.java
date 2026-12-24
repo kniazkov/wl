@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -12,9 +13,11 @@ import java.nio.file.StandardOpenOption;
 import java.util.List;
 import java.util.regex.Pattern;
 
-/** Один открытый каталог данных пользователя с отдельным файлом на партию. */
+/** Один открытый каталог данных пользователя с отдельными файлами карты и позиции. */
 public final class GameDirectory implements GameFiles, AutoCloseable {
-    private static final Pattern NAME = Pattern.compile("([1-9][0-9]{0,18})\\.wl");
+    private static final String POSITION = ".wl";
+    private static final String MAP = ".map";
+    private static final Pattern NAME = Pattern.compile("([1-9][0-9]{0,18})(\\.wl|\\.map)");
 
     private final DirectoryLock lock;
     private final Path games;
@@ -52,10 +55,34 @@ public final class GameDirectory implements GameFiles, AutoCloseable {
 
     @Override
     public synchronized List<Long> numbers() throws IOException {
+        return numbers(false);
+    }
+
+    @Override
+    public synchronized long nextNumber() throws IOException {
+        List<Long> used = numbers(true);
+        if (used.isEmpty()) {
+            return 1;
+        }
+        if (used.getLast() < Long.MAX_VALUE) {
+            return used.getLast() + 1;
+        }
+        long next = 1;
+        for (long number : used) {
+            if (number > next) {
+                break;
+            }
+            next = number + 1;
+        }
+        return next;
+    }
+
+    private List<Long> numbers(boolean includeMaps) throws IOException {
         lock.checkOpen();
         try (var entries = Files.list(games)) {
             return entries.map(path -> path.getFileName().toString()).map(NAME::matcher)
-                    .filter(match -> match.matches()).map(match -> match.group(1))
+                    .filter(match -> match.matches() && (includeMaps || POSITION.equals(match.group(2))))
+                    .map(match -> match.group(1))
                     .filter(id -> id.length() < 19 || id.compareTo(Long.toString(Long.MAX_VALUE)) <= 0)
                     .map(Long::valueOf).sorted().toList();
         } catch (UncheckedIOException failure) {
@@ -64,20 +91,28 @@ public final class GameDirectory implements GameFiles, AutoCloseable {
     }
 
     @Override
-    public synchronized byte[] read(long number, int limit) throws IOException {
-        Path path = file(number);
+    public synchronized byte[] readMap(long number, int limit) throws IOException {
+        return read(file(number, MAP), limit);
+    }
+
+    @Override
+    public synchronized byte[] readPosition(long number, int limit) throws IOException {
+        return read(file(number, POSITION), limit);
+    }
+
+    private static byte[] read(Path path, int limit) throws IOException {
         if (!Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) {
             throw new IOException("Недоступен файл партии " + path);
         }
         try (var channel = FileChannel.open(path, StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS)) {
             long length = channel.size();
             if (length > limit) {
-                throw new IOException("Слишком большая запись " + number);
+                throw new IOException("Слишком большая запись " + path);
             }
             var buffer = ByteBuffer.allocate((int) length);
             while (buffer.hasRemaining()) {
                 if (channel.read(buffer) < 0) {
-                    throw new IOException("Неполная запись " + number);
+                    throw new IOException("Неполная запись " + path);
                 }
             }
             return buffer.array();
@@ -85,16 +120,42 @@ public final class GameDirectory implements GameFiles, AutoCloseable {
     }
 
     @Override
-    public synchronized void write(long number, byte[] data) throws IOException {
-        AtomicFile.replace(file(number), output -> output.write(data));
+    public synchronized void create(long number, byte[] map, byte[] position) throws IOException {
+        Path geography = file(number, MAP);
+        Path state = file(number, POSITION);
+        if (!Files.notExists(state, LinkOption.NOFOLLOW_LINKS)
+                || !Files.notExists(geography, LinkOption.NOFOLLOW_LINKS)) {
+            throw new FileAlreadyExistsException("Номер партии занят " + number);
+        }
+        AtomicFile.replace(geography, output -> output.write(map));
+        try {
+            AtomicFile.replace(state, output -> output.write(position));
+        } catch (IOException | RuntimeException failure) {
+            try {
+                Files.deleteIfExists(geography);
+            } catch (IOException cleanup) {
+                failure.addSuppressed(cleanup);
+            }
+            throw failure;
+        }
     }
 
-    private Path file(long number) throws IOException {
+    @Override
+    public synchronized void update(long number, byte[] position) throws IOException {
+        Path state = file(number, POSITION);
+        if (!Files.isRegularFile(state, LinkOption.NOFOLLOW_LINKS)
+                || !Files.isRegularFile(file(number, MAP), LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("Нет пары файлов партии " + number);
+        }
+        AtomicFile.replace(state, output -> output.write(position));
+    }
+
+    private Path file(long number, String suffix) throws IOException {
         lock.checkOpen();
         if (number < 1) {
             throw new IllegalArgumentException("Недопустимый номер партии " + number);
         }
-        return games.resolve(number + ".wl");
+        return games.resolve(number + suffix);
     }
 
     /** Снимает блокировку после окончания текущей операции с диском. */

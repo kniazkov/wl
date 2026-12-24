@@ -41,13 +41,13 @@ final class GameDirectoryTest {
             assertEquals(profile.toRealPath(), first.root());
             assertThrows(DirectoryBusyException.class, () -> GameDirectory.open(profile.resolve(".")));
             assertThrows(DirectoryBusyException.class, () -> GameDirectory.open(profile));
-            first.write(2, new byte[]{1, 2});
+            first.create(2, new byte[]{8}, new byte[]{1, 2});
             assertTrue(other.numbers().isEmpty());
         }
         try (var next = GameDirectory.open(profile)) {
             first.close();
-            assertThrows(IOException.class, () -> first.write(2, new byte[]{3}));
-            assertArrayEquals(new byte[]{1, 2}, next.read(2, 2));
+            assertThrows(IOException.class, () -> first.update(2, new byte[]{3}));
+            assertArrayEquals(new byte[]{1, 2}, next.readPosition(2, 2));
             assertThrows(DirectoryBusyException.class, () -> GameDirectory.open(profile));
         }
     }
@@ -67,18 +67,44 @@ final class GameDirectoryTest {
     void listsOnlyPublishedNamesAndReadsWithinTheSizeLimit() throws IOException {
         try (var data = GameDirectory.open(temporary)) {
             Path games = temporary.resolve("games");
-            data.write(12, new byte[]{1, 2, 3});
-            data.write(2, new byte[]{4});
-            data.write(12, new byte[]{5, 6});
+            data.create(12, new byte[]{7}, new byte[]{1, 2, 3});
+            data.create(2, new byte[]{8}, new byte[]{4});
+            data.update(12, new byte[]{5, 6});
             Files.writeString(games.resolve(".wl-7.tmp"), "обрыв");
             Files.createFile(games.resolve("01.wl"));
             Files.createFile(games.resolve("9999999999999999999.wl"));
             assertEquals(List.of(2L, 12L), data.numbers());
-            assertArrayEquals(new byte[]{4}, data.read(2, 1));
-            assertArrayEquals(new byte[]{5, 6}, data.read(12, 2));
-            assertThrows(IOException.class, () -> data.read(12, 1));
-            assertThrows(IOException.class, () -> data.read(10, 2));
-            assertThrows(IllegalArgumentException.class, () -> data.write(0, new byte[]{1}));
+            assertArrayEquals(new byte[]{4}, data.readPosition(2, 1));
+            assertArrayEquals(new byte[]{5, 6}, data.readPosition(12, 2));
+            assertThrows(IOException.class, () -> data.readPosition(12, 1));
+            assertThrows(IOException.class, () -> data.readPosition(10, 2));
+            assertThrows(IllegalArgumentException.class, () -> data.update(0, new byte[]{1}));
+        }
+    }
+
+    @Test
+    void publishesOnlyWithTheFirstPositionAndNeverReplacesTheMap() throws IOException {
+        try (var data = GameDirectory.open(temporary)) {
+            assertEquals(1, data.nextNumber());
+            Path games = temporary.resolve("games");
+            Files.writeString(games.resolve("1.map"), "сбой до первой позиции");
+            assertEquals(2, data.nextNumber());
+            assertTrue(data.numbers().isEmpty());
+            assertThrows(IOException.class, () -> data.create(1, new byte[0], new byte[0]));
+            assertThrows(IOException.class, () -> data.update(1, new byte[0]));
+            data.create(2, new byte[]{1, 2}, new byte[]{3});
+            var origin = games.resolve("2.map");
+            var marked = Files.setLastModifiedTime(origin, java.nio.file.attribute.FileTime.fromMillis(2000));
+            var stamp = Files.getLastModifiedTime(marked);
+            data.update(2, new byte[]{4});
+            assertThrows(IOException.class, () -> data.create(2, new byte[]{11}, new byte[]{22}));
+            assertEquals(stamp, Files.getLastModifiedTime(origin));
+            assertArrayEquals(new byte[]{1, 2}, data.readMap(2, 2));
+            assertArrayEquals(new byte[]{4}, data.readPosition(2, 1));
+            Files.delete(origin);
+            assertEquals(List.of(2L), data.numbers());
+            assertThrows(IOException.class, () -> data.update(2, new byte[0]));
+            assertArrayEquals(new byte[]{4}, data.readPosition(2, 1));
         }
     }
 
