@@ -2,10 +2,12 @@ package com.kniazkov.war.engine.command;
 
 import com.kniazkov.war.core.command.CancelOrder;
 import com.kniazkov.war.core.command.Command;
+import com.kniazkov.war.core.command.EndTurn;
 import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.engine.turn.CommandExecution;
 import com.kniazkov.war.engine.turn.GameState;
 import com.kniazkov.war.engine.turn.OrderCancellation;
+import com.kniazkov.war.engine.turn.TurnCompletion;
 import java.util.Objects;
 
 /** Выбирает исполнителя команды человека или ИИ по её типу. */
@@ -27,6 +29,7 @@ public enum CommandExecutor {
         Objects.requireNonNull(side, "side");
         return switch (command) {
             case CancelOrder cancel -> OrderCancellation.INSTANCE.execute(game, side, cancel);
+            case EndTurn.INSTANCE -> TurnCompletion.INSTANCE.execute(game, side);
         };
     }
 }

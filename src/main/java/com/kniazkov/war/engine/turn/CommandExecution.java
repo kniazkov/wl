@@ -18,12 +18,16 @@ public final class CommandExecution {
         this.result = result;
     }
 
+    /** Учитывает и переходы, при которых меняется только место продолжения партии. */
+    static CommandExecution applied(GameState next) {
+        return new CommandExecution(next, CommandResult.Applied.INSTANCE);
+    }
+
     static CommandExecution afterOrders(GameState current, WorldState updated) {
         if (updated == current.world()) {
             return new CommandExecution(current, CommandResult.Unchanged.INSTANCE);
         }
-        var next = current.transition(updated, current.turn(), RoundMessages.EMPTY);
-        return new CommandExecution(next, CommandResult.Applied.INSTANCE);
+        return applied(current.transition(updated, current.turn(), RoundMessages.EMPTY));
     }
 
     /**
