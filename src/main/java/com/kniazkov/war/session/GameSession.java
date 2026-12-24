@@ -2,9 +2,12 @@ package com.kniazkov.war.session;
 
 import com.kniazkov.war.core.command.request.CommandRequest;
 import com.kniazkov.war.core.event.CommandResult;
+import com.kniazkov.war.core.event.RejectionReason;
 import com.kniazkov.war.core.side.Side;
+import com.kniazkov.war.engine.turn.CommandExecution;
 import com.kniazkov.war.engine.turn.GameSnapshot;
 import com.kniazkov.war.engine.turn.GameState;
+import com.kniazkov.war.engine.turn.RoundProgress;
 import com.kniazkov.war.session.command.CommandProcessor;
 import com.kniazkov.war.session.position.SessionPosition;
 import java.util.Objects;
@@ -41,10 +44,30 @@ public final class GameSession {
      * @see #confirm(GameSnapshot)
      */
     public synchronized Optional<CommandResult> prepare(Side sender, CommandRequest request) {
+        requireReady();
+        return stage(CommandProcessor.INSTANCE.prepare(current, sender, request));
+    }
+
+    /**
+     * Проводит очередной служебный этап только для той позиции, на которой завершён расчёт.
+     * @param expected позиция этого сеанса до перехода
+     * @return отказ или пустое значение до записи результата
+     */
+    public synchronized Optional<CommandResult> advance(SessionPosition expected) {
+        requireReady();
+        if (current != Objects.requireNonNull(expected, "expected")) {
+            return Optional.of(new CommandResult.Rejected(RejectionReason.STALE_POSITION));
+        }
+        return stage(RoundProgress.INSTANCE.advance(current.game()));
+    }
+
+    private void requireReady() {
         if (pending != null) {
             throw new IllegalStateException("Предыдущий переход ожидает записи");
         }
-        var execution = CommandProcessor.INSTANCE.prepare(current, sender, request);
+    }
+
+    private Optional<CommandResult> stage(CommandExecution execution) {
         if (!execution.result().changed()) {
             return Optional.of(execution.result());
         }

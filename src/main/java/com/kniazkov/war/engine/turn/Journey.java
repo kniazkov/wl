@@ -1,0 +1,57 @@
+package com.kniazkov.war.engine.turn;
+
+import com.kniazkov.war.core.map.Cell;
+import com.kniazkov.war.engine.movement.Board;
+import com.kniazkov.war.engine.movement.Detachment;
+import com.kniazkov.war.engine.state.WorldState;
+import com.kniazkov.war.rules.movement.TravelParty;
+import java.util.List;
+
+/** Исполняет только доступную сейчас часть рассчитанного пути, до встречи с мешком или особой целью. */
+final class Journey {
+    private final WorldState start;
+    private final Detachment group;
+    private final TravelParty party;
+
+    Journey(WorldState start, Detachment group) {
+        this.start = start;
+        this.group = group;
+        party = new TravelParty(start.rules().units(), group.units());
+    }
+
+    WorldState walk(List<Cell> path, boolean approach) {
+        var points = party.initial();
+        var world = start;
+        int steps = approach ? path.size() - 1 : path.size();
+        for (int i = 0; i < steps; i++) {
+            boolean last = i == path.size() - 1;
+            var target = path.get(i);
+            var step = party.step(world.map(), target, points);
+            if (step.isEmpty()) {
+                return world.troops().cancel(group.side(), group.ids());
+            }
+            var board = new Board(world);
+            if (step.orElseThrow().nextRound() || !board.supports(target, group.units())) {
+                break;
+            }
+            if (!board.fits(target, group.ids().size())) {
+                return last ? world.troops().cancel(group.side(), group.ids()) : world;
+            }
+            points = step.orElseThrow().remaining();
+            world = world.troops().recordStep(group.side(), group.units().getFirst().id());
+            world = spend(world, points);
+            if (world.bags().visibleTo(group.side(), target).isPresent()) {
+                break;
+            }
+        }
+        return world;
+    }
+
+    private WorldState spend(WorldState world, List<Integer> points) {
+        var next = world;
+        for (int j = 0; j < points.size(); j++) {
+            next = next.withRemainingMovement(group.units().get(j).id(), points.get(j));
+        }
+        return next;
+    }
+}

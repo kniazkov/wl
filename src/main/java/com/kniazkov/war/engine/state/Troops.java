@@ -231,7 +231,7 @@ public final class Troops {
         return next;
     }
 
-    private WorldState arrival(Deployment placed, MovementOrders next, Set<UnitId> members, Cell cell) {
+    WorldState arrival(Deployment placed, MovementOrders next, Set<UnitId> members, Cell cell) {
         WorldState result = state.withTroops(placed, next);
         Optional<MapObject.Type> site = state.map().objectAt(cell).map(MapObject::type);
         if (site.isEmpty()) {

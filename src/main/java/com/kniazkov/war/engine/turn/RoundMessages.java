@@ -8,6 +8,7 @@ import com.kniazkov.war.core.turn.ProductionNotice;
 import com.kniazkov.war.core.turn.TurnPhase;
 import com.kniazkov.war.core.turn.TurnState;
 import com.kniazkov.war.core.unit.UnitId;
+import com.kniazkov.war.core.view.MessageView;
 import com.kniazkov.war.engine.recruitment.RecruitmentPlan;
 import com.kniazkov.war.engine.state.WorldState;
 import java.util.HashSet;
@@ -21,10 +22,22 @@ import java.util.stream.Stream;
  *
  * @param production незакрытые предупреждения, затем сообщения о сорванных заказах
  * @param losses потери человека для одной общей сводки
+ * @param reward награда до закрытия окна победителем
  * @param recruitment план, по которому ждём ответа стороны или показываем прибывших
  */
 public record RoundMessages(List<ProductionNotice> production, List<PayrollLoss> losses,
-                            Optional<RecruitmentPlan> recruitment) {
+                            Optional<RecruitmentPlan> recruitment, Optional<MessageView.Reward> reward) {
+    /**
+     * Собирает сообщения до выдачи приказов.
+     * @param production уведомления о выпуске
+     * @param losses сводка потерь
+     * @param recruitment данные найма
+     */
+    public RoundMessages(List<ProductionNotice> production, List<PayrollLoss> losses,
+                         Optional<RecruitmentPlan> recruitment) {
+        this(production, losses, recruitment, Optional.empty());
+    }
+
     /** Нет обязательных сообщений начала раунда. */
     public static final RoundMessages EMPTY = new RoundMessages(List.of(), List.of());
 
@@ -45,6 +58,7 @@ public record RoundMessages(List<ProductionNotice> production, List<PayrollLoss>
         production = List.copyOf(production);
         losses = List.copyOf(losses);
         Objects.requireNonNull(recruitment, "recruitment");
+        Objects.requireNonNull(reward, "reward");
         if (recruitment.isPresent() && (!production.isEmpty() || !losses.isEmpty())) {
             throw new IllegalArgumentException("До закрытия сообщений о выпуске и потерях наём невозможен");
         }
@@ -88,6 +102,13 @@ public record RoundMessages(List<ProductionNotice> production, List<PayrollLoss>
     }
 
     void validate(TurnState turn, Side human) {
+        if (reward.isPresent() != (turn.phase() == TurnPhase.RUINS_REWARD)) {
+            throw new IllegalArgumentException("Награда не соответствует этапу");
+        }
+        validateNotices(turn, human);
+    }
+
+    private void validateNotices(TurnState turn, Side human) {
         boolean hiring = turn.phase() == TurnPhase.RECRUITMENT_DECISION
                 || turn.phase() == TurnPhase.RECRUITMENT_ARRIVALS;
         if (hiring != recruitment.isPresent()) {
@@ -112,6 +133,12 @@ public record RoundMessages(List<ProductionNotice> production, List<PayrollLoss>
     }
 
     void validateContents(WorldState world, Side human) {
+        reward.ifPresent(message -> {
+            if (!world.ruins().taken().contains(message.site())
+                    || !world.ruins().at(message.site()).reward().equals(message.reward())) {
+                throw new IllegalArgumentException("Награда не соответствует руинам");
+            }
+        });
         if (!production.isEmpty()) {
             validateCastles(world, human);
         }

@@ -1,6 +1,10 @@
 package com.kniazkov.war.session;
 
 import com.kniazkov.war.core.bonus.Bonus;
+import com.kniazkov.war.core.command.BonusCommand;
+import com.kniazkov.war.core.command.CastleCommand;
+import com.kniazkov.war.core.command.RecruitmentCommand;
+import com.kniazkov.war.core.event.RejectionReason;
 import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.map.MapObject;
 import com.kniazkov.war.core.recruitment.KnightOffer;
@@ -150,6 +154,38 @@ final class PendingDecisionTest {
         var declined = open.next(open.game().recruitment().decline(Side.RED));
         assertSame(open.game().world(), declined.game().world());
         assertNoDecision(declined);
+    }
+
+    @Test
+    void answersUseOnlyTheSavedOfferAndOnlyOnce() {
+        var offer = recruitment(Side.RED).recruitment().check(Side.RED);
+        var gold = offer.world().economy().of(Side.RED).gold();
+        Orders.reject(offer, Side.BLUE, RecruitmentCommand.ACCEPT, RejectionReason.WRONG_SIDE);
+        var hired = Orders.apply(offer, RecruitmentCommand.ACCEPT);
+        Orders.reject(hired, Side.RED, RecruitmentCommand.ACCEPT, RejectionReason.WRONG_PHASE);
+        var closed = Orders.apply(hired, RecruitmentCommand.CLOSE_ARRIVALS);
+        assertEquals(gold - 750, closed.world().economy().of(Side.RED).gold());
+        var declined = Orders.apply(offer, RecruitmentCommand.DECLINE);
+        assertEquals(gold, declined.world().economy().of(Side.RED).gold());
+        var computer = recruitment(Side.BLUE).recruitment().check(Side.RED);
+        var accepted = Orders.apply(computer, RecruitmentCommand.ACCEPT);
+        assertEquals(TurnPhase.RECRUITMENT, accepted.turn().phase());
+    }
+
+    @Test
+    void captureRequiresPickupThenManagementOfExactlyThatCastle() {
+        var pickup = capture(Side.RED);
+        Orders.reject(pickup, Side.RED, CastleCommand.Close.INSTANCE, RejectionReason.WRONG_PHASE);
+        var castle = Orders.apply(pickup, BonusCommand.Answer.TAKE_ALL);
+        assertTrue(castle.world().bags().at(PRIZE).isEmpty());
+        Orders.reject(castle, Side.RED, new CastleCommand.Upgrade(HOME), RejectionReason.INVALID_TARGET);
+        var produce = new CastleCommand.Production(new Cell(16, 16), Optional.of(UNITS.archer()), false);
+        var ordered = Orders.apply(castle, produce);
+        var closed = Orders.apply(ordered, CastleCommand.Close.INSTANCE);
+        assertEquals(UNITS.archer(), closed.world().castles().at(PRIZE).order().orElseThrow().type());
+        assertTrue(closed.turn().canIssueOrders(Side.RED));
+        var left = Orders.apply(pickup, BonusCommand.Answer.CLOSE);
+        assertTrue(left.world().bags().at(PRIZE).isPresent());
     }
 
     private static PendingDecision onlyRed(SessionPosition position) {

@@ -15,9 +15,18 @@ import java.util.Set;
 
 /**
  * Места ожидающих решений без копий мешков и состава гарнизонов.
+ * @param resume очередь продолжения после закрытия окна на маршруте
  * @param bySide непустые очереди сторон в порядке первого появления каждого места
  */
-public record PendingPickups(Map<Side, List<Cell>> bySide) {
+public record PendingPickups(Map<Side, List<Cell>> bySide, List<Long> resume) {
+    /**
+     * Создаёт очередь вне исполнения маршрута.
+     * @param bySide места подбора для каждой стороны
+     */
+    public PendingPickups(Map<Side, List<Cell>> bySide) {
+        this(bySide, List.of());
+    }
+
     /** Нет ожидающих предложений. */
     public static final PendingPickups EMPTY = new PendingPickups(Map.of());
 
@@ -26,6 +35,10 @@ public record PendingPickups(Map<Side, List<Cell>> bySide) {
      * @throws IllegalArgumentException если передана пустая очередь или место указано повторно
      */
     public PendingPickups {
+        resume = List.copyOf(resume);
+        if (Set.copyOf(resume).size() != resume.size() || resume.stream().anyMatch(id -> id < 1)) {
+            throw new IllegalArgumentException("Неверная очередь продолжения движения");
+        }
         var frozen = new EnumMap<Side, List<Cell>>(Side.class);
         bySide.forEach((side, cells) -> {
             var queue = List.copyOf(cells);
@@ -97,11 +110,17 @@ public record PendingPickups(Map<Side, List<Cell>> bySide) {
     }
 
     void validate(TurnState turn, Set<Side> active) {
+        if (!resume.isEmpty() && turn.phase() != TurnPhase.PICKUP) {
+            throw new IllegalArgumentException("Продолжение движения требует открытого окна подбора");
+        }
         if (!active.containsAll(bySide.keySet())) {
             throw new IllegalArgumentException("Очередь подбора выбывшей стороны");
         }
-        if (turn.phase() == TurnPhase.PICKUP || turn.phase() == TurnPhase.ORDERS
-                || turn.phase() == TurnPhase.CASTLE_PRODUCTION) {
+        validateSide(turn);
+    }
+
+    private void validateSide(TurnState turn) {
+        if (turn.phase().allowsPendingCastle() || turn.phase() == TurnPhase.ORDERS) {
             boolean pending = bySide.containsKey(turn.side().orElseThrow());
             if (pending != (turn.phase() == TurnPhase.PICKUP)) {
                 throw new IllegalArgumentException("Очередь подбора не соответствует этапу " + turn);

@@ -1,6 +1,5 @@
 package com.kniazkov.war.core.command;
 
-import com.kniazkov.war.core.stack.UnitStack;
 import com.kniazkov.war.core.unit.UnitId;
 import java.util.Set;
 
@@ -18,9 +17,6 @@ public record CancelOrder(Set<UnitId> units) implements Command {
      * @throws IllegalArgumentException если никто не выбран или превышен предел выделения
      */
     public CancelOrder {
-        units = Set.copyOf(units);
-        if (units.isEmpty() || units.size() > UnitStack.FIELD_LIMIT) {
-            throw new IllegalArgumentException("Недопустимое число выбранных воинов " + units.size());
-        }
+        units = Selection.copy(units);
     }
 }

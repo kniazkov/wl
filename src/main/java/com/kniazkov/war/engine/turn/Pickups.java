@@ -135,6 +135,12 @@ public final class Pickups {
 
     private GameState resume(Side side, WorldState world, PendingPickups remaining) {
         TurnState next = TurnState.forSide(game.turn().round(), TurnPhase.ORDERS, side);
-        return game.transition(world, next, RoundMessages.EMPTY, snapshot.random(), snapshot.recruitment(), remaining);
+        var resumed = game.transition(world, next, RoundMessages.EMPTY, snapshot.random(),
+                snapshot.recruitment(), remaining);
+        var queue = snapshot.pendingPickups().resume();
+        if (queue.isEmpty() || !resumed.turn().canIssueOrders(side)) {
+            return resumed;
+        }
+        return Movement.run(resumed, side, queue, false);
     }
 }

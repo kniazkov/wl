@@ -1,6 +1,5 @@
 package com.kniazkov.war.session.queue;
 
-import com.kniazkov.war.core.command.request.CommandRequest;
 import com.kniazkov.war.core.command.request.CommandSink;
 import com.kniazkov.war.core.event.CommandResult;
 import com.kniazkov.war.core.side.Side;
@@ -11,6 +10,7 @@ import com.kniazkov.war.session.position.SessionPosition;
 import com.kniazkov.war.session.save.Autosave;
 import java.io.IOException;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.CompletionStage;
@@ -19,6 +19,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /** Один поток последовательно проверяет, исполняет и сохраняет команды всех сторон партии. */
 public final class CommandQueue implements AutoCloseable {
@@ -66,24 +67,37 @@ public final class CommandQueue implements AutoCloseable {
      */
     public CommandSink commands(Side sender) {
         Objects.requireNonNull(sender, "sender");
-        return request -> submit(sender, request);
+        return request -> {
+            Objects.requireNonNull(request, "request");
+            return submit(() -> session.prepare(sender, request));
+        };
     }
 
-    private CompletionStage<CommandResult> submit(Side sender, CommandRequest request) {
-        Objects.requireNonNull(request, "request");
+    /**
+     * Выполняет одну служебную операцию в той же очереди, что и команды.
+     * Вызывается владельцем сеанса после завершения показа или оценки.
+     * @param expected ожидаемая позиция
+     * @return итог после подтверждения записи
+     */
+    public CompletionStage<CommandResult> advance(SessionPosition expected) {
+        Objects.requireNonNull(expected, "expected");
+        return submit(() -> session.advance(expected));
+    }
+
+    private CompletionStage<CommandResult> submit(Supplier<Optional<CommandResult>> operation) {
         try {
-            return CompletableFuture.supplyAsync(() -> execute(sender, request), worker).minimalCompletionStage();
+            return CompletableFuture.supplyAsync(() -> execute(operation), worker).minimalCompletionStage();
         } catch (RejectedExecutionException closed) {
             return CompletableFuture.failedStage(closed);
         }
     }
 
-    private CommandResult execute(Side sender, CommandRequest request) {
+    private CommandResult execute(Supplier<Optional<CommandResult>> operation) {
         if (worker.isShutdown()) {
             throw new RejectedExecutionException("Сеанс закрыт");
         }
         try {
-            return session.prepare(sender, request).orElseGet(this::save);
+            return operation.get().orElseGet(this::save);
         } finally {
             if (session.pendingSave().isPresent()) {
                 close();

@@ -23,6 +23,14 @@ public final class CommandExecution {
         return new CommandExecution(next, CommandResult.Applied.INSTANCE);
     }
 
+    CommandExecution unchangedAt(GameState original) {
+        return new CommandExecution(original, result);
+    }
+
+    static CommandExecution changed(GameState current, GameState next) {
+        return current == next ? new CommandExecution(current, CommandResult.Unchanged.INSTANCE) : applied(next);
+    }
+
     static CommandExecution afterOrders(GameState current, WorldState updated) {
         if (updated == current.world()) {
             return new CommandExecution(current, CommandResult.Unchanged.INSTANCE);

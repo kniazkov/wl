@@ -1,8 +1,8 @@
 package com.kniazkov.war.core.view;
 
 /**
- * Текущее обязательное окно подбора, найма или управления захваченным замком.
+ * Обязательное окно действия или сообщение партии, которое нужно закрыть.
  * Сеанс передаёт его только стороне, от которой игра ждёт ответа.
  */
-public sealed interface PendingDecision permits PickupView, RecruitmentView, CastleProductionView {
+public sealed interface PendingDecision permits PickupView, RecruitmentView, CastleProductionView, MessageView {
 }

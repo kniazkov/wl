@@ -11,7 +11,7 @@ import java.util.Optional;
  * @param inspection осмотр мира в этой версии с правами той же стороны
  * @param round номер текущего раунда, начиная с единицы
  * @param canIssueOrders ждёт ли игра приказов этой стороны в данной позиции
- * @param pendingDecision открытое для этой стороны обязательное окно подбора, найма или захваченного замка
+ * @param pendingDecision открытое для этой стороны обязательное окно или сообщение
  */
 public record PlayerPosition(PositionKey key, Inspection inspection, int round, boolean canIssueOrders,
                              Optional<PendingDecision> pendingDecision) {

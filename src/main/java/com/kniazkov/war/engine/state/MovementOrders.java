@@ -1,12 +1,14 @@
 package com.kniazkov.war.engine.state;
 
 import com.kniazkov.war.core.command.MoveOrder;
+import com.kniazkov.war.core.command.OrderGoal;
 import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.map.WorldMap;
 import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.core.stack.UnitStack;
 import com.kniazkov.war.core.unit.UnitId;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -84,6 +86,25 @@ public final class MovementOrders {
         return forMembers(stack.members().stream());
     }
 
+    /**
+     * Находит задание по номеру в очереди одной стороны.
+     * @param side владелец маршрута
+     * @param sequence номер назначения
+     * @return актуальный состав задания, если оно ещё действует
+     */
+    public Optional<MoveOrder> number(Side side, long sequence) {
+        return bySide.index(side).find(sequence);
+    }
+
+    /**
+     * Находит единственное предложение выполнить действие у цели.
+     * @param side владелец маршрута
+     * @return приказ в фокусе или пустое значение
+     */
+    public Optional<MoveOrder> awaiting(Side side) {
+        return bySide.values(side).filter(order -> order.goal().awaiting()).findFirst();
+    }
+
     private List<MoveOrder> forMembers(Stream<UnitId> members) {
         var selected = new TreeSet<>(BY_SIDE_AND_SEQUENCE);
         members.forEach(id -> orderOf(id).ifPresent(selected::add));
@@ -95,6 +116,17 @@ public final class MovementOrders {
         MoveOrder order = new MoveOrder(next.last(side), side, members, route, 0);
         validateRoute(order, map, deployment);
         return without(order.members()).put(order, next);
+    }
+
+    MovementOrders replace(MoveOrder order, Set<UnitId> members, List<Cell> route, OrderGoal goal,
+                           WorldMap map, Deployment deployment) {
+        if (orderOf(order.members().iterator().next()).filter(order::equals).isEmpty()
+                || !members.containsAll(order.members())) {
+            throw new IllegalArgumentException("Задание изменилось");
+        }
+        var replacement = new MoveOrder(order.sequence(), order.issuer(), members, route, 0, goal);
+        validateRoute(replacement, map, deployment);
+        return replacement.equals(order) ? this : put(replacement, counters);
     }
 
     private MovementOrders put(MoveOrder order, OrderCounters updated) {
@@ -116,7 +148,7 @@ public final class MovementOrders {
                 queues = queues.remove(order.issuer(), order.sequence());
             } else {
                 MoveOrder retained = new MoveOrder(order.sequence(), order.issuer(), rest,
-                        order.route(), order.cursor());
+                        order.route(), order.cursor(), order.goal().waiting(false));
                 next = next.put(rest, retained);
                 queues = queues.put(retained.issuer(), retained.sequence(), retained);
             }
@@ -130,7 +162,8 @@ public final class MovementOrders {
             return new MovementOrders(counters, orders.remove(order.members()),
                     bySide.remove(order.issuer(), order.sequence()));
         }
-        var advanced = new MoveOrder(order.sequence(), order.issuer(), order.members(), order.route(), cursor);
+        var advanced = new MoveOrder(order.sequence(), order.issuer(), order.members(), order.route(),
+                cursor, order.goal());
         return put(advanced, counters);
     }
 
@@ -142,7 +175,11 @@ public final class MovementOrders {
     }
 
     void validate(WorldMap map, Deployment deployment) {
+        var focused = EnumSet.noneOf(Side.class);
         for (MoveOrder order : queue()) {
+            if (order.goal().awaiting() && !focused.add(order.issuer())) {
+                throw new IllegalArgumentException("Для одной стороны открыто несколько подтверждений");
+            }
             if (order.sequence() > lastSequence(order.issuer())) {
                 throw new IllegalArgumentException("Номер приказа превышает счётчик стороны " + order.issuer());
             }
