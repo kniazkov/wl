@@ -23,15 +23,13 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Материк с предельной долей гор и холмов, где прежде все замки попадали на юг. */
 final class MountainDistrictsTest {
     @Test
     void bothSidesOfTheRangesHaveCastlesAndAccessToTheSameSeaAfterBridging() {
-        var map = new MapOptions(Size.MEDIUM, Geography.MAINLAND, new TerrainShares(35, 25, 25, 15),
-                Density.MEDIUM, Density.MEDIUM);
-        var plan = new RoadPlan(new NewGame(map, Side.RED, List.of(Side.RED, Side.BLUE)), 1L);
-        var result = assertInstanceOf(RoadResult.Ready.class, plan.attempt(1));
+        var result = mainland();
         var placement = result.placement();
         assertEquals(List.of(49), placement.castlesByIsland());
         var districts = occupied(placement.map());
@@ -53,6 +51,26 @@ final class MountainDistrictsTest {
             common.retainAll(seas);
             assertFalse(common.isEmpty());
         }
+    }
+
+    @Test
+    void southeastPassCarriesOneDiagonalWithBranchesToBothSouthernCastles() {
+        var map = mainland().map();
+        for (int step = 0; step < 4; step++) {
+            assertTrue(map.hasRoad(new Cell(106 + step, 118 - step)));
+            assertFalse(map.hasRoad(new Cell(107 + step, 118 - step)));
+        }
+        assertTrue(map.hasRoad(new Cell(105, 119)));
+        assertTrue(map.hasRoad(new Cell(107, 119)));
+        assertTrue(map.hasRoad(new Cell(111, 110)));
+        assertFalse(map.hasRoad(new Cell(109, 110)));
+    }
+
+    private RoadResult.Ready mainland() {
+        var map = new MapOptions(Size.MEDIUM, Geography.MAINLAND, new TerrainShares(35, 25, 25, 15),
+                Density.MEDIUM, Density.MEDIUM);
+        var plan = new RoadPlan(new NewGame(map, Side.RED, List.of(Side.RED, Side.BLUE)), 1L);
+        return assertInstanceOf(RoadResult.Ready.class, plan.attempt(1));
     }
 
     // Обход по готовому снимку без служебных меток генератора. Охраняемые руины закрыты.
