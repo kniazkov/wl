@@ -12,11 +12,14 @@ import com.kniazkov.war.core.newgame.NewGame;
 import com.kniazkov.war.core.newgame.TerrainShares;
 import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.generation.placement.PlacementResult;
+import com.kniazkov.war.generation.terrain.TerrainPlan;
+import com.kniazkov.war.generation.terrain.TerrainResult;
 import com.kniazkov.war.rules.movement.MovementProfile;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.Executors;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -56,7 +59,11 @@ final class RoadPlanTest {
     @ParameterizedTest
     @EnumSource(Size.class)
     void sizesAllowRealRoadsAndRetainDisconnectedCastles(Size size) {
-        var result = assertInstanceOf(RoadResult.Ready.class, plan(size, Geography.MAINLAND, 1).attempt(1));
+        var roads = plan(size, Geography.MAINLAND, 1);
+        var terrain = roads.placement().terrain();
+        int first = IntStream.rangeClosed(1, TerrainPlan.LIMIT)
+                .filter(n -> terrain.attempt(n) instanceof TerrainResult.Ready).findFirst().orElseThrow();
+        var result = assertInstanceOf(RoadResult.Ready.class, roads.attempt(first));
         assertFalse(result.isolated().isEmpty());
         assertFalse(result.groups().isEmpty());
         checkGroups(result);

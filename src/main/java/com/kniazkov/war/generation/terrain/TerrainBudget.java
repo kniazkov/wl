@@ -45,7 +45,7 @@ public record TerrainBudget(int plains, int wet, int highlands, int forests) {
 
     /** {@return желательное число клеток холмов у гор} */
     public int hills() {
-        return (highlands + 2) / 4;
+        return (2 * highlands + 2) / 5;
     }
 
     /** {@return резерв открытой воды для новых клеток русел} */
