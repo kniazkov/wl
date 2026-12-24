@@ -90,7 +90,7 @@ public final class Bags {
      */
     public PickupView pickupView(Side side, Cell cell) {
         Cell site = origin(cell);
-        if (!state.map().hasGround(site) || guarded(site)) {
+        if (!accessible(site)) {
             throw new IllegalArgumentException("Подбор недоступен на клетке " + site);
         }
         var knights = state.troops().stackAt(site).stream()
@@ -142,10 +142,19 @@ public final class Bags {
 
     private Cell site(UnitId id) {
         Cell cell = snapshot.deployment().requireLocation(id);
-        if (!state.map().hasGround(cell) || guarded(cell)) {
+        if (!accessible(cell)) {
             throw new IllegalArgumentException("Передача бонусов недоступна на клетке " + cell);
         }
         return cell;
+    }
+
+    /**
+     * Проверяет место передачи независимо от наличия вещей в мешке.
+     * @param cell клетка рыцаря
+     * @return доступна ли передача здесь
+     */
+    public boolean accessible(Cell cell) {
+        return state.map().hasGround(cell) && !guarded(cell);
     }
 
     private boolean guarded(Cell cell) {

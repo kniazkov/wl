@@ -41,18 +41,16 @@ public final class Deployment {
     }
 
     /**
-     * Перечисляет принадлежащие стороне замки, включая пустые.
+     * {@return верхние левые клетки замков стороны в порядке обхода карты, включая замки без гарнизона}
      * @param side сторона партии
-     * @return верхние левые клетки замков в порядке строк и столбцов
      */
     public List<Cell> castlesOf(Side side) {
         return ownership.castlesOf(side);
     }
 
     /**
-     * Перечисляет замки в порядке начала непрерывного владения.
+     * {@return неизменяемый список клеток замков в порядке начала непрерывного владения}
      * @param side сторона партии
-     * @return неизменяемый список верхних левых клеток в порядке захвата
      */
     public List<Cell> castlesInCaptureOrder(Side side) {
         return ownership.captureOrder().of(side);
@@ -64,9 +62,8 @@ public final class Deployment {
     }
 
     /**
-     * Перечисляет места всех стеков стороны, включая гарнизоны.
+     * {@return клетки полевых стеков и начала замков с гарнизонами стороны в порядке обхода карты}
      * @param side сторона партии
-     * @return клетки поля и начала замков в порядке строк и столбцов
      */
     public List<Cell> stacksOf(Side side) {
         return ownership.stacksOf(side);
@@ -133,15 +130,18 @@ public final class Deployment {
     }
 
     Cell commonLocation(Side side, Set<UnitId> members) {
+        return selectedLocation(side, members)
+                .orElseThrow(() -> new IllegalArgumentException("Для приказа нужны воины одного своего стека"));
+    }
+
+    Optional<Cell> selectedLocation(Side side, Set<UnitId> members) {
         if (members.isEmpty() || members.size() > UnitStack.FIELD_LIMIT) {
-            throw new IllegalArgumentException("Недопустимое число участников задания " + members.size());
+            return Optional.empty();
         }
-        Cell origin = requireLocation(members.iterator().next());
-        UnitStack stack = at(origin).orElseThrow();
-        if (stack.owner() != side || !stack.members().containsAll(members)) {
-            throw new IllegalArgumentException("Для приказа нужны воины одного своего стека");
-        }
-        return origin;
+        return location(members.iterator().next()).filter(origin -> {
+            UnitStack stack = at(origin).orElseThrow();
+            return stack.owner() == side && stack.members().containsAll(members);
+        });
     }
 
     Deployment place(UnitId id, StackSite site, WorldSnapshot snapshot) {

@@ -18,7 +18,7 @@ final class ReachableCells {
     private static final byte BLOCKED = 1;
     private static final byte PASSABLE = 2;
     private static final byte REACHED = 3;
-    private static final int WALL = MapObject.Type.CASTLE.size() - 1;
+    private final int wall;
 
     private final WorldMap map;
     private final Cell origin;
@@ -28,9 +28,10 @@ final class ReachableCells {
 
     private int radius;
 
-    ReachableCells(WorldMap map, Cell origin, List<Cell> starts, Predicate<Cell> passable) {
+    ReachableCells(WorldMap map, MapObject object, List<Cell> starts, Predicate<Cell> passable) {
         this.map = map;
-        this.origin = origin;
+        origin = object.origin();
+        wall = object.type().size() - 1;
         this.passable = passable;
         status = new byte[map.size() * map.size()];
         for (Cell start : starts) {
@@ -75,8 +76,8 @@ final class ReachableCells {
     private void visit(Cell cell) {
         status[index(cell)] = REACHED;
         queue.add(cell);
-        int dx = Math.max(origin.x() - cell.x(), cell.x() - origin.x() - WALL);
-        int dy = Math.max(origin.y() - cell.y(), cell.y() - origin.y() - WALL);
+        int dx = Math.max(origin.x() - cell.x(), cell.x() - origin.x() - wall);
+        int dy = Math.max(origin.y() - cell.y(), cell.y() - origin.y() - wall);
         radius = Math.max(radius, Math.max(dx, dy));
     }
 

@@ -40,7 +40,7 @@ record SideIndex<K, V>(PagedIndex<K, V> empty, Map<Side, PagedIndex<K, V>> group
         return groups.containsKey(side) ? replace(side, empty) : this;
     }
 
-    private PagedIndex<K, V> index(Side side) {
+    PagedIndex<K, V> index(Side side) {
         return groups.getOrDefault(Objects.requireNonNull(side, "side"), empty);
     }
 

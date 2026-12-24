@@ -18,8 +18,22 @@ import java.util.Set;
  * @param members номера воинов, идущих вместе
  * @param route рассчитанный путь без исходной клетки, включая цель
  * @param cursor индекс следующего шага
+ * @param goal назначение и состояние подтверждения
  */
-public record MoveOrder(long sequence, Side issuer, Set<UnitId> members, List<Cell> route, int cursor) {
+public record MoveOrder(long sequence, Side issuer, Set<UnitId> members, List<Cell> route, int cursor,
+                        OrderGoal goal) {
+    /**
+     * Задаёт обычный маршрут без преследования или посадки.
+     * @param sequence номер назначения
+     * @param issuer отправитель
+     * @param members состав отряда
+     * @param route путь
+     * @param cursor следующий шаг
+     */
+    public MoveOrder(long sequence, Side issuer, Set<UnitId> members, List<Cell> route, int cursor) {
+        this(sequence, issuer, members, route, cursor, OrderGoal.TRAVEL);
+    }
+
     /**
      * Фиксирует состав группы и маршрут до завершения или замены задания.
      *
@@ -27,10 +41,14 @@ public record MoveOrder(long sequence, Side issuer, Set<UnitId> members, List<Ce
      */
     public MoveOrder {
         Objects.requireNonNull(issuer, "issuer");
+        Objects.requireNonNull(goal, "goal");
         members = Set.copyOf(members);
         route = List.copyOf(route);
         if (sequence < 1 || members.isEmpty() || members.size() > UnitStack.FIELD_LIMIT) {
             throw new IllegalArgumentException("Недопустимый номер или состав задания");
+        }
+        if (goal.awaiting() && cursor != route.size() - 1) {
+            throw new IllegalArgumentException("Подтверждают только последний шаг");
         }
         if (cursor < 0 || cursor >= route.size()) {
             throw new IllegalArgumentException("У задания нет следующего шага " + cursor);

@@ -12,7 +12,7 @@ import java.util.Objects;
  * @param knights все свои рыцари в порядке строя
  * @param bonuses экземпляры вещей в мешке в порядке поступления
  */
-public record PickupView(Cell cell, List<Unit> knights, List<Bonus> bonuses) {
+public record PickupView(Cell cell, List<Unit> knights, List<Bonus> bonuses) implements PendingDecision {
     /**
      * Фиксирует текущие списки. Окно нескольких рыцарей можно оставить открытым после последнего переноса.
      * @throws IllegalArgumentException если некому выбирать или единственному рыцарю нечего предложить

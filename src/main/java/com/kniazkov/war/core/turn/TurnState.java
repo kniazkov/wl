@@ -35,6 +35,16 @@ public record TurnState(int round, TurnPhase phase, Optional<Side> side) {
     }
 
     /**
+     * Пока игра ждёт обязательного решения, даже активная сторона не может отдавать приказы.
+     * @param player сторона, для которой проверяется право
+     * @return true, если ядро принимает приказы этой стороны
+     */
+    public boolean canIssueOrders(Side player) {
+        Objects.requireNonNull(player, "player");
+        return phase == TurnPhase.ORDERS && side.orElseThrow() == player;
+    }
+
+    /**
      * Выбирает этап одной стороны.
      * @param round номер раунда
      * @param phase этап, требующий цвета

@@ -29,7 +29,8 @@ final class ReleaseSearch {
 
     Optional<Cell> find(MapObject castle) {
         Cell id = castle.origin();
-        if (profile != MovementProfile.SHIP && occupied.countAt(id) < UnitStack.CASTLE_LIMIT) {
+        int limit = castle.type() == MapObject.Type.CASTLE ? UnitStack.CASTLE_LIMIT : UnitStack.FIELD_LIMIT;
+        if (profile != MovementProfile.SHIP && occupied.countAt(id) < limit) {
             return Optional.of(id);
         }
         Iterable<Cell> exits = profile == MovementProfile.SHIP ? map.shipExits(id) : map.ring(castle, 1);
@@ -46,7 +47,7 @@ final class ReleaseSearch {
     }
 
     private Optional<Cell> beyondWalls(MapObject castle, List<Cell> starts) {
-        var reachable = new ReachableCells(map, castle.origin(), starts, this::passable);
+        var reachable = new ReachableCells(map, castle, starts, this::passable);
         for (int distance = 2; distance < map.size() && reachable.mayReach(distance); distance++) {
             for (Cell cell : map.ring(castle, distance)) {
                 if (reachable.contains(cell) && hasRoom(cell)) {

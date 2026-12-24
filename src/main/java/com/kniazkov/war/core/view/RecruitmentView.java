@@ -5,8 +5,11 @@ import com.kniazkov.war.core.unit.UnitType;
 import java.util.List;
 import java.util.Objects;
 
-/** Сведения о текущем найме для одной стороны. До оплаты состав свиты скрыт. */
-public sealed interface RecruitmentView {
+/**
+ * Сведения о текущем найме для одной стороны. До оплаты состав свиты скрыт.
+ * После оплаты человек может только закрыть сообщение о прибытии.
+ */
+public sealed interface RecruitmentView extends PendingDecision {
     /**
      * Определяет место показа сообщения о найме.
      * @return верхняя левая клетка выбранного замка

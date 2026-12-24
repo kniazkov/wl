@@ -39,4 +39,19 @@ public interface ReleasePlanner {
      * @throws IllegalArgumentException если замок не принадлежит стороне или список пуст
      */
     Optional<List<Cell>> planGroup(ReleaseView view, Side side, Cell castle, List<UnitType> group);
+    /**
+     * Ищет одно место для награды с учётом уже размещённых воинов.
+     * @param view размещение в текущей позиции
+     * @param side победитель
+     * @param site клетка взятых руин
+     * @param type тип нового воина
+     * @return место в стеке победителя или на ближайшем доступном кольце
+     */
+    default Optional<Cell> atRuins(ReleaseView view, Side side, Cell site, UnitType type) {
+        var ruins = view.map().objectAt(site).orElseThrow();
+        if (!view.ruinsTaken(site) || !type.canJoinGarrison()) {
+            throw new IllegalArgumentException("Нужны взятые руины и воин награды");
+        }
+        return new ReleaseSearch(new ReleaseOccupancy(view), side, type).find(ruins);
+    }
 }

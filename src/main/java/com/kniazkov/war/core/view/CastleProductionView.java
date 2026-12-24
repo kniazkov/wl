@@ -22,7 +22,7 @@ import java.util.OptionalInt;
  */
 public record CastleProductionView(Cell castle, List<UnitType> products, Optional<ProductionOrder> order,
                                    boolean productionBlocked, int tax, int fortification,
-                                   OptionalInt upgradeCost, long gold) {
+                                   OptionalInt upgradeCost, long gold) implements PendingDecision {
     /** Фиксирует список доступных типов независимо от последующих решений. */
     public CastleProductionView {
         Objects.requireNonNull(castle, "castle");

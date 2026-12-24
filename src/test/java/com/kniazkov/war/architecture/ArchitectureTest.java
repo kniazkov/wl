@@ -1,10 +1,13 @@
 package com.kniazkov.war.architecture;
 
+import com.kniazkov.war.core.view.PlayerPosition;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import org.junit.jupiter.api.Test;
 
+import static com.tngtech.archunit.core.domain.AccessTarget.Predicates.declaredIn;
+import static com.tngtech.archunit.core.domain.JavaAccess.Predicates.target;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.Architectures.layeredArchitecture;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
@@ -52,6 +55,13 @@ final class ArchitectureTest {
     void playersCannotReadTheGeneratedWorld() {
         noClasses().that().resideInAnyPackage("..ui..", "..ai..")
                 .should().dependOnClassesThat().resideInAnyPackage(ROOT + ".core.setup..")
+                .check(CLASSES);
+    }
+
+    @Test
+    void onlyTheSessionCreatesPlayerPositions() {
+        noClasses().that().resideOutsideOfPackage(ROOT + ".session..")
+                .should().callConstructorWhere(target(declaredIn(PlayerPosition.class)))
                 .check(CLASSES);
     }
 
