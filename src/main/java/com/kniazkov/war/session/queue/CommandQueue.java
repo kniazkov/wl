@@ -4,6 +4,7 @@ import com.kniazkov.war.core.command.request.CommandRequest;
 import com.kniazkov.war.core.command.request.CommandSink;
 import com.kniazkov.war.core.event.CommandResult;
 import com.kniazkov.war.core.side.Side;
+import com.kniazkov.war.core.view.subscription.PositionSource;
 import com.kniazkov.war.engine.turn.GameState;
 import com.kniazkov.war.session.GameSession;
 import com.kniazkov.war.session.position.SessionPosition;
@@ -22,6 +23,7 @@ import java.util.function.Consumer;
 /** Один поток последовательно проверяет, исполняет и сохраняет команды всех сторон партии. */
 public final class CommandQueue implements AutoCloseable {
     private final GameSession session;
+    private final PositionPublisher positions;
     private final Autosave autosave;
     private final Consumer<SaveFailure> onFailure;
     private final ExecutorService worker;
@@ -35,6 +37,7 @@ public final class CommandQueue implements AutoCloseable {
      */
     public CommandQueue(GameState game, Autosave autosave, Consumer<SaveFailure> onFailure) {
         session = new GameSession(game);
+        positions = new PositionPublisher(session);
         this.autosave = Objects.requireNonNull(autosave, "autosave");
         this.onFailure = Objects.requireNonNull(onFailure, "onFailure");
         var factory = Thread.ofPlatform().name("wl-session-" + session.current().session()).factory();
@@ -44,6 +47,16 @@ public final class CommandQueue implements AutoCloseable {
     /** {@return последняя подтверждённая позиция с готовыми представлениями игроков} */
     public SessionPosition current() {
         return session.current();
+    }
+
+    /**
+     * Закрепляет за получателем сторону, от лица которой он будет видеть партию.
+     * @param observer сторона по данным приложения
+     * @return источник текущей позиции и последующих подтверждённых версий
+     * @throws NullPointerException если сторона не задана
+     */
+    public PositionSource positions(Side observer) {
+        return positions.forPlayer(observer);
     }
 
     /**
@@ -83,7 +96,7 @@ public final class CommandQueue implements AutoCloseable {
         while (true) {
             try {
                 autosave.save(snapshot);
-                return session.confirm(snapshot);
+                return positions.confirm(snapshot);
             } catch (IOException cause) {
                 if (!retry(cause)) {
                     throw new CompletionException(cause);
@@ -107,12 +120,14 @@ public final class CommandQueue implements AutoCloseable {
     }
 
     /**
-     * Прекращает приём команд и ожидание решения об ошибке. Начатая запись может завершиться.
+     * Закрывает подписки, прекращает приём команд и ожидание решения об ошибке.
+     * Начатая запись может завершиться.
      * Запросы, до которых очередь не дошла, получат {@link RejectedExecutionException}.
      */
     @Override
     public void close() {
         worker.shutdown();
+        positions.close();
         var failure = waiting.getAndSet(null);
         if (failure != null) {
             failure.exit();
