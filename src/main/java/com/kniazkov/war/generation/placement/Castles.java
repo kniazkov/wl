@@ -1,0 +1,213 @@
+package com.kniazkov.war.generation.placement;
+
+import com.kniazkov.war.core.map.MapObject.Type;
+import com.kniazkov.war.core.newgame.Geography;
+import com.kniazkov.war.generation.placement.CastleSites.District;
+import com.kniazkov.war.generation.placement.CastleSites.Site;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
+
+/** Выбирает замки по районам. Сначала разводит старты, затем оставляет причалы и заполняет сушу. */
+final class Castles {
+    private final Board board;
+    private final CastleSites sites;
+    private final boolean archipelago;
+    private final List<Integer> counts;
+
+    Castles(Board board, Geography geography) {
+        this.board = board;
+        sites = new CastleSites(board, geography);
+        archipelago = geography == Geography.ARCHIPELAGO;
+        counts = new ArrayList<>(Collections.nCopies(board.terrain.land().areas().size(), 0));
+    }
+
+    List<Integer> counts() {
+        return List.copyOf(counts);
+    }
+
+    int sharedSea() {
+        return counts.stream().filter(n -> n > 0).count() > 1 ? sites.sea() : 0;
+    }
+
+    boolean place(int players) {
+        var districts = new ArrayList<>(sites.connected());
+        int total = board.terrain.objects().castles();
+        var islands = districts.stream().filter(d -> sites.small(d.island())).sorted(byArea()).limit(4).toList();
+        districts.removeIf(d -> sites.small(d.island()));
+        if (!sufficient(districts)) {
+            return false;
+        }
+        districts.sort(byArea());
+        if (districts.size() > total) {
+            districts.subList(total, districts.size()).clear();
+        }
+        var allocation = new Allocation(board.random);
+        var areas = districts.stream().map(District::area).toList();
+        int[] quotas = allocation.castles(areas, total - islands.size(), archipelago);
+        int[] starts = allocation.starts(quotas, players, archipelago);
+        if (starts.length == 0) {
+            return false;
+        }
+        List<Group> groups = new ArrayList<>();
+        boolean separate = districts.size() + islands.size() > 1;
+        for (int i = 0; i < districts.size(); i++) {
+            groups.add(new Group(districts.get(i), quotas[i], starts[i], separate));
+        }
+        for (var island : islands) {
+            groups.add(new Group(island, 1, 0, true));
+        }
+        return fill(groups);
+    }
+
+    private boolean sufficient(List<District> districts) {
+        if (archipelago) {
+            return districts.size() >= 5;
+        }
+        for (int island = 1; island <= counts.size(); island++) {
+            int id = island;
+            if (!sites.small(id) && districts.stream().noneMatch(d -> d.island() == id)) {
+                return false;
+            }
+        }
+        return !districts.isEmpty();
+    }
+
+    private Comparator<District> byArea() {
+        return Comparator.comparingInt(District::area).reversed();
+    }
+
+    private boolean fill(List<Group> groups) {
+        Collections.shuffle(groups, board.random);
+        for (var group : groups) {
+            if (!group.reserveStarts()) {
+                return false;
+            }
+        }
+        for (var group : groups) {
+            if (!group.harbors() && groups.size() > 1) {
+                return false;
+            }
+        }
+        for (var group : groups) {
+            if (!group.complete()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private final class Group {
+        private final List<Site> candidates;
+        private int left;
+        private int starts;
+        private int ports;
+        private int cursor;
+
+        Group(District district, int count, int starts, boolean separate) {
+            counts.set(district.island() - 1, count);
+            candidates = district.sites();
+            Collections.shuffle(candidates, board.random);
+            this.starts = starts;
+            left = count;
+            ports = separate ? 1 : 0;
+            if (!separate && sites.sea() != 0 && candidates.stream().anyMatch(s -> s.water() == sites.sea())) {
+                ports = 2;
+            }
+        }
+
+        boolean reserveStarts() {
+            while (starts > 0) {
+                if (!take(ports == left, true)) {
+                    return false;
+                }
+                starts--;
+            }
+            return true;
+        }
+
+        boolean harbors() {
+            while (ports > 0 && left > 0) {
+                if (!take(true, false)) {
+                    return false;
+                }
+            }
+            return ports == 0;
+        }
+
+        boolean complete() {
+            while (left > 0) {
+                if (!take(false, false)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private boolean take(boolean shore, boolean start) {
+            Site best = choose(shore, start);
+            if (best == null) {
+                return false;
+            }
+            board.place(best.position(), Type.CASTLE);
+            if (start) {
+                board.starts.add(best.position());
+            }
+            if (ports > 0 && best.water() == sites.sea()) {
+                ports--;
+            }
+            left--;
+            return true;
+        }
+
+        // Для стартов и причалов просматриваем весь район. Для остальных берём очередную
+        // случайную выборку. Если в ней тесно, продолжаем поиск вплоть до последней площадки.
+        private Site choose(boolean shore, boolean start) {
+            Site best = null;
+            int score = -1;
+            int examined = 0;
+            for (int i = 0; i < candidates.size(); i++) {
+                Site site = candidates.get(cursor);
+                cursor = (cursor + 1) % candidates.size();
+                if (shore && site.water() != sites.sea()) {
+                    continue;
+                }
+                int value = score(site.position(), start);
+                if (value > score) {
+                    score = value;
+                    best = site;
+                }
+                examined++;
+                if (!start && !shore && examined >= 48 && score >= 5) {
+                    break;
+                }
+            }
+            return best;
+        }
+    }
+
+    private int score(int position, boolean start) {
+        int x = position % board.stride - 1;
+        int y = position / board.stride - 1;
+        int edge = Math.min(Math.min(x, y), board.size - 2 - Math.max(x, y));
+        int distance = start ? edge * 9 + 9 : edge * 2 + 7;
+        for (int other : board.castles) {
+            distance = Math.min(distance, board.distance(position, other));
+            if (distance < 2) {
+                return -1;
+            }
+        }
+        if (!start) {
+            return distance;
+        }
+        int center = board.size / 2 - 1;
+        int outward = Math.abs(x - center) + Math.abs(y - center);
+        if (board.castles.isEmpty()) {
+            distance = Math.min(distance, outward);
+        }
+        // При равном разрыве отдаём предпочтение периферии, оставляя середину для следующих стартов.
+        int margin = Math.max(1, board.size / 16 - 3);
+        return (distance + board.random.nextInt(margin)) * board.size + outward;
+    }
+}

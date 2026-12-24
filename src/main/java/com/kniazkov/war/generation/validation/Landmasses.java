@@ -75,6 +75,19 @@ public final class Landmasses {
     }
 
     /**
+     * Определяет водоём по той же разметке, что при поиске мест под приморские замки.
+     * @param cell клетка карты
+     * @return номер водоёма от единицы или пустой результат на суше
+     */
+    public OptionalInt waterBody(Cell cell) {
+        if (!map.contains(cell)) {
+            throw new IndexOutOfBoundsException(cell.toString());
+        }
+        int label = labels[index(cell)];
+        return label < 0 ? OptionalInt.of(-label) : OptionalInt.empty();
+    }
+
+    /**
      * Сравнивает площади без округления процентов. На архипелаге проверяет число массивов
      * до расстановки, фактическое наличие на них замков проверяется после неё.
      * @param geography уже выбранный тип карты
