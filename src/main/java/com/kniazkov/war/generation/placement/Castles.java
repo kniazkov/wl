@@ -2,8 +2,9 @@ package com.kniazkov.war.generation.placement;
 
 import com.kniazkov.war.core.map.MapObject.Type;
 import com.kniazkov.war.core.newgame.Geography;
-import com.kniazkov.war.generation.placement.CastleSites.District;
+import com.kniazkov.war.generation.placement.CastleSites.Island;
 import com.kniazkov.war.generation.placement.CastleSites.Site;
+import com.kniazkov.war.generation.placement.Districts.Share;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -32,50 +33,57 @@ final class Castles {
     }
 
     boolean place(int players) {
-        var districts = new ArrayList<>(sites.connected());
+        var main = new ArrayList<>(sites.available());
         int total = board.terrain.objects().castles();
-        var islands = districts.stream().filter(d -> sites.small(d.island())).sorted(byArea()).limit(4).toList();
-        districts.removeIf(d -> sites.small(d.island()));
-        if (!sufficient(districts)) {
+        var islands = main.stream().filter(d -> sites.small(d.number())).sorted(byArea()).limit(4).toList();
+        main.removeIf(d -> sites.small(d.number()));
+        if (!sufficient(main)) {
             return false;
         }
-        districts.sort(byArea());
-        if (districts.size() > total) {
-            districts.subList(total, districts.size()).clear();
+        main.sort(byArea());
+        if (main.size() > total) {
+            main.subList(total, main.size()).clear();
         }
         var allocation = new Allocation(board.random);
-        var areas = districts.stream().map(District::area).toList();
+        var areas = main.stream().map(Island::area).toList();
         int[] quotas = allocation.castles(areas, total - islands.size(), archipelago);
         int[] starts = allocation.starts(quotas, players, archipelago);
         if (starts.length == 0) {
             return false;
         }
+        var districts = new Districts(allocation, sites.sea(), main.size() + islands.size() > 1);
         List<Group> groups = new ArrayList<>();
-        boolean separate = districts.size() + islands.size() > 1;
-        for (int i = 0; i < districts.size(); i++) {
-            groups.add(new Group(districts.get(i), quotas[i], starts[i], separate));
+        for (int i = 0; i < main.size(); i++) {
+            add(groups, districts, main.get(i), quotas[i], starts[i]);
         }
         for (var island : islands) {
-            groups.add(new Group(island, 1, 0, true));
+            add(groups, districts, island, 1, 0);
         }
         return fill(groups);
     }
 
-    private boolean sufficient(List<District> districts) {
+    private void add(List<Group> groups, Districts districts, Island island, int count, int starts) {
+        counts.set(island.number() - 1, count);
+        for (var share : districts.divide(island, count, starts)) {
+            groups.add(new Group(share));
+        }
+    }
+
+    private boolean sufficient(List<Island> main) {
         if (archipelago) {
-            return districts.size() >= 5;
+            return main.size() >= 5;
         }
         for (int island = 1; island <= counts.size(); island++) {
             int id = island;
-            if (!sites.small(id) && districts.stream().noneMatch(d -> d.island() == id)) {
+            if (!sites.small(id) && main.stream().noneMatch(d -> d.number() == id)) {
                 return false;
             }
         }
-        return !districts.isEmpty();
+        return !main.isEmpty();
     }
 
-    private Comparator<District> byArea() {
-        return Comparator.comparingInt(District::area).reversed();
+    private Comparator<Island> byArea() {
+        return Comparator.comparingInt(Island::area).reversed();
     }
 
     private boolean fill(List<Group> groups) {
@@ -105,16 +113,12 @@ final class Castles {
         private int ports;
         private int cursor;
 
-        Group(District district, int count, int starts, boolean separate) {
-            counts.set(district.island() - 1, count);
-            candidates = district.sites();
+        Group(Share share) {
+            candidates = share.district().sites();
             Collections.shuffle(candidates, board.random);
-            this.starts = starts;
-            left = count;
-            ports = separate ? 1 : 0;
-            if (!separate && sites.sea() != 0 && candidates.stream().anyMatch(s -> s.water() == sites.sea())) {
-                ports = 2;
-            }
+            starts = share.starts();
+            left = share.castles();
+            ports = share.ports();
         }
 
         boolean reserveStarts() {

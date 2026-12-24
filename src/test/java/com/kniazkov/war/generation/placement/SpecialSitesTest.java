@@ -164,6 +164,41 @@ final class SpecialSitesTest {
     }
 
     @Test
+    void mountainRangeDividesWalkableLandButNotTheIsland() {
+        var builder = new WorldMapBuilder(64);
+        for (int y = 0; y < 64; y++) {
+            for (int x = 15; x < 19; x++) {
+                builder.terrain(new Cell(x, y), Terrain.MOUNTAINS);
+            }
+        }
+        var board = board(builder);
+        var castles = new Castles(board, Geography.MAINLAND);
+        assertTrue(castles.place(4));
+        assertEquals(List.of(16), castles.counts());
+        assertEquals(4, board.castles.stream().map(board::cell).filter(c -> c.x() < 15).count());
+        assertEquals(12, board.castles.stream().map(board::cell).filter(c -> c.x() >= 19).count());
+        assertEquals(1, board.starts.stream().map(board::cell).filter(c -> c.x() < 15).count());
+        assertEquals(3, board.starts.stream().map(board::cell).filter(c -> c.x() >= 19).count());
+    }
+
+    @Test
+    void onlyHarborOfSmallIslandSurvivesRoundingInFavorOfItsInterior() {
+        var builder = new WorldMapBuilder(64);
+        for (int y = 0; y < 64; y++) {
+            builder.terrain(new Cell(3, y), Terrain.MOUNTAINS);
+            builder.terrain(new Cell(6, y), Terrain.WATER);
+        }
+        var board = board(builder);
+        var castles = new Castles(board, Geography.MAINLAND);
+        assertTrue(castles.place(2));
+        assertEquals(List.of(1, 15), castles.counts());
+        var port = board.castles.stream().map(board::cell).filter(c -> c.x() < 6).findFirst().orElseThrow();
+        assertEquals(4, port.x());
+        assertFalse(board.starts.contains(board.index(port)));
+        assertFalse(board.snapshot().shipExits(port).isEmpty());
+    }
+
+    @Test
     void noCastleMayReplaceAFullMountainRange() {
         var board = board(mountains());
         assertFalse(new Castles(board, Geography.MAINLAND).place(2));

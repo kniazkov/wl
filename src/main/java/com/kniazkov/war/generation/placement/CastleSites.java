@@ -8,26 +8,34 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.IntStream;
 
-/** Площадки 2 × 2. На каждом острове выбираем один связный пеший район с выходом к общему морю. */
+/** Площадки 2 × 2. Разделяет географические острова и проходимые пешком районы внутри них. */
 final class CastleSites {
     record Site(int position, int water) {
     }
 
-    record District(int island, int area, List<Site> sites) {
+    record District(int area, List<Site> sites) {
+        boolean coastal(int sea) {
+            return sea != 0 && sites.stream().anyMatch(site -> site.water() == sea);
+        }
+    }
+
+    record Island(int number, int area, List<District> districts) {
     }
 
     private final Board board;
     private final Geography geography;
-    private final List<Integer> areas;
+    private final List<Island> islands;
     private final Map<Integer, Coast> shores = new HashMap<>();
-    private final List<District> districts = new ArrayList<>();
     private final int sea;
 
     CastleSites(Board board, Geography geography) {
         this.board = board;
         this.geography = geography;
-        areas = board.terrain.land().areas();
+        var areas = board.terrain.land().areas();
+        islands = IntStream.range(0, areas.size())
+                .mapToObj(i -> new Island(i + 1, areas.get(i), new ArrayList<>())).toList();
         int[] queue = new int[board.steps.length];
         boolean[] seen = new boolean[queue.length];
         for (int i = 0; i < queue.length; i++) {
@@ -45,22 +53,18 @@ final class CastleSites {
     }
 
     boolean small(int island) {
-        return geography != Geography.ARCHIPELAGO && 10 * areas.get(island - 1) <= board.terrain.land().land();
+        return geography != Geography.ARCHIPELAGO && 10 * islands.get(island - 1).area()
+                <= board.terrain.land().land();
     }
 
-    // У замков одного острова должен быть общий путь без переправы через горы.
-    List<District> connected() {
-        var best = new HashMap<Integer, District>();
-        for (var district : districts) {
-            if (linked(district) || geography == Geography.MAINLAND && !small(district.island())) {
-                best.merge(district.island(), district, (a, b) -> a.sites().size() >= b.sites().size() ? a : b);
-            }
-        }
-        return best.values().stream().sorted(Comparator.comparingInt(District::island)).toList();
+    List<Island> available() {
+        return islands.stream().filter(island -> !island.districts().isEmpty())
+                .filter(this::accessible).toList();
     }
 
-    private boolean linked(District district) {
-        return sea != 0 && district.sites().stream().anyMatch(s -> s.water() == sea);
+    private boolean accessible(Island island) {
+        return geography == Geography.MAINLAND && sea == 0 && !small(island.number())
+                || island.districts().stream().anyMatch(d -> d.coastal(sea));
     }
 
     private void survey(int start, int[] queue, boolean[] seen) {
@@ -83,7 +87,7 @@ final class CastleSites {
             }
         }
         if (!sites.isEmpty()) {
-            districts.add(new District(island, areas.get(island - 1), sites));
+            islands.get(island - 1).districts().add(new District(count, sites));
         }
     }
 
