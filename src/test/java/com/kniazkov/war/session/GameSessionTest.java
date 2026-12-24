@@ -54,9 +54,18 @@ final class GameSessionTest {
     void rejectsMissingOrMismatchedPlayerData() {
         var red = first.forPlayer(Side.RED);
         var blue = first.forPlayer(Side.BLUE);
-        assertThrows(NullPointerException.class, () -> new PlayerPosition(null, red.inspection()));
-        assertThrows(NullPointerException.class, () -> new PlayerPosition(red.key(), null));
-        assertThrows(IllegalArgumentException.class, () -> new PlayerPosition(red.key(), blue.inspection()));
+        assertThrows(NullPointerException.class, () -> new PlayerPosition(null, red.inspection(), 1, true));
+        assertThrows(NullPointerException.class, () -> new PlayerPosition(red.key(), null, 1, true));
+        assertThrows(IllegalArgumentException.class, () -> new PlayerPosition(red.key(), blue.inspection(), 1, true));
+    }
+
+    @Test
+    void rejectsNonPositiveRounds() {
+        var red = first.forPlayer(Side.RED);
+        for (int round : List.of(0, -1)) {
+            assertThrows(IllegalArgumentException.class,
+                    () -> new PlayerPosition(red.key(), red.inspection(), round, true));
+        }
     }
 
     @Test

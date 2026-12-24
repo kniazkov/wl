@@ -1,6 +1,7 @@
 package com.kniazkov.war.session;
 
 import com.kniazkov.war.core.command.CancelOrder;
+import com.kniazkov.war.core.command.EndTurn;
 import com.kniazkov.war.core.command.request.CommandRequest;
 import com.kniazkov.war.core.event.CommandResult;
 import com.kniazkov.war.core.event.RejectionReason;
@@ -62,12 +63,7 @@ final class PositionSubscriptionTest {
     @Test
     void subscriptionDuringFailedSaveGetsPreviousPositionThenExactlyOneUpdate() throws Exception {
         var problem = new CompletableFuture<SaveFailure>();
-        var attempts = new AtomicInteger();
-        try (var queue = new CommandQueue(SessionScenario.orders(Side.RED), snapshot -> {
-            if (attempts.incrementAndGet() == 1) {
-                throw new IOException("Недостаточно места");
-            }
-        }, problem::complete)) {
+        try (var queue = failFirstSave(problem)) {
             var original = queue.current().forPlayer(Side.RED);
             var commands = queue.commands(Side.RED);
             var result = commands.submit(cancel(original)).toCompletableFuture();
@@ -82,6 +78,33 @@ final class PositionSubscriptionTest {
                 assertSame(CommandResult.Applied.INSTANCE, commands.submit(cancel(first)).toCompletableFuture().get());
                 assertEquals(2, red.take().key().revision());
             }
+        }
+    }
+
+    @Test
+    void subscribersSeeTheNewRightToIssueOrdersOnlyAfterRetrySucceeds() throws Exception {
+        var problem = new CompletableFuture<SaveFailure>();
+        try (var queue = failFirstSave(problem);
+                var human = queue.positions(Side.RED).subscribe(Runnable::run, red::add);
+                var ai = queue.positions(Side.BLUE).subscribe(Runnable::run, blue::add)) {
+            var before = red.take();
+            assertTrue(before.canIssueOrders());
+            assertFalse(blue.take().canIssueOrders());
+            var request = new CommandRequest(before.key(), EndTurn.INSTANCE);
+            var answer = queue.commands(Side.RED).submit(request).toCompletableFuture();
+            var prompt = problem.get();
+            assertTrue(red.isEmpty());
+            assertTrue(blue.isEmpty());
+            assertSame(before, queue.current().forPlayer(Side.RED));
+            assertTrue(prompt.retry());
+            assertSame(CommandResult.Applied.INSTANCE, answer.get());
+            var humanView = red.take();
+            var aiView = blue.take();
+            assertFalse(humanView.canIssueOrders());
+            assertTrue(aiView.canIssueOrders());
+            assertEquals(before.round(), aiView.round());
+            assertEquals(humanView.round(), aiView.round());
+            assertEquals(humanView.key().revision(), aiView.key().revision());
         }
     }
 
@@ -191,6 +214,15 @@ final class PositionSubscriptionTest {
             assertThrows(NullPointerException.class, () -> positions.subscribe(null, red::add));
             assertThrows(NullPointerException.class, () -> positions.subscribe(Runnable::run, null));
         }
+    }
+
+    private static CommandQueue failFirstSave(CompletableFuture<SaveFailure> problem) {
+        var attempts = new AtomicInteger();
+        return new CommandQueue(SessionScenario.orders(Side.RED), snapshot -> {
+            if (attempts.incrementAndGet() == 1) {
+                throw new IOException("Недостаточно места");
+            }
+        }, problem::complete);
     }
 
     private static CommandQueue open() {

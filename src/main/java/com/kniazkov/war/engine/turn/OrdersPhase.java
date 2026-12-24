@@ -11,12 +11,11 @@ final class OrdersPhase {
     }
 
     static CommandExecution execute(GameState game, Side side, Supplier<CommandExecution> action) {
-        if (game.turn().phase() != TurnPhase.ORDERS) {
-            return CommandExecution.rejected(game, RejectionReason.WRONG_PHASE);
+        var turn = game.turn();
+        if (turn.canIssueOrders(side)) {
+            return action.get();
         }
-        if (game.turn().side().orElseThrow() != side) {
-            return CommandExecution.rejected(game, RejectionReason.WRONG_SIDE);
-        }
-        return action.get();
+        var reason = turn.phase() == TurnPhase.ORDERS ? RejectionReason.WRONG_SIDE : RejectionReason.WRONG_PHASE;
+        return CommandExecution.rejected(game, reason);
     }
 }

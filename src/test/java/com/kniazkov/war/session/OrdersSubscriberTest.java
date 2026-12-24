@@ -1,5 +1,7 @@
 package com.kniazkov.war.session;
 
+import com.kniazkov.war.core.command.EndTurn;
+import com.kniazkov.war.core.command.request.CommandRequest;
 import com.kniazkov.war.core.event.CommandResult;
 import com.kniazkov.war.core.event.RejectionReason;
 import com.kniazkov.war.core.side.Side;
@@ -9,10 +11,10 @@ import com.kniazkov.war.ui.input.PlayerInput;
 import com.kniazkov.war.ui.orders.OrdersPanel;
 import com.kniazkov.war.ui.orders.OrdersSubscriber;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.LinkedBlockingQueue;
-import java.util.function.Function;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
@@ -56,8 +58,27 @@ final class OrdersSubscriberTest {
             assertFalse(controls.blocked());
             var last = afterChange(updated.cancel(updated.orders().getFirst()));
             assertTrue(last.orders().isEmpty());
+            assertTrue(last.action().isEmpty());
             assertEquals(2, queue.current().revision());
             assertEquals(3, controls.releases());
+        }
+    }
+
+    @Test
+    void handingOverTheTurnKeepsTheListButRemovesCancellation() throws Exception {
+        OrdersPanel panel = (orders, cancel) -> displays.add(new Display(orders, cancel));
+        var game = SessionScenario.orders(Side.RED);
+        try (var queue = new CommandQueue(game, snapshot -> { }, error -> fail(error.cause()));
+                var input = new PlayerInput(queue.commands(Side.RED), tasks::add, controls)) {
+            input.connect(queue.positions(Side.RED), new OrdersSubscriber(panel, input));
+            tasks.take().run();
+            var before = displays.take();
+            assertTrue(before.action().isPresent());
+            var request = new CommandRequest(queue.current().key(Side.RED), EndTurn.INSTANCE);
+            var after = afterChange(input.submit(request));
+            assertEquals(before.orders(), after.orders());
+            assertTrue(after.action().isEmpty());
+            assertFalse(controls.blocked());
         }
     }
 
@@ -71,9 +92,9 @@ final class OrdersSubscriberTest {
     }
 
     /** Список и действие, полученные панелью при одном обновлении. */
-    private record Display(List<OrderView> orders, Function<OrderView, CompletionStage<CommandResult>> action) {
+    private record Display(List<OrderView> orders, Optional<OrdersPanel.CancelAction> action) {
         CompletionStage<CommandResult> cancel(OrderView order) {
-            return action.apply(order);
+            return action.orElseThrow().cancel(order);
         }
     }
 }

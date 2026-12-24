@@ -32,11 +32,12 @@ public final class SessionPosition {
         this.game = Objects.requireNonNull(game, "game");
         this.session = session;
         this.revision = revision;
+        var turn = game.turn();
         players = new EnumMap<>(Side.class);
         for (Side side : Side.values()) {
             var key = new PositionKey(session, revision, side);
             var inspection = new PositionInspection(game.world(), side);
-            players.put(side, new PlayerPosition(key, inspection));
+            players.put(side, new PlayerPosition(key, inspection, turn.round(), turn.canIssueOrders(side)));
         }
     }
 

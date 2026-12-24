@@ -42,14 +42,18 @@ final class EndTurnTest {
             assertTrue(session.prepare(Side.RED, end(before, Side.RED)).isEmpty());
             var saved = session.pendingSave().orElseThrow();
             assertSame(before, session.current());
+            assertViews(session.current(), 1, Set.of(Side.RED));
             assertEquals(TurnState.forSide(1, TurnPhase.ORDERS, Side.BLUE), saved.turn());
             assertSame(CommandResult.Applied.INSTANCE, session.confirm(saved));
             var after = session.current();
+            assertViews(after, 1, Set.of(Side.BLUE));
+            assertViews(before, 1, Set.of(Side.RED));
             assertEquals(before.revision() + 1, after.revision());
             assertSame(game.world(), after.game().world());
             assertSame(game.snapshot().random(), saved.random());
             var restored = GameState.restore(game.world().map(), saved);
             assertEquals(saved.turn(), restored.turn());
+            assertViews(new SessionPosition(restored), 1, Set.of(Side.BLUE));
             assertEquals(orders, restored.world().troops().ordersAt(FIELD));
         }
     }
@@ -64,6 +68,7 @@ final class EndTurnTest {
         finish(session, Side.BLUE);
         var last = session.current().game();
         assertEquals(TurnState.global(1, TurnPhase.PRODUCTION), last.turn());
+        assertViews(session.current(), 1, Set.of());
         assertSame(ordered.world(), last.world());
         assertTrue(last.world().troops().stackAt(home).isEmpty());
         assertRejected(session, Side.BLUE, RejectionReason.WRONG_PHASE);
@@ -71,9 +76,11 @@ final class EndTurnTest {
         var restored = GameState.restore(last.world().map(), last.snapshot());
         var next = restored.finishProduction();
         assertEquals(TurnState.forSide(2, TurnPhase.PAYROLL, Side.RED), next.turn());
+        assertViews(new SessionPosition(next), 2, Set.of());
         assertEquals(1, next.world().troops().stackAt(home).orElseThrow().members().size());
         var red = next.settle(Side.RED).settle(Side.BLUE).refreshMovement().finishAssessment(Side.RED);
         assertEquals(TurnState.forSide(2, TurnPhase.ORDERS, Side.RED), red.turn());
+        assertViews(new SessionPosition(red), 2, Set.of(Side.RED));
         assertEquals(game.world().troops().ordersAt(FIELD), red.world().troops().ordersAt(FIELD));
     }
 
@@ -99,10 +106,12 @@ final class EndTurnTest {
         finish(session, Side.RED);
         var blue = session.current().game();
         assertEquals(TurnState.forSide(1, TurnPhase.PICKUP, Side.BLUE), blue.turn());
+        assertViews(session.current(), 1, Set.of());
         assertRejected(session, Side.BLUE, RejectionReason.WRONG_PHASE);
         var restored = GameState.restore(world.map(), blue.snapshot());
         assertTrue(restored.pickups().view(Side.BLUE).isPresent());
         var resumed = new GameSession(restored.pickups().close(Side.BLUE, site));
+        assertViews(resumed.current(), 1, Set.of(Side.BLUE));
         finish(resumed, Side.BLUE);
         assertEquals(TurnState.global(1, TurnPhase.PRODUCTION), resumed.current().game().turn());
     }
@@ -130,6 +139,14 @@ final class EndTurnTest {
                     blue.submit(end(current, Side.BLUE)).toCompletableFuture().get());
             assertEquals(2, saves.size());
             assertEquals(TurnState.global(1, TurnPhase.PRODUCTION), saves.getLast().turn());
+        }
+    }
+
+    private static void assertViews(SessionPosition position, int round, Set<Side> allowed) {
+        for (var side : Side.values()) {
+            var player = position.forPlayer(side);
+            assertEquals(round, player.round());
+            assertEquals(allowed.contains(side), player.canIssueOrders(), side.name());
         }
     }
 
