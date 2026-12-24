@@ -3,6 +3,7 @@ package com.kniazkov.war.generation.terrain;
 import com.kniazkov.war.core.newgame.Geography;
 import com.kniazkov.war.generation.terrain.TerrainResult.Failure;
 import com.kniazkov.war.generation.validation.Landmasses;
+import java.util.List;
 import java.util.random.RandomGenerator;
 
 /** Последовательность построения одной карты. Временная сетка не разделяется между попытками. */
@@ -24,21 +25,26 @@ final class Landscape {
         }
 
         var mountains = new Highlands(field);
-        if (budget.highlands() > 0) {
-            mountains.grow(budget, options.shares().mountains());
+        if (budget.highlands() > 0 && !mountains.grow(budget, options.shares().mountains())) {
+            return Failure.HIGHLANDS;
         }
         if (budget.rivers() > 0) {
             int lostHills = new Rivers(field).carve(budget.rivers());
             if (lostHills < 0) {
                 return Failure.COASTLINE;
             }
-            mountains.foothills(lostHills);
+            if (!mountains.foothills(lostHills)) {
+                return Failure.HIGHLANDS;
+            }
         }
         var plants = new Vegetation(field);
         if (!plants.swamps(budget.swamps())) {
             return Failure.COASTLINE;
         }
-        var passes = plants.forests(budget.forests(), options.shares().forests());
+        return validate(plants.forests(budget.forests(), options.shares().forests()));
+    }
+
+    private TerrainResult validate(List<ForestPass> passes) {
         var map = field.snapshot();
         var land = new Landmasses(map);
         if (!land.matches(plan.geography(), plan.continents())) {
@@ -47,7 +53,7 @@ final class Landscape {
         if (plan.geography() == Geography.ARCHIPELAGO && !land.hasIslandSites()) {
             return Failure.ISLAND_SITES;
         }
-        return new TerrainResult.Ready(map, land, ObjectCounts.calculate(options, land.land()), passes);
+        return new TerrainResult.Ready(map, land, ObjectCounts.calculate(plan.game().map(), land.land()), passes);
     }
 
     private int origins() {

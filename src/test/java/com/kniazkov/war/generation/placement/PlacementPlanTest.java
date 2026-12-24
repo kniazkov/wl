@@ -34,14 +34,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** Примеры документации, сохранение исходных слоёв и независимость параллельных попыток. */
 final class PlacementPlanTest {
     @Test
-    void onlyOneNeutralHarborOnTheSmallIsland() {
+    void oneNeutralHarborOnEachSmallIsland() {
         var layout = example(Geography.CONTINENTS, 2L);
-        assertEquals(List.of(15, 1, 12, 21), layout.castlesByIsland());
+        assertEquals(List.of(14, 1, 14, 1, 19), layout.castlesByIsland());
         var land = layout.terrain().land();
-        var island = layout.map().objects(Type.CASTLE).stream()
-                .filter(c -> land.island(c.origin()).orElseThrow() == 2).findFirst().orElseThrow();
-        assertFalse(layout.starts().contains(island.origin()));
-        assertFalse(layout.map().shipExits(island.origin()).isEmpty());
+        for (int number : List.of(2, 4)) {
+            var island = layout.map().objects(Type.CASTLE).stream()
+                    .filter(c -> land.island(c.origin()).orElseThrow() == number).findFirst().orElseThrow();
+            assertFalse(layout.starts().contains(island.origin()));
+            assertFalse(layout.map().shipExits(island.origin()).isEmpty());
+        }
         assertEquals(Set.of(1, 3), layout.starts().stream().map(c -> land.island(c).orElseThrow())
                 .collect(Collectors.toSet()));
     }

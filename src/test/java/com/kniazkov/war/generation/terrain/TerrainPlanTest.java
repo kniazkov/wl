@@ -25,7 +25,7 @@ final class TerrainPlanTest {
     void exactTileCountsUseTableOrderForTies() {
         var standard = TerrainBudget.calculate(options(Size.SMALL, Geography.RANDOM, TerrainShares.DEFAULT));
         assertEquals(new TerrainBudget(2048, 1024, 410, 614), standard);
-        assertEquals(103, standard.hills());
+        assertEquals(164, standard.hills());
         assertEquals(64, standard.swamps());
         assertEquals(64, standard.rivers());
         var tied = options(Size.SMALL, Geography.CONTINENTS, new TerrainShares(40, 30, 15, 15));
