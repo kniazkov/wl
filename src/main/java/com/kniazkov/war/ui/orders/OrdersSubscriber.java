@@ -2,24 +2,24 @@ package com.kniazkov.war.ui.orders;
 
 import com.kniazkov.war.core.command.CancelOrder;
 import com.kniazkov.war.core.command.request.CommandRequest;
-import com.kniazkov.war.core.command.request.CommandSink;
 import com.kniazkov.war.core.view.PlayerPosition;
+import com.kniazkov.war.ui.input.PlayerInput;
 import java.util.Objects;
 import java.util.function.Consumer;
 
 /** Обновляет панель приказов в потоке интерфейса при получении позиции игрока. */
 public final class OrdersSubscriber implements Consumer<PlayerPosition> {
     private final OrdersPanel panel;
-    private final CommandSink commands;
+    private final PlayerInput input;
 
     /**
-     * Подключает действия панели к приёмнику команд её владельца.
+     * Подключает панель к общему приёмнику игровых действий экрана.
      * @param panel панель приказов
-     * @param commands приёмник команд игрока
+     * @param input ввод команд человека
      */
-    public OrdersSubscriber(OrdersPanel panel, CommandSink commands) {
+    public OrdersSubscriber(OrdersPanel panel, PlayerInput input) {
         this.panel = Objects.requireNonNull(panel, "panel");
-        this.commands = Objects.requireNonNull(commands, "commands");
+        this.input = Objects.requireNonNull(input, "input");
     }
 
     @Override
@@ -28,7 +28,7 @@ public final class OrdersSubscriber implements Consumer<PlayerPosition> {
         var key = position.key();
         panel.showOrders(orders, selected -> {
             var command = new CancelOrder(selected.order().members());
-            return commands.submit(new CommandRequest(key, command));
+            return input.submit(new CommandRequest(key, command));
         });
     }
 }
