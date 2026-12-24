@@ -37,11 +37,20 @@ final class Landscape {
                 return Failure.HIGHLANDS;
             }
         }
+        return vegetation(mountains);
+    }
+
+    private TerrainResult vegetation(Highlands mountains) {
+        var budget = plan.budget();
         var plants = new Vegetation(field);
         if (!plants.swamps(budget.swamps())) {
             return Failure.COASTLINE;
         }
-        return validate(plants.forests(budget.forests(), options.shares().forests()));
+        var passes = plants.forests(budget.forests(), plan.game().map().shares().forests());
+        if (budget.highlands() > 0 && !mountains.finishPasses()) {
+            return Failure.HIGHLANDS;
+        }
+        return validate(passes);
     }
 
     private TerrainResult validate(List<ForestPass> passes) {

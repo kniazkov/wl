@@ -44,12 +44,55 @@ final class HighlandsTest {
         assertEquals(plan.budget().highlands(), hills.size() + mountains.size());
         assertTrue(hills.size() * 10 >= plan.budget().highlands() * 3);
         assertThick(mountains);
+        for (Cell plain : cells(map, Terrain.PLAIN)) {
+            assertFalse(mountains.contains(plain.step(Direction.NORTH))
+                    && mountains.contains(plain.step(Direction.SOUTH)), plain::toString);
+            assertFalse(mountains.contains(plain.step(Direction.EAST))
+                    && mountains.contains(plain.step(Direction.WEST)), plain::toString);
+        }
         for (Cell hill : hills) {
             assertTrue(Arrays.stream(Direction.values()).map(hill::step).anyMatch(mountains::contains));
         }
         int groups = countRanges(mountains);
         assertTrue(groups > 1 && groups <= 30);
         assertFalse(ready.passes().isEmpty());
+    }
+
+    @Test
+    void southwestPassIncludesBothFoothillEntrances() {
+        var options = new MapOptions(Size.MEDIUM, Geography.MAINLAND, new TerrainShares(35, 25, 25, 15),
+                Density.MEDIUM, Density.MEDIUM);
+        var game = new NewGame(options, Side.RED, List.of(Side.RED, Side.BLUE));
+        var map = assertInstanceOf(TerrainResult.Ready.class, new TerrainPlan(game, 1L).attempt(1)).map();
+        for (int x = 26; x <= 31; x++) {
+            assertEquals(Terrain.HILLS, map.terrain(new Cell(x, 116)));
+        }
+        assertEquals(Terrain.PLAIN, map.terrain(new Cell(32, 116)));
+    }
+
+    @Test
+    void onlyPlainsInTheNarrowPassReceiveHills() {
+        var field = rectangle(8, 4);
+        for (int y = 10; y < 14; y++) {
+            field.tiles[field.position(new Cell(11, y))] = Terrain.PLAIN;
+            field.tiles[field.position(new Cell(14, y))] = Terrain.PLAIN;
+            field.tiles[field.position(new Cell(15, y))] = Terrain.PLAIN;
+        }
+        field.tiles[field.position(new Cell(11, 11))] = Terrain.FOREST;
+        field.tiles[field.position(new Cell(11, 12))] = Terrain.RIVER;
+        field.tiles[field.position(new Cell(9, 9))] = Terrain.HILLS;
+        field.tiles[field.position(new Cell(18, 14))] = Terrain.HILLS;
+        field.tiles[field.position(new Cell(18, 11))] = Terrain.HILLS;
+
+        assertTrue(new Highlands(field).finishPasses());
+        var map = field.snapshot();
+        assertEquals(Set.of(new Cell(11, 10), new Cell(11, 13), new Cell(18, 11)), cells(map, Terrain.HILLS));
+        assertEquals(Terrain.FOREST, map.terrain(new Cell(11, 11)));
+        assertEquals(Terrain.RIVER, map.terrain(new Cell(11, 12)));
+        for (int y = 10; y < 14; y++) {
+            assertEquals(Terrain.PLAIN, map.terrain(new Cell(14, y)));
+            assertEquals(Terrain.PLAIN, map.terrain(new Cell(15, y)));
+        }
     }
 
     @Test
