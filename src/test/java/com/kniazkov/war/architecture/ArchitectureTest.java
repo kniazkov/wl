@@ -1,5 +1,8 @@
 package com.kniazkov.war.architecture;
 
+import com.kniazkov.war.core.view.Inspection;
+import com.kniazkov.war.core.view.PlayerPosition;
+import com.kniazkov.war.core.view.PositionKey;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
@@ -52,6 +55,13 @@ final class ArchitectureTest {
     void playersCannotReadTheGeneratedWorld() {
         noClasses().that().resideInAnyPackage("..ui..", "..ai..")
                 .should().dependOnClassesThat().resideInAnyPackage(ROOT + ".core.setup..")
+                .check(CLASSES);
+    }
+
+    @Test
+    void onlyTheSessionPairsPositionKeysWithInspections() {
+        noClasses().that().resideOutsideOfPackage(ROOT + ".session..")
+                .should().callConstructor(PlayerPosition.class, PositionKey.class, Inspection.class)
                 .check(CLASSES);
     }
 

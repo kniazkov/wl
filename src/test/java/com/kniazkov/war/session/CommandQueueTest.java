@@ -47,6 +47,7 @@ final class CommandQueueTest {
             release.orTimeout(5, TimeUnit.SECONDS).join();
         }, failure -> fail(failure.cause()))) {
             var first = queue.current();
+            var view = first.forPlayer(Side.RED);
             var red = queue.commands(Side.RED);
             var request = cancel(queue);
             var result = red.submit(request).toCompletableFuture();
@@ -55,12 +56,17 @@ final class CommandQueueTest {
             var blue = new CommandRequest(first.key(Side.BLUE), request.command());
             var other = queue.commands(Side.BLUE).submit(blue).toCompletableFuture();
             assertSame(first, queue.current());
+            assertSame(view, queue.current().forPlayer(Side.RED));
+            assertEquals(2, view.inspection().ownOrders().size());
             assertFalse(result.isDone());
             assertFalse(duplicate.isDone());
             assertFalse(other.isDone());
             release.complete(null);
             assertSame(CommandResult.Applied.INSTANCE, result.get());
-            assertEquals(1, queue.current().revision());
+            var current = queue.current().forPlayer(Side.RED);
+            assertEquals(1, current.key().revision());
+            assertEquals(1, current.inspection().ownOrders().size());
+            assertEquals(2, view.inspection().ownOrders().size());
             assertEquals(stale, duplicate.get());
             assertEquals(stale, other.get());
             assertEquals(1, writes.get());
@@ -202,9 +208,9 @@ final class CommandQueueTest {
     }
 
     private static CommandRequest cancel(CommandQueue queue) {
-        var position = queue.current();
-        var order = position.game().world().troops().ordersAt(SessionScenario.FIELD).getFirst();
-        return new CommandRequest(position.key(Side.RED), new CancelOrder(order.members()));
+        var position = queue.current().forPlayer(Side.RED);
+        var order = position.inspection().ownOrders().getFirst().order();
+        return new CommandRequest(position.key(), new CancelOrder(order.members()));
     }
 
     private static void assertClosed(CompletableFuture<CommandResult> result) {

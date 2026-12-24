@@ -41,7 +41,7 @@ public final class CommandQueue implements AutoCloseable {
         worker = Executors.newSingleThreadExecutor(factory);
     }
 
-    /** {@return последняя подтверждённая позиция для подготовки представлений игроков} */
+    /** {@return последняя подтверждённая позиция с готовыми представлениями игроков} */
     public SessionPosition current() {
         return session.current();
     }

@@ -26,7 +26,7 @@ public final class GameSession {
         current = new SessionPosition(game);
     }
 
-    /** {@return последняя подтверждённая позиция вместе с ключами всех сторон} */
+    /** {@return последняя подтверждённая позиция вместе с представлениями всех сторон} */
     public SessionPosition current() {
         return current;
     }

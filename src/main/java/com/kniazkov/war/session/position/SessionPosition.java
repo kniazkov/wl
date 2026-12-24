@@ -1,21 +1,23 @@
 package com.kniazkov.war.session.position;
 
 import com.kniazkov.war.core.side.Side;
+import com.kniazkov.war.core.view.PlayerPosition;
 import com.kniazkov.war.core.view.PositionKey;
 import com.kniazkov.war.engine.turn.GameState;
+import com.kniazkov.war.engine.visibility.PositionInspection;
 import java.util.EnumMap;
 import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Неизменяемая позиция одного сеанса вместе с готовыми ключами всех наблюдателей.
+ * Неизменяемая позиция одного сеанса вместе с готовыми представлениями всех сторон.
  * Идентификатор сеанса и номер версии живут только до закрытия партии.
  */
 public final class SessionPosition {
     private final GameState game;
     private final UUID session;
     private final long revision;
-    private final EnumMap<Side, PositionKey> keys;
+    private final EnumMap<Side, PlayerPosition> players;
 
     /**
      * Открывает новую или загруженную партию с новым идентификатором сеанса и версией ноль.
@@ -30,9 +32,11 @@ public final class SessionPosition {
         this.game = Objects.requireNonNull(game, "game");
         this.session = session;
         this.revision = revision;
-        keys = new EnumMap<>(Side.class);
+        players = new EnumMap<>(Side.class);
         for (Side side : Side.values()) {
-            keys.put(side, new PositionKey(session, revision, side));
+            var key = new PositionKey(session, revision, side);
+            var inspection = new PositionInspection(game.world(), side);
+            players.put(side, new PlayerPosition(key, inspection));
         }
     }
 
@@ -52,12 +56,23 @@ public final class SessionPosition {
     }
 
     /**
-     * {@return один и тот же ключ наблюдателя при каждом обращении к этой позиции}
+     * Выдаёт готовую позицию для человека или ИИ. До смены версии объект для каждой стороны один.
      * @param observer сторона, которой предназначены сведения
+     * @return ключ и осмотр этой позиции от лица наблюдателя
      * @throws NullPointerException если сторона отсутствует
      */
+    public PlayerPosition forPlayer(Side observer) {
+        return players.get(Objects.requireNonNull(observer, "observer"));
+    }
+
+    /**
+     * {@return ключ из представления, выданного наблюдателю}
+     * @param observer сторона, которой предназначены сведения
+     * @throws NullPointerException если сторона отсутствует
+     * @see #forPlayer(Side)
+     */
     public PositionKey key(Side observer) {
-        return keys.get(Objects.requireNonNull(observer, "observer"));
+        return forPlayer(observer).key();
     }
 
     /**

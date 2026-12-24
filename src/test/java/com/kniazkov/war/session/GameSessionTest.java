@@ -5,6 +5,7 @@ import com.kniazkov.war.core.command.request.CommandRequest;
 import com.kniazkov.war.core.event.CommandResult;
 import com.kniazkov.war.core.event.RejectionReason;
 import com.kniazkov.war.core.side.Side;
+import com.kniazkov.war.core.view.PlayerPosition;
 import com.kniazkov.war.core.view.PositionKey;
 import com.kniazkov.war.engine.turn.GameState;
 import com.kniazkov.war.session.position.SessionPosition;
@@ -20,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Публикация версии и ключей наблюдателей при подтверждении автосохранения. */
+/** Публикация позиции и представлений игроков при подтверждении автосохранения. */
 final class GameSessionTest {
     private final GameState game = SessionScenario.orders(Side.RED);
     private final GameSession session = new GameSession(game);
@@ -30,18 +31,49 @@ final class GameSessionTest {
     private final CommandRequest request = new CommandRequest(first.key(Side.RED), cancel);
 
     @Test
-    void providesOneStableKeyPerSideIncludingInactiveSides() {
+    void providesOneStablePositionPerSideIncludingInactiveSides() {
         assertSame(game, first.game());
         assertEquals(0, first.revision());
         assertEquals(8, keys.size());
         for (var side : Side.values()) {
-            var key = first.key(side);
+            var player = first.forPlayer(side);
+            assertSame(player, session.current().forPlayer(side));
+            assertSame(side, player.inspection().observer());
+            assertSame(game.world().map(), player.inspection().map());
+            var key = player.key();
             assertEquals(new PositionKey(first.session(), 0, side), key);
             assertSame(key, session.current().key(side));
         }
         assertSame(first, first.next(game));
+        assertThrows(NullPointerException.class, () -> first.forPlayer(null));
         assertThrows(NullPointerException.class, () -> first.key(null));
         assertThrows(NullPointerException.class, () -> new SessionPosition(null));
+    }
+
+    @Test
+    void rejectsMissingOrMismatchedPlayerData() {
+        var red = first.forPlayer(Side.RED);
+        var blue = first.forPlayer(Side.BLUE);
+        assertThrows(NullPointerException.class, () -> new PlayerPosition(null, red.inspection()));
+        assertThrows(NullPointerException.class, () -> new PlayerPosition(red.key(), null));
+        assertThrows(IllegalArgumentException.class, () -> new PlayerPosition(red.key(), blue.inspection()));
+    }
+
+    @Test
+    void onlyTheOwnerCanInspectOrdersAndIndividualWarriors() {
+        var red = first.forPlayer(Side.RED).inspection();
+        var blue = first.forPlayer(Side.BLUE).inspection();
+        var orders = red.ownOrders();
+        assertEquals(2, orders.size());
+        assertTrue(blue.ownOrders().isEmpty());
+        assertTrue(blue.ownStack(FIELD).isEmpty());
+        assertSame(Side.RED, blue.stack(FIELD).orElseThrow().owner());
+        for (var order : orders) {
+            for (var id : order.order().members()) {
+                assertEquals(order.order(), red.ownUnit(id).orElseThrow().order().orElseThrow());
+                assertTrue(blue.ownUnit(id).isEmpty());
+            }
+        }
     }
 
     @Test
@@ -60,10 +92,17 @@ final class GameSessionTest {
         assertTrue(session.pendingSave().isEmpty());
         for (var old : keys) {
             assertSame(old, first.key(old.observer()));
-            var current = next.key(old.observer());
+            var player = next.forPlayer(old.observer());
+            assertNotSame(first.forPlayer(old.observer()), player);
+            var current = player.key();
+            assertSame(current, next.key(old.observer()));
             assertNotSame(old, current);
             assertEquals(new PositionKey(old.session(), 1, old.observer()), current);
         }
+        var remaining = next.forPlayer(Side.RED).inspection().ownOrders();
+        var original = first.forPlayer(Side.RED).inspection().ownOrders();
+        assertEquals(2, original.size());
+        assertEquals(List.of(original.getLast()), remaining);
     }
 
     @Test
@@ -71,7 +110,7 @@ final class GameSessionTest {
         session.prepare(Side.RED, request);
         session.confirm(session.pendingSave().orElseThrow());
         var current = session.current();
-        var before = Arrays.stream(Side.values()).map(current::key).toList();
+        var before = Arrays.stream(Side.values()).map(current::forPlayer).toList();
         assertEquals(new CommandResult.Rejected(RejectionReason.STALE_POSITION),
                 session.prepare(Side.RED, request).orElseThrow());
         assertSame(current, session.current());
@@ -80,7 +119,7 @@ final class GameSessionTest {
         assertSame(CommandResult.Unchanged.INSTANCE, session.prepare(Side.RED, fresh).orElseThrow());
         assertSame(current, session.current());
         assertTrue(session.pendingSave().isEmpty());
-        before.forEach(key -> assertSame(key, session.current().key(key.observer())));
+        before.forEach(player -> assertSame(player, session.current().forPlayer(player.key().observer())));
     }
 
     @Test
@@ -110,6 +149,7 @@ final class GameSessionTest {
         var restored = GameState.restore(game.world().map(), game.snapshot());
         var other = new GameSession(restored);
         assertNotEquals(first.session(), other.current().session());
+        assertNotEquals(first.forPlayer(Side.RED).key(), other.current().forPlayer(Side.RED).key());
         assertEquals(first.revision(), other.current().revision());
         assertEquals(new CommandResult.Rejected(RejectionReason.STALE_POSITION),
                 other.prepare(Side.RED, request).orElseThrow());
@@ -124,5 +164,8 @@ final class GameSessionTest {
         assertEquals(first.session(), other.session());
         assertEquals(first.revision() + 1, other.revision());
         assertNotEquals(first.key(Side.RED), other.key(Side.RED));
+        assertNotSame(first.forPlayer(Side.RED), other.forPlayer(Side.RED));
+        assertEquals(first.forPlayer(Side.RED).inspection().ownOrders(),
+                other.forPlayer(Side.RED).inspection().ownOrders());
     }
 }
