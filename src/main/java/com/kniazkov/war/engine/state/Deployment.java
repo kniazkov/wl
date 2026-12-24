@@ -16,10 +16,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Stream;
 
-/**
- * Размещение и принадлежность войск в снимке. Индексы обновляются вместе со стеком.
- * Стек хранит общего владельца и номера воинов. Изменение очков движения сохраняет прежний стек.
- */
+/** Размещение и принадлежность войск. Индексы обновляются вместе со стеком и сохраняются при смене очков. */
 public final class Deployment {
     /** Начальное размещение без войск. */
     public static final Deployment EMPTY = new Deployment(PagedIndex.byCell(), PagedIndex.byUnit(), Ownership.EMPTY);
@@ -30,7 +27,7 @@ public final class Deployment {
     private final Map<Side, List<Cell>> enemyStackCells = new ConcurrentHashMap<>();
     private List<StackMarker> stackMarkers;
 
-    private Deployment(PagedIndex<Cell, UnitStack> stacks, PagedIndex<UnitId, Cell> locations, Ownership ownership) {
+    Deployment(PagedIndex<Cell, UnitStack> stacks, PagedIndex<UnitId, Cell> locations, Ownership ownership) {
         this.stacks = stacks;
         this.locations = locations;
         this.ownership = ownership;
@@ -94,7 +91,11 @@ public final class Deployment {
                 : at(site.origin()).map(UnitStack::owner);
     }
 
-    CastleState castle(Cell origin) {
+    /**
+     * {@return состояние замка в снимке}
+     * @param origin верхняя левая клетка замка
+     */
+    public CastleState castle(Cell origin) {
         return ownership.castle(origin);
     }
 
@@ -121,7 +122,11 @@ public final class Deployment {
         return locations.find(id);
     }
 
-    Optional<UnitStack> at(Cell origin) {
+    /**
+     * {@return стек в точном порядке строя для записи позиции}
+     * @param origin клетка поля или верхняя левая клетка замка
+     */
+    public Optional<UnitStack> at(Cell origin) {
         return stacks.find(origin);
     }
 
@@ -193,10 +198,7 @@ public final class Deployment {
         Cell origin = site.orElseThrow();
         UnitStack current = at(origin).orElseThrow();
         UnitStack sorted = units.orderedStack(current.members());
-        if (sorted.equals(current)) {
-            return this;
-        }
-        return new Deployment(stacks.put(Set.of(origin), sorted), locations, ownership);
+        return sorted.equals(current) ? this : new Deployment(stacks.put(Set.of(origin), sorted), locations, ownership);
     }
 
     void validate(WorldMap map, WorldSnapshot snapshot) {
@@ -227,9 +229,7 @@ public final class Deployment {
 
     private PagedIndex<Cell, UnitStack> leaving(Cell origin, Set<UnitId> members) {
         UnitStack stack = at(origin).orElseThrow();
-        List<UnitId> remaining = stack.members().stream()
-                .filter(id -> !members.contains(id))
-                .toList();
+        List<UnitId> remaining = stack.members().stream().filter(id -> !members.contains(id)).toList();
         if (remaining.isEmpty()) {
             return stacks.remove(Set.of(origin));
         }

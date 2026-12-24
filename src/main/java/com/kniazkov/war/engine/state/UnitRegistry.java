@@ -8,7 +8,10 @@ import com.kniazkov.war.core.unit.UnitId;
 import com.kniazkov.war.core.unit.UnitType;
 import com.kniazkov.war.rules.stack.StackOrder;
 import java.util.Comparator;
+import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.UnaryOperator;
@@ -30,6 +33,27 @@ public final class UnitRegistry {
     private UnitRegistry(PagedIndex<UnitId, Unit> units, SideIndex<UnitId, UnitId> bySide) {
         this.units = units;
         this.bySide = bySide;
+    }
+
+    /**
+     * Восстанавливает реестр без выдачи новых номеров или повторного применения бонусов.
+     * @param saved воины с исходными номерами, включая ещё не размещённых
+     * @return реестр этой позиции
+     * @throws IllegalArgumentException если номер указан дважды
+     */
+    public static UnitRegistry restore(List<Unit> saved) {
+        var entries = new HashMap<UnitId, Unit>();
+        var owners = new EnumMap<Side, Map<UnitId, UnitId>>(Side.class);
+        for (Unit unit : saved) {
+            UnitId id = unit.id();
+            if (entries.put(id, unit) != null) {
+                throw new IllegalArgumentException("Повторный номер воина " + id);
+            }
+            if (unit.owner() instanceof Side side) {
+                owners.computeIfAbsent(side, ignored -> new HashMap<>()).put(id, id);
+            }
+        }
+        return new UnitRegistry(EMPTY.units.rebuild(entries), EMPTY.bySide.rebuild(owners));
     }
 
     /**

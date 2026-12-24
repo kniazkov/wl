@@ -8,9 +8,12 @@ import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.core.stack.UnitStack;
 import com.kniazkov.war.core.unit.UnitId;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -38,6 +41,31 @@ public final class MovementOrders {
         this.counters = counters;
         this.orders = orders;
         this.bySide = bySide;
+    }
+
+    /**
+     * Восстанавливает обе очереди ссылок на одни и те же приказы.
+     * @param saved действующие приказы
+     * @param last последние выданные номера всех цветов, включая отменённые задания
+     * @return задания для проверки вместе с картой и размещением
+     * @throws IllegalArgumentException если воин или номер назначения встречается повторно
+     */
+    public static MovementOrders restore(List<MoveOrder> saved, Map<Side, Long> last) {
+        var counts = new OrderCounters(last);
+        var members = new HashMap<UnitId, MoveOrder>();
+        var queues = new EnumMap<Side, Map<Long, MoveOrder>>(Side.class);
+        for (MoveOrder order : saved) {
+            var queue = queues.computeIfAbsent(order.issuer(), ignored -> new HashMap<>());
+            if (queue.put(order.sequence(), order) != null || order.sequence() > counts.last(order.issuer())) {
+                throw new IllegalArgumentException("Неверный номер приказа " + order.sequence());
+            }
+            for (UnitId id : order.members()) {
+                if (members.put(id, order) != null) {
+                    throw new IllegalArgumentException("У воина несколько приказов " + id);
+                }
+            }
+        }
+        return new MovementOrders(counts, EMPTY.orders.rebuild(members), EMPTY.bySide.rebuild(queues));
     }
 
     /**

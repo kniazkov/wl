@@ -2,6 +2,7 @@ package com.kniazkov.war.engine.state;
 
 import com.kniazkov.war.core.side.Side;
 import java.util.Arrays;
+import java.util.Map;
 
 /**
  * Последний выданный номер приказа каждой стороны. Счётчики остаются в снимке даже при пустых очередях.
@@ -14,6 +15,17 @@ final class OrderCounters {
 
     private OrderCounters() {
         last = new long[Side.values().length];
+    }
+
+    OrderCounters(Map<Side, Long> counters) {
+        this();
+        for (Side side : Side.values()) {
+            long sequence = counters.getOrDefault(side, -1L);
+            if (sequence < 0) {
+                throw new IllegalArgumentException("Неверный счётчик приказов " + side);
+            }
+            last[side.ordinal()] = sequence;
+        }
     }
 
     private OrderCounters(OrderCounters previous, Side side) {

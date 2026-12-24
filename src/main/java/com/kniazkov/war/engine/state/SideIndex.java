@@ -24,6 +24,16 @@ record SideIndex<K, V>(PagedIndex<K, V> empty, Map<Side, PagedIndex<K, V>> group
         groups = Map.copyOf(groups);
     }
 
+    SideIndex<K, V> rebuild(Map<Side, Map<K, V>> values) {
+        Map<Side, PagedIndex<K, V>> grouped = new EnumMap<>(Side.class);
+        values.forEach((side, items) -> {
+            if (!items.isEmpty()) {
+                grouped.put(side, empty.rebuild(items));
+            }
+        });
+        return new SideIndex<>(empty, grouped);
+    }
+
     Stream<V> values(Side side) {
         return index(side).values();
     }

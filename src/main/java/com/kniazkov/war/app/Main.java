@@ -15,7 +15,10 @@ public final class Main {
      * @param args аргументы командной строки, зарезервированные для запуска игры
      */
     public static void main(String[] args) {
-        String version = Main.class.getPackage().getImplementationVersion();
-        System.out.println("WL " + Objects.requireNonNullElse(version, "dev"));
+        System.out.println("WL " + version());
+    }
+
+    static String version() {
+        return Objects.requireNonNullElse(Main.class.getPackage().getImplementationVersion(), "dev");
     }
 }
