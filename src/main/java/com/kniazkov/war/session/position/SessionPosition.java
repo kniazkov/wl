@@ -4,6 +4,7 @@ import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.core.view.PlayerPosition;
 import com.kniazkov.war.core.view.PositionKey;
 import com.kniazkov.war.engine.turn.GameState;
+import com.kniazkov.war.engine.visibility.DecisionVisibility;
 import com.kniazkov.war.engine.visibility.PositionInspection;
 import java.util.EnumMap;
 import java.util.Objects;
@@ -37,7 +38,8 @@ public final class SessionPosition {
         for (Side side : Side.values()) {
             var key = new PositionKey(session, revision, side);
             var inspection = new PositionInspection(game.world(), side);
-            players.put(side, new PlayerPosition(key, inspection, turn.round(), turn.canIssueOrders(side)));
+            var decision = DecisionVisibility.INSTANCE.forPlayer(game, side);
+            players.put(side, new PlayerPosition(key, inspection, turn.round(), turn.canIssueOrders(side), decision));
         }
     }
 

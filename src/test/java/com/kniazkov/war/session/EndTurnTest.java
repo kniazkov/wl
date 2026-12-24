@@ -103,14 +103,19 @@ final class EndTurnTest {
         var world = knight.state().withBonuses(knight.id(), List.of(Bonus.COMMAND_2))
                 .bags().drop(Side.BLUE, knight.id(), Set.of(0));
         var session = new GameSession(game.pickups().afterEvent(Side.RED, world, List.of(site)));
+        assertTrue(session.current().forPlayer(Side.BLUE).pendingDecision().isEmpty());
         finish(session, Side.RED);
         var blue = session.current().game();
         assertEquals(TurnState.forSide(1, TurnPhase.PICKUP, Side.BLUE), blue.turn());
+        for (var side : Side.values()) {
+            assertEquals(blue.pickups().view(side), session.current().forPlayer(side).pendingDecision());
+        }
         assertViews(session.current(), 1, Set.of());
         assertRejected(session, Side.BLUE, RejectionReason.WRONG_PHASE);
         var restored = GameState.restore(world.map(), blue.snapshot());
         assertTrue(restored.pickups().view(Side.BLUE).isPresent());
         var resumed = new GameSession(restored.pickups().close(Side.BLUE, site));
+        assertTrue(resumed.current().forPlayer(Side.BLUE).pendingDecision().isEmpty());
         assertViews(resumed.current(), 1, Set.of(Side.BLUE));
         finish(resumed, Side.BLUE);
         assertEquals(TurnState.global(1, TurnPhase.PRODUCTION), resumed.current().game().turn());

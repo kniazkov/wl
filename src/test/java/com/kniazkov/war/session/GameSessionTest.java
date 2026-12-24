@@ -11,6 +11,7 @@ import com.kniazkov.war.engine.turn.GameState;
 import com.kniazkov.war.session.position.SessionPosition;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 import static com.kniazkov.war.session.SessionScenario.FIELD;
@@ -39,6 +40,7 @@ final class GameSessionTest {
             var player = first.forPlayer(side);
             assertSame(player, session.current().forPlayer(side));
             assertSame(side, player.inspection().observer());
+            assertTrue(player.pendingDecision().isEmpty());
             assertSame(game.world().map(), player.inspection().map());
             var key = player.key();
             assertEquals(new PositionKey(first.session(), 0, side), key);
@@ -54,9 +56,12 @@ final class GameSessionTest {
     void rejectsMissingOrMismatchedPlayerData() {
         var red = first.forPlayer(Side.RED);
         var blue = first.forPlayer(Side.BLUE);
-        assertThrows(NullPointerException.class, () -> new PlayerPosition(null, red.inspection(), 1, true));
-        assertThrows(NullPointerException.class, () -> new PlayerPosition(red.key(), null, 1, true));
-        assertThrows(IllegalArgumentException.class, () -> new PlayerPosition(red.key(), blue.inspection(), 1, true));
+        var empty = red.pendingDecision();
+        assertThrows(NullPointerException.class, () -> new PlayerPosition(null, red.inspection(), 1, true, empty));
+        assertThrows(NullPointerException.class, () -> new PlayerPosition(red.key(), null, 1, true, empty));
+        assertThrows(NullPointerException.class, () -> new PlayerPosition(red.key(), red.inspection(), 1, true, null));
+        assertThrows(IllegalArgumentException.class,
+                () -> new PlayerPosition(red.key(), blue.inspection(), 1, true, empty));
     }
 
     @Test
@@ -64,7 +69,7 @@ final class GameSessionTest {
         var red = first.forPlayer(Side.RED);
         for (int round : List.of(0, -1)) {
             assertThrows(IllegalArgumentException.class,
-                    () -> new PlayerPosition(red.key(), red.inspection(), round, true));
+                    () -> new PlayerPosition(red.key(), red.inspection(), round, true, Optional.empty()));
         }
     }
 
