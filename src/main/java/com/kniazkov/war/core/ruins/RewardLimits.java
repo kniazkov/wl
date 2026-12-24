@@ -10,8 +10,12 @@ import java.util.Set;
 /**
  * Допустимые награды для каждого типа защитника. У дракона учтены и два особых бонуса карты.
  * Ключом служит сам тип войск из каталога соответствующей версии.
+ * @param minimumGold нижняя граница суммы включительно
+ * @param maximumGold верхняя граница суммы включительно
+ * @param maximumUnits наибольшее число воинов в одной награде
+ * @param bonuses все разрешённые бонусы, включая особые
  */
-record RewardLimits(int minimumGold, int maximumGold, int maximumUnits, Set<Bonus> bonuses) {
+public record RewardLimits(int minimumGold, int maximumGold, int maximumUnits, Set<Bonus> bonuses) {
     private static final UnitCatalog UNITS = UnitCatalog.V1;
     private static final Map<UnitType, RewardLimits> TABLE = Map.of(
             UNITS.wizard(), new RewardLimits(1000, 1499, 2, Set.of(Bonus.COMMAND_1, Bonus.DEFENSE_1)),
@@ -20,11 +24,18 @@ record RewardLimits(int minimumGold, int maximumGold, int maximumUnits, Set<Bonu
             UNITS.dragon(), new RewardLimits(2500, 3000, 2, Set.of(Bonus.COMMAND_4, Bonus.DEFENSE_4, Bonus.DEFENSE_5,
                     Bonus.INVULNERABILITY, Bonus.FLIGHT, Bonus.MOVEMENT)));
 
-    RewardLimits {
+    /** Закрепляет набор допустимых бонусов. */
+    public RewardLimits {
         bonuses = Set.copyOf(bonuses);
     }
 
-    static RewardLimits forGuard(UnitType guard) {
+    /**
+     * Находит общую для генерации и проверки наград строку правил.
+     * @param guard тип защитника
+     * @return ограничения для этого типа
+     * @throws IllegalArgumentException если воин не может охранять руины
+     */
+    public static RewardLimits forGuard(UnitType guard) {
         RewardLimits limits = TABLE.get(Objects.requireNonNull(guard, "guard"));
         if (limits == null) {
             throw new IllegalArgumentException("Этот тип не охраняет руины " + guard.code());
