@@ -4,23 +4,15 @@ import com.kniazkov.war.core.command.CancelOrder;
 import com.kniazkov.war.core.command.request.CommandRequest;
 import com.kniazkov.war.core.event.CommandResult;
 import com.kniazkov.war.core.event.RejectionReason;
-import com.kniazkov.war.core.map.Cell;
-import com.kniazkov.war.core.map.MapObject;
-import com.kniazkov.war.core.rules.GameRules;
-import com.kniazkov.war.core.setup.castle.CastleSpec;
-import com.kniazkov.war.core.setup.map.WorldMapBuilder;
 import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.core.view.PositionKey;
-import com.kniazkov.war.engine.state.WorldState;
-import com.kniazkov.war.engine.state.castle.CastleState;
 import com.kniazkov.war.engine.turn.GameState;
 import com.kniazkov.war.session.position.SessionPosition;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
-import java.util.Set;
 import org.junit.jupiter.api.Test;
 
+import static com.kniazkov.war.session.SessionScenario.FIELD;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
@@ -30,8 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Публикация версии и ключей наблюдателей при подтверждении автосохранения. */
 final class GameSessionTest {
-    private static final Cell FIELD = new Cell(5, 5);
-    private final GameState game = orders();
+    private final GameState game = SessionScenario.orders(Side.RED);
     private final GameSession session = new GameSession(game);
     private final SessionPosition first = session.current();
     private final List<PositionKey> keys = Arrays.stream(Side.values()).map(first::key).toList();
@@ -133,25 +124,5 @@ final class GameSessionTest {
         assertEquals(first.session(), other.session());
         assertEquals(first.revision() + 1, other.revision());
         assertNotEquals(first.key(Side.RED), other.key(Side.RED));
-    }
-
-    private static GameState orders() {
-        var home = new Cell(3, 3);
-        var enemy = new Cell(30, 30);
-        var map = new WorldMapBuilder(64)
-                .place(new MapObject(MapObject.Type.CASTLE, home))
-                .place(new MapObject(MapObject.Type.CASTLE, enemy))
-                .build();
-        var units = GameRules.current().units();
-        var spec = new CastleSpec(35, List.of(units.spearman()));
-        var world = new WorldState(map, Map.of(home, CastleState.starting(spec, Side.RED),
-                enemy, CastleState.starting(spec, Side.BLUE)));
-        var spearman = world.troops().add(units.spearman(), Side.RED, FIELD);
-        var archer = spearman.state().troops().add(units.archer(), Side.RED, FIELD);
-        var assigned = archer.state().troops()
-                .assign(Side.RED, Set.of(spearman.id()), List.of(new Cell(4, 5)))
-                .troops().assign(Side.RED, Set.of(archer.id()), List.of(new Cell(6, 5)));
-        return GameState.start(assigned, Side.RED, 17).settle(Side.RED).settle(Side.BLUE)
-                .refreshMovement().finishAssessment(Side.BLUE);
     }
 }
