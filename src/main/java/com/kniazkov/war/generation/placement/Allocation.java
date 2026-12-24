@@ -66,6 +66,18 @@ final class Allocation {
         return result;
     }
 
+    // Внутри одного острова начинаем с самых населённых районов. Нулевые квоты пропускаем.
+    int[] districtStarts(int[] castles, int players) {
+        var order = shuffled(castles.length);
+        int sum = IntStream.of(castles).sum();
+        int[] seats = new int[castles.length];
+        for (int i = 0; i < players; i++) {
+            int next = largestDeficit(order, castles, seats, sum, players);
+            seats[next]++;
+        }
+        return seats;
+    }
+
     // Не более четырёх континентов. Перебираем все подмножества нужной мощности.
     private List<Integer> closest(List<Integer> eligible, int[] castles, int players) {
         var variants = new ArrayList<List<Integer>>();
