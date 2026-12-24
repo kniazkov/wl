@@ -25,10 +25,24 @@ final class Coasts {
             claim(origin, index + 1);
         }
         int remaining = area - count;
+        if (extend(remaining) != remaining) {
+            return false;
+        }
+        if (count == 1) {
+            return true;
+        }
+        var straits = new Straits(field, owners);
+        int limit = straits.budget(field.size * field.size - area);
+        int added = extend(limit);
+        return straits.open(added);
+    }
+
+    private int extend(int limit) {
+        int remaining = limit;
         while (remaining > 0) {
             int position = shore.take();
             if (position < 0) {
-                return false;
+                break;
             }
             int owner = neighbor(position);
             if (owner > 0) {
@@ -36,7 +50,7 @@ final class Coasts {
                 remaining--;
             }
         }
-        return true;
+        return limit - remaining;
     }
 
     private void claim(int position, int owner) {
