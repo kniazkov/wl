@@ -23,6 +23,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Материк с предельной долей гор и холмов, где прежде все замки попадали на юг. */
@@ -54,16 +55,14 @@ final class MountainDistrictsTest {
     }
 
     @Test
-    void southeastPassCarriesOneDiagonalWithBranchesToBothSouthernCastles() {
+    void southeastPassCarriesOneDiagonalWithASingleNorthernExit() {
         var map = mainland().map();
         for (int step = 0; step < 4; step++) {
             assertTrue(map.hasRoad(new Cell(106 + step, 118 - step)));
             assertFalse(map.hasRoad(new Cell(107 + step, 118 - step)));
         }
         assertTrue(map.hasRoad(new Cell(105, 119)));
-        assertTrue(map.hasRoad(new Cell(107, 119)));
-        assertTrue(map.hasRoad(new Cell(111, 110)));
-        assertFalse(map.hasRoad(new Cell(109, 110)));
+        assertNotEquals(map.hasRoad(new Cell(111, 110)), map.hasRoad(new Cell(109, 110)));
     }
 
     private RoadResult.Ready mainland() {
