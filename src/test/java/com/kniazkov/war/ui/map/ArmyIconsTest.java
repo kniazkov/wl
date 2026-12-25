@@ -20,6 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Проверяем фактические границы значков при разных масштабах окна. */
 final class ArmyIconsTest {
+    private static final List<Double> SCALES = List.of(1.0, 1.25, 1.5, 1.75, 2.0);
     private static final Cell ORIGIN = new Cell(1, 1);
     private static final UnitCatalog TYPES = UnitCatalog.V1;
     private final ArmyIcons icons = new ArmyIcons();
@@ -27,7 +28,7 @@ final class ArmyIconsTest {
     @Test
     void eachFieldIconAndNumberStayInOneTile() {
         var field = new StackMarker(ORIGIN, Side.BLACK, 8, false);
-        for (double scale : List.of(1.0, 1.25, 1.5, 1.75, 2.0)) {
+        for (double scale : SCALES) {
             int side = (int) (scale * TILE);
             var tile = new Rectangle(side, side, side, side);
             for (var type : TYPES.all()) {
@@ -52,17 +53,21 @@ final class ArmyIconsTest {
     void changingTheNumberLeavesTheGarrisonInTheCenter() {
         var one = new StackMarker(ORIGIN, Owner.NEUTRAL, 1, true);
         var full = new StackMarker(ORIGIN, Owner.NEUTRAL, 32, true);
-        var alone = render(one, TYPES.archer(), 1);
-        var many = render(full, TYPES.archer(), 1);
-        var other = render(full, TYPES.elephant(), 1);
-        // Проверяем саму фигуру размером 28 × 28. К её прозрачным полям примыкает двузначное число.
-        var center = new Rectangle(2 * TILE - 14, 2 * TILE - 14, 28, 28);
-        var corner = new Rectangle(2 * TILE, TILE, TILE, TILE / 2 + 14);
-        assertTrue(new Rectangle(TILE, TILE, 2 * TILE, 2 * TILE).contains(bounds(many)));
-        assertTrue(same(center, alone, many));
-        assertFalse(same(center, many, other));
-        assertFalse(same(corner, alone, many));
-        assertEquals(0, many.getRGB(TILE + 5, TILE + 5));
+        for (double scale : SCALES) {
+            var alone = render(one, TYPES.archer(), scale);
+            var many = render(full, TYPES.archer(), scale);
+            var other = render(full, TYPES.elephant(), scale);
+            int side = (int) (scale * TILE);
+            int start = (int) ((2 * TILE - 14) * scale);
+            int size = (int) (28 * scale);
+            var center = new Rectangle(start, start, size, size);
+            var corner = new Rectangle(2 * side, side, side, side);
+            assertTrue(new Rectangle(side, side, 2 * side, 2 * side).contains(bounds(many)));
+            assertTrue(same(center, alone, many), () -> "Число перекрывает фигуру при масштабе " + scale);
+            assertFalse(same(center, many, other));
+            assertFalse(same(corner, alone, many));
+            assertEquals(0, many.getRGB(side + 5, side + 5));
+        }
     }
 
     private BufferedImage render(StackMarker marker, UnitType type, double scale) {

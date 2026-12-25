@@ -10,6 +10,7 @@ import java.awt.Color;
 import java.awt.Font;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
+import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
 import java.util.HashMap;
 import java.util.Map;
@@ -38,7 +39,12 @@ final class ArmyIcons {
     private void count(Graphics2D g, int right, int y, int size, Color flag) {
         String text = Integer.toString(size);
         g.setFont(DIGITS);
-        int width = g.getFontMetrics().stringWidth(text);
+        // Справа от фигуры остаётся 21 пиксель вместе с рамкой и полями числа.
+        int measured = g.getFontMetrics().stringWidth(text);
+        int width = Math.min(14, measured);
+        if (measured > width) {
+            g.setFont(DIGITS.deriveFont(AffineTransform.getScaleInstance((double) width / measured, 1)));
+        }
         int x = right - width - 5;
         g.setColor(Ink.IVORY);
         g.fillRoundRect(x - 1, y - 1, width + 7, 15, 6, 6);
