@@ -29,6 +29,10 @@ jobs:
           cache: maven
       - name: Проверки, тесты, сборка и JavaDoc
         run: mvn --batch-mode --no-transfer-progress clean verify
+      - name: Открыть и закрыть игровое окно из JAR
+        env:
+          XDG_DATA_HOME: ${{ runner.temp }}/Профиль WL
+        run: timeout 60 xvfb-run -a java -cp target/wl.jar:target/test-classes com.kniazkov.war.app.WindowLaunch
       - name: Сохранить исполняемый JAR
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
