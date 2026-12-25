@@ -53,6 +53,26 @@ public final class GameDirectory implements GameFiles, AutoCloseable {
         return lock.root();
     }
 
+    /**
+     * Читает только файл настроек профиля.
+     * @return содержимое настроек
+     * @throws IOException если файл отсутствует, повреждён или каталог закрыт
+     */
+    public synchronized byte[] settings() throws IOException {
+        lock.checkOpen();
+        return read(root().resolve("settings.json"), 4096);
+    }
+
+    /**
+     * Заменяет настройки независимо от карты и позиции любой партии.
+     * @param data документ JSON в UTF-8
+     * @throws IOException если запись не удалась
+     */
+    public synchronized void storeSettings(byte[] data) throws IOException {
+        lock.checkOpen();
+        AtomicFile.replace(root().resolve("settings.json"), output -> output.write(data));
+    }
+
     @Override
     public synchronized List<Long> numbers() throws IOException {
         return numbers(false);
