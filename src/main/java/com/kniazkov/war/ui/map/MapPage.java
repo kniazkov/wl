@@ -76,7 +76,7 @@ public final class MapPage implements Page, CommandControls {
             orders.block(true);
             var before = state.player().inspection();
             temporary = null;
-            playback.begin(before, events, paint, () -> {
+            playback.begin(world.stacks(), events, paint, () -> {
                 if (!state.observing() && events.getLast() instanceof MoveEvent.Fight fight) {
                     squad.after(fight, before, next);
                 }
@@ -137,7 +137,7 @@ public final class MapPage implements Page, CommandControls {
         camera.fit(width, height);
         var area = new Rectangle(0, 0, width, height);
         var view = state.player().inspection();
-        world.draw(sheet.pen(), camera, area, squad.cell(), playback.markers(view));
+        world.draw(sheet.pen(), camera, area, squad.cell());
         if (playback.playing()) {
             routes.trail(sheet.pen(), area, camera, playback.remaining());
         } else {

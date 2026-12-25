@@ -4,7 +4,6 @@ import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.map.MapObject;
 import com.kniazkov.war.core.map.WorldMap;
 import com.kniazkov.war.core.view.Inspection;
-import com.kniazkov.war.core.view.StackMarker;
 import com.kniazkov.war.ui.desk.Ink;
 import java.awt.BasicStroke;
 import java.awt.Color;
@@ -19,6 +18,8 @@ final class Landscape {
     private final WorldMap map;
     private final List<RoadSegment> roads;
     private final Tiles tiles = new Tiles();
+    private final ArmyIcons icons = new ArmyIcons();
+    private MapStacks stacks;
     private Landmarks landmarks;
     private final Coast coast;
 
@@ -31,9 +32,14 @@ final class Landscape {
 
     void update(Inspection position) {
         landmarks = new Landmarks(position);
+        stacks = new MapStacks(position);
     }
 
-    void draw(Graphics2D pen, Camera camera, Rectangle area, Cell selected, Iterable<StackMarker> markers) {
+    MapStacks stacks() {
+        return stacks;
+    }
+
+    void draw(Graphics2D pen, Camera camera, Rectangle area, Cell selected) {
         var g = (Graphics2D) pen.create();
         try {
             g.clip(area);
@@ -45,8 +51,8 @@ final class Landscape {
             roads(g, visible, 5, new Color(0xFFDA92));
             g.setStroke(new BasicStroke(1));
             sites(g, visible);
-            armies(g, visible, markers);
             highlight(g, selected);
+            armies(g, visible);
         } finally {
             g.dispose();
         }
@@ -90,19 +96,11 @@ final class Landscape {
         }
     }
 
-    private void armies(Graphics2D g, Rectangle area, Iterable<StackMarker> markers) {
-        for (var stack : markers) {
-            var cell = stack.origin();
-            if (!stack.garrison() && area.contains(cell.x(), cell.y())) {
-                int x = cell.x() * TILE;
-                int y = cell.y() * TILE;
-                g.setColor(Ink.NIGHT);
-                g.fillOval(x + 1, y + 1, 34, 34);
-                g.setColor(Ink.flag(stack.owner()));
-                g.fillOval(x + 3, y + 3, 30, 30);
-                g.setColor(Ink.IVORY);
-                g.fillOval(x + 8, y + 8, 20, 20);
-                Ink.label(g, String.valueOf(stack.size()), x + 13, y + 23, 14, Ink.NIGHT);
+    private void armies(Graphics2D g, Rectangle area) {
+        for (var marker : stacks.markers()) {
+            var cell = marker.origin();
+            if (area.contains(cell.x(), cell.y())) {
+                icons.draw(g, marker, stacks.leader(marker));
             }
         }
     }

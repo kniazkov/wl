@@ -8,7 +8,7 @@ import java.util.function.Consumer;
 
 import static java.util.Map.entry;
 
-/** Векторные значки для строя и карточек. Во всех размерах координаты задают центр значка. */
+/** Векторные значки для карты, строя и карточек. Во всех размерах координаты задают центр значка. */
 public final class Figure {
     private static final Map<String, Consumer<Brush>> TROOPS = Map.ofEntries(
             entry("spearman", Warriors::spearman),

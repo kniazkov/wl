@@ -4,28 +4,22 @@ import com.kniazkov.war.core.event.MoveEvent;
 import com.kniazkov.war.core.event.MoveEvent.Fight;
 import com.kniazkov.war.core.event.MoveEvent.Walk;
 import com.kniazkov.war.core.map.Cell;
-import com.kniazkov.war.core.map.MapObject;
-import com.kniazkov.war.core.view.Inspection;
-import com.kniazkov.war.core.view.StackMarker;
 import com.kniazkov.war.ui.desk.Sheet;
 import java.awt.Rectangle;
 import java.util.ArrayDeque;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 /** Покадровый показ уже записанной команды. Таймер не обращается к правилам или генератору случайных чисел. */
 final class Playback {
     private static final List<String> SPEED = List.of("0.5×", "1×", "2×", "4×", "8×");
     private static final List<Integer> DELAY = List.of(667, 333, 167, 83, 42);
-    private final Map<Cell, StackMarker> pieces = new HashMap<>();
     private final ArrayDeque<MoveEvent> events = new ArrayDeque<>();
     private final FrameTimer timer = new FrameTimer(this::tick);
     private final boolean spectator;
     private final Camera camera;
     private final Runnable refresh;
     private Runnable repaint;
-    private Inspection before;
+    private MapStacks stacks;
     private Runnable done;
     private int speed = 1;
     private int index;
@@ -40,12 +34,11 @@ final class Playback {
         this.camera = camera;
     }
 
-    void begin(Inspection view, List<MoveEvent> actions, Runnable paint, Runnable complete) {
+    void begin(MapStacks armies, List<MoveEvent> actions, Runnable paint, Runnable complete) {
         repaint = paint;
-        before = view;
+        stacks = armies;
         done = complete;
         events.addAll(actions);
-        view.stackMarkers().forEach(marker -> pieces.put(marker.origin(), marker));
         start();
     }
 
@@ -56,7 +49,7 @@ final class Playback {
             case Fight fight -> {
                 refresh.run();
                 camera.move(fight.target());
-                battle = new DuelSequence(fight, !spectator && before.observer() == fight.side(), speed);
+                battle = new DuelSequence(fight, !spectator && stacks.observer() == fight.side(), speed);
             }
         }
         schedule();
@@ -77,8 +70,7 @@ final class Playback {
         } else if (events.getFirst() instanceof Walk walk && index < walk.steps().size()) {
             var from = index == 0 ? walk.origin() : walk.steps().get(index - 1);
             var to = walk.steps().get(index++);
-            adjust(walk, from, -walk.units().size());
-            adjust(walk, to, walk.units().size());
+            stacks.step(walk, from, to);
             camera.move(to);
             schedule();
         } else {
@@ -89,16 +81,6 @@ final class Playback {
             } else {
                 start();
             }
-        }
-    }
-
-    private void adjust(Walk walk, Cell cell, int delta) {
-        int count = pieces.containsKey(cell) ? pieces.get(cell).size() + delta : delta;
-        if (count > 0) {
-            boolean town = before.map().objectAt(cell).filter(site -> site.type() == MapObject.Type.CASTLE).isPresent();
-            pieces.put(cell, new StackMarker(cell, walk.side(), count, town));
-        } else {
-            pieces.remove(cell);
         }
     }
 
@@ -151,19 +133,14 @@ final class Playback {
             pause = null;
             var complete = done;
             done = null;
-            pieces.clear();
             events.clear();
-            before = null;
+            stacks = null;
             complete.run();
         }
     }
 
-    Iterable<StackMarker> markers(Inspection view) {
-        return playing() ? pieces.values() : view.stackMarkers();
-    }
-
     boolean opposing() {
-        return events.peekFirst() instanceof Walk walk && (spectator || walk.side() != before.observer());
+        return events.peekFirst() instanceof Walk walk && (spectator || walk.side() != stacks.observer());
     }
 
     void column(Sheet sheet, Rectangle bar) {
