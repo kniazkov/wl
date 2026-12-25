@@ -69,12 +69,25 @@ public final class TacticalRoutes {
      * @return цели с ценой, включающей неиспользованный остаток первого хода
      */
     public List<Arrival> twoTurns(Cell origin, Side side, MovementProfile profile, int size, int pace) {
-        return new Search(side, profile, size, 2 * pace, false, pace).run(graph.vertex(origin));
+        return within(origin, side, profile, size, pace, 2);
     }
 
     /**
-     * Ищет ближайший доступный для штурма замок, включая нейтральные. Учитывает потери
-     * очков на границах ходов, занятые проходы и цену последней атаки.
+     * Ищет цели за несколько полных ходов с потерей неиспользованных очков.
+     * @param origin исходная клетка
+     * @param side владелец отряда
+     * @param profile способ движения
+     * @param size численность отряда
+     * @param pace очки движения за один ход
+     * @param turns горизонт поиска
+     * @return достижимые цели и затраты на подход
+     */
+    public List<Arrival> within(Cell origin, Side side, MovementProfile profile, int size, int pace, int turns) {
+        return new Search(side, profile, size, turns * pace, false, pace).run(graph.vertex(origin));
+    }
+
+    /**
+     * Ищет ближайший доступный для штурма замок с учётом границ ходов, занятых клеток и цены атаки.
      * @param origin исходная клетка нового воина
      * @param side сторона воина
      * @param profile способ движения
@@ -84,7 +97,9 @@ public final class TacticalRoutes {
      */
     public Optional<Arrival> firstCastle(Cell origin, Side side, MovementProfile profile, int pace, int turns) {
         var search = new Search(side, profile, 1, pace * turns, false, pace);
-        return search.firstCastle(graph.vertex(origin));
+        search.nearest = true;
+        search.run(graph.vertex(origin));
+        return Optional.ofNullable(search.first);
     }
 
     /**
@@ -125,12 +140,6 @@ public final class TacticalRoutes {
             this.points = points;
             this.campaign = campaign;
             this.pace = pace;
-        }
-
-        Optional<Arrival> firstCastle(int start) {
-            nearest = true;
-            run(start);
-            return Optional.ofNullable(first);
         }
 
         List<Arrival> run(int start) {

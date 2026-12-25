@@ -28,6 +28,11 @@ record Objective(Cell cell, Owner owner, List<UnitType> units, BattleLine defens
         return new Objective(town.castle(), town.owner(), town.garrison(), line, acquired + loss, 0);
     }
 
+    /** Проверяет возможность более сильной защиты, когда в гарнизоне виден рыцарь. */
+    Objective reinforced(int walls) {
+        return new Objective(cell, owner, units, BattleLine.visible(units, walls), gain, victory);
+    }
+
     Objective decisive(double outcome) {
         return new Objective(cell, owner, units, defense, gain, outcome);
     }

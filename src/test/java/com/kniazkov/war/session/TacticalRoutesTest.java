@@ -57,6 +57,8 @@ final class TacticalRoutesTest {
         assertTrue(path.firstCastle(start, Side.RED, MovementProfile.LAND, 6, 3).isEmpty());
         var target = path.firstCastle(start, Side.RED, MovementProfile.LAND, 6, 4).orElseThrow();
         assertEquals(new Arrival(ENEMY, 20), target);
+        assertFalse(path.within(start, Side.RED, MovementProfile.LAND, 1, 6, 3).contains(target));
+        assertTrue(path.within(start, Side.RED, MovementProfile.LAND, 1, 6, 4).contains(target));
     }
 
     @Test
