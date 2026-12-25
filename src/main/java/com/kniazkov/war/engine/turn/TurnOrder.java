@@ -9,7 +9,7 @@ import java.util.Optional;
 import java.util.stream.Stream;
 
 /** Очерёдность действующих цветов в текущей позиции. Счёт выбывшей стороны может сохраниться. */
-record TurnOrder(WorldSnapshot world, Side human) {
+record TurnOrder(WorldSnapshot world, Optional<Side> human) {
     private Stream<Side> active() {
         return Arrays.stream(Side.values()).filter(world.deployment().castleOwners()::contains);
     }
@@ -18,8 +18,8 @@ record TurnOrder(WorldSnapshot world, Side human) {
         return switch (phase) {
             case PRODUCTION_NOTICE, DESERTION_NOTICE, RECRUITMENT_ARRIVALS, CASTLE_PRODUCTION,
                     RUINS_REWARD ->
-                    active().filter(side -> side == human);
-            case ASSESSMENT -> active().filter(side -> side != human);
+                    active().filter(side -> human.filter(side::equals).isPresent());
+            case ASSESSMENT -> active().filter(side -> human.filter(side::equals).isEmpty());
             default -> active();
         };
     }
@@ -39,10 +39,10 @@ record TurnOrder(WorldSnapshot world, Side human) {
 
     private boolean allows(TurnPhase phase) {
         var owners = world.deployment().castleOwners();
-        boolean eliminated = !owners.contains(human);
+        boolean eliminated = human.filter(owners::contains).isEmpty();
         return switch (phase) {
-            case OBSERVATION_DECISION -> eliminated && owners.size() > 1;
-            case VICTORY -> owners.size() == 1;
+            case OBSERVATION_DECISION -> human.isPresent() && eliminated && owners.size() > 1;
+            case VICTORY -> human.isPresent() && owners.size() == 1;
             case OBSERVATION_END -> eliminated && owners.size() == 1;
             case CLOSED -> owners.size() == 1 || eliminated && !owners.isEmpty();
             default -> owners.size() > 1;
@@ -50,7 +50,7 @@ record TurnOrder(WorldSnapshot world, Side human) {
     }
 
     void validate(TurnState turn) {
-        if (!allows(turn.phase()) || !world.economies().containsKey(human)) {
+        if (!allows(turn.phase()) || !human.map(world.economies()::containsKey).orElse(true)) {
             throw new IllegalArgumentException("Набор участников не соответствует этапу " + turn);
         }
         if (!world.deployment().castleOwners().containsAll(world.units().owners())) {

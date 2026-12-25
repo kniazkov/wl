@@ -14,12 +14,12 @@ import java.util.function.Predicate;
 
 /**
  * Доступные человеку сведения из одной версии партии.
- * @param player позиция человека
- * @param gold золото человека
- * @param forecast прогноз следующей выплаты
+ * @param player позиция игрового окна
+ * @param gold золото человека, в партии компьютеров ноль
+ * @param forecast прогноз следующей выплаты человеку
  * @param castles доступное сейчас управление замками человека
  * @param active цвет, который ходит
- * @param observing человек наблюдает после выбывания
+ * @param observing человек наблюдает с начала либо после выбывания
  * @param canAct проверка возможности продолжить движение выбранной группой человека
  */
 public record MapState(PlayerPosition player, long gold, Budget forecast, Map<Cell, CastleProductionView> castles,

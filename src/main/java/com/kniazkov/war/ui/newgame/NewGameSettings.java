@@ -64,19 +64,14 @@ public final class NewGameSettings {
         }
     }
 
-    /** {@return требуется ли выбрать цвет человека} */
-    public boolean needsHuman() {
-        return !players.containsValue(Control.HUMAN);
+    /** {@return все выбранные цвета принадлежат компьютеру и партия готова к наблюдению} */
+    public boolean spectating() {
+        return canStart() && !players.containsValue(Control.HUMAN);
     }
 
-    /** {@return требуется ли добавить соперника} */
-    public boolean needsOpponent() {
-        return !players.containsValue(Control.COMPUTER);
-    }
-
-    /** {@return можно ли нажать «Начать»} */
+    /** {@return выбрано ли хотя бы две стороны} */
     public boolean canStart() {
-        return !needsHuman() && !needsOpponent();
+        return players.size() >= 2;
     }
 
     /** {@return текущие настройки с учётом видимости регуляторов плотности} */
@@ -149,10 +144,9 @@ public final class NewGameSettings {
      */
     public NewGame snapshot() {
         if (!canStart()) {
-            throw new IllegalStateException("Выберите человека и соперников");
+            throw new IllegalStateException("Выберите хотя бы две стороны");
         }
-        Side human = players.entrySet().stream().filter(entry -> entry.getValue() == Control.HUMAN)
-                .findFirst().orElseThrow().getKey();
+        var human = players.keySet().stream().filter(side -> players.get(side) == Control.HUMAN).findFirst();
         return new NewGame(map(), human, List.copyOf(players.keySet()));
     }
 }

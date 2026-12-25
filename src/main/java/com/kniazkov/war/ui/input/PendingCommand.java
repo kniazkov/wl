@@ -23,8 +23,9 @@ final class PendingCommand {
      * @param shown ключ показанной позиции
      */
     boolean markDisplayed(PositionKey shown) {
-        if (origin.session().equals(shown.session()) && origin.observer() == shown.observer()
-                && shown.revision() > origin.revision()) {
+        boolean same = origin.spectator() == shown.spectator()
+                && (origin.spectator() || origin.observer() == shown.observer());
+        if (same && origin.session().equals(shown.session()) && shown.revision() > origin.revision()) {
             updated = true;
         }
         return applied && updated;

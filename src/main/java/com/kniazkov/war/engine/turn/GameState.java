@@ -36,13 +36,18 @@ public final class GameState {
      * @throws IllegalArgumentException если у человека нет замка или отсутствует соперник
      */
     public static GameState start(WorldState world, Side human, long seed) {
-        if (!world.snapshot().deployment().castleOwners().contains(human)) {
-            throw new IllegalArgumentException("У человека нет стартового замка");
-        }
-        TurnState first = new TurnOrder(world.snapshot(), human).first(1, TurnPhase.PAYROLL);
-        var dates = GameRandom.initial(seed).forRecruitment(source -> Recruitment.initial(world, source));
-        return new GameState(world, new GameSnapshot(world.snapshot(), first, human, RoundMessages.EMPTY,
-                dates.random(), dates.value()));
+        return start(world, Optional.of(human), seed);
+    }
+
+    /**
+     * Открывает партию с заданным распределением ролей.
+     * @param world начальная позиция
+     * @param human цвет человека либо пустой выбор для наблюдения с первого хода
+     * @param seed зерно игровых генераторов
+     * @return партия до первой выплаты
+     */
+    public static GameState start(WorldState world, Optional<Side> human, long seed) {
+        return new GameState(world, GameSnapshot.initial(world, human, seed));
     }
 
     /**
@@ -81,7 +86,9 @@ public final class GameState {
         require(TurnPhase.PRODUCTION);
         int round = Math.incrementExact(turn().round());
         var result = world.castles().finishProduction(turn().round());
-        var messages = RoundMessages.afterProduction(result.state(), round, snapshot.human(), result.releases());
+        var messages = snapshot.human().map(side ->
+                RoundMessages.afterProduction(result.state(), round, side, result.releases()))
+                .orElse(RoundMessages.EMPTY);
         return beforePayroll(result.state(), round, messages);
     }
 
@@ -98,7 +105,7 @@ public final class GameState {
     private GameState beforePayroll(WorldState updated, int round, RoundMessages messages) {
         TurnState next = messages.production().isEmpty()
                 ? new TurnOrder(updated.snapshot(), snapshot.human()).first(round, TurnPhase.PAYROLL)
-                : TurnState.forSide(round, TurnPhase.PRODUCTION_NOTICE, snapshot.human());
+                : TurnState.forSide(round, TurnPhase.PRODUCTION_NOTICE, snapshot.human().orElseThrow());
         return transition(updated, next, messages);
     }
 
@@ -112,11 +119,11 @@ public final class GameState {
         require(TurnPhase.PAYROLL, side);
         var payment = snapshot.random().forDesertion(source -> world.economy().settle(side, source));
         var result = payment.value();
-        var messages = side == snapshot.human()
+        var messages = snapshot.isHuman(side)
                 ? new RoundMessages(List.of(), result.losses()) : snapshot.messages();
-        TurnState next = order().next(turn(), TurnPhase.MOVEMENT);
+        TurnState next = snapshot.order().next(turn(), TurnPhase.MOVEMENT);
         if (next.phase() == TurnPhase.MOVEMENT && !messages.losses().isEmpty()) {
-            next = TurnState.forSide(turn().round(), TurnPhase.DESERTION_NOTICE, snapshot.human());
+            next = TurnState.forSide(turn().round(), TurnPhase.DESERTION_NOTICE, snapshot.human().orElseThrow());
         }
         return transition(result.state(), next, messages, payment.random(), snapshot.recruitment());
     }
@@ -136,7 +143,7 @@ public final class GameState {
      */
     public GameState refreshMovement() {
         require(TurnPhase.MOVEMENT);
-        TurnState next = order().first(turn().round(), TurnPhase.ASSESSMENT);
+        TurnState next = snapshot.order().first(turn().round(), TurnPhase.ASSESSMENT);
         return transition(MovementReset.apply(world), next, RoundMessages.EMPTY);
     }
 
@@ -207,15 +214,11 @@ public final class GameState {
     }
 
     private GameState advance(TurnPhase following) {
-        return transition(world, order().next(turn(), following), RoundMessages.EMPTY);
+        return transition(world, snapshot.order().next(turn(), following), RoundMessages.EMPTY);
     }
 
     GameState withFronts(FrontHistory fronts) {
         return new GameState(world, snapshot.withFronts(fronts));
-    }
-
-    private TurnOrder order() {
-        return new TurnOrder(world.snapshot(), snapshot.human());
     }
 
     GameState transition(WorldState updated, TurnState next, RoundMessages messages) {

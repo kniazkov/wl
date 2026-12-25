@@ -84,6 +84,16 @@ public final class CommandQueue implements AutoCloseable {
         return submit(() -> session.advance(expected));
     }
 
+    /** {@return подтверждённые позиции для человека, играющего или наблюдающего с начала} */
+    public PositionSource screenPositions() {
+        return positions.screen();
+    }
+
+    /** {@return приём запросов игрового окна с проверкой прав человека или зрителя} */
+    public CommandSink screenCommands() {
+        return request -> submit(() -> session.prepareScreen(request));
+    }
+
     private CompletionStage<CommandResult> submit(Supplier<Optional<CommandResult>> operation) {
         try {
             return CompletableFuture.supplyAsync(() -> execute(operation), worker).minimalCompletionStage();

@@ -10,9 +10,20 @@ import java.util.UUID;
  *
  * @param session идентификатор текущего запуска партии
  * @param revision версия позиции, меняется в том числе при смене этапа или активной стороны
- * @param observer сторона, которой доступны сведения
+ * @param observer сторона, от лица которой видна карта
+ * @param spectator ключ зрителя в партии без человека, не даёт прав выбранной стороны
  */
-public record PositionKey(UUID session, long revision, Side observer) {
+public record PositionKey(UUID session, long revision, Side observer, boolean spectator) {
+    /**
+     * Ключ участника партии.
+     * @param session идентификатор сеанса
+     * @param revision версия позиции
+     * @param observer цвет игрока
+     */
+    public PositionKey(UUID session, long revision, Side observer) {
+        this(session, revision, observer, false);
+    }
+
     /**
      * Проверяет обязательные части ключа.
      *

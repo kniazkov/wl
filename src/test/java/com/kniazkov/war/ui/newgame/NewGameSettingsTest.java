@@ -22,25 +22,27 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** Настройки одной партии до нажатия «Начать». */
 final class NewGameSettingsTest {
     @Test
-    void explainsBothMissingRolesAndMovesHumanWithoutLeavingAnOpponent() {
+    void allowsAllComputerSeatsAndMovesTheOnlyHuman() {
         var settings = new NewGameSettings();
-        assertTrue(settings.needsHuman());
-        assertTrue(settings.needsOpponent());
+        assertFalse(settings.spectating());
         assertFalse(settings.canStart());
         assertThrows(IllegalStateException.class, settings::snapshot);
         for (Side side : Side.values()) {
             assertEquals(Control.OFF, settings.control(side));
             settings.assign(side, Control.COMPUTER);
         }
-        assertFalse(settings.canStart());
-        assertFalse(settings.needsOpponent());
+        assertTrue(settings.canStart());
+        assertTrue(settings.spectating());
+        assertTrue(settings.snapshot().human().isEmpty());
+        assertEquals(List.of(Side.values()), settings.snapshot().sides());
         settings.assign(Side.RED, Control.HUMAN);
         assertEquals(List.of(Side.values()), settings.snapshot().sides());
         settings.assign(Side.BLUE, Control.HUMAN);
         assertEquals(Control.OFF, settings.control(Side.RED));
-        assertEquals(Side.BLUE, settings.snapshot().human());
+        assertEquals(Optional.of(Side.BLUE), settings.snapshot().human());
+        assertFalse(settings.spectating());
         settings.assign(Side.BLUE, Control.COMPUTER);
-        assertTrue(settings.needsHuman());
+        assertTrue(settings.spectating());
     }
 
     @Test
@@ -67,6 +69,10 @@ final class NewGameSettingsTest {
         list.clear();
         assertEquals(List.of(Side.RED, Side.BLUE), game.sides());
         assertThrows(IllegalArgumentException.class, () -> new NewGame(game.map(), Side.BLACK, game.sides()));
+        assertThrows(IllegalArgumentException.class, () ->
+                new NewGame(game.map(), Optional.empty(), List.of(Side.BLUE)));
+        assertThrows(IllegalArgumentException.class, () ->
+                new NewGame(game.map(), Optional.empty(), List.of(Side.BLUE, Side.BLUE)));
         assertThrows(IllegalArgumentException.class, () -> new NewGame(game.map(), Side.RED, List.of(Side.RED)));
         assertThrows(IllegalArgumentException.class, () ->
                 new NewGame(game.map(), Side.RED, List.of(Side.RED, Side.RED)));

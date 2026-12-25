@@ -61,6 +61,16 @@ public final class GameSession {
         return stage(RoundProgress.INSTANCE.advance(current.game()));
     }
 
+    /**
+     * Для зрителя доступно только подтверждённое завершение наблюдения.
+     * @param request запрос с ключом экрана
+     * @return немедленный отказ либо пустой результат до записи перехода
+     */
+    public synchronized Optional<CommandResult> prepareScreen(CommandRequest request) {
+        requireReady();
+        return stage(CommandProcessor.INSTANCE.screen(current, request));
+    }
+
     private void requireReady() {
         if (pending != null) {
             throw new IllegalStateException("Предыдущий переход ожидает записи");

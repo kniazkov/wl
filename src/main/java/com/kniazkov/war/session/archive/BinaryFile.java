@@ -11,7 +11,7 @@ import java.util.zip.CheckedOutputStream;
 /** Заголовок и проверка целостности. Файлы имеют разные сигнатуры и пределы размера. */
 enum BinaryFile {
     MAP(0x574C4D50, 1, 8 * 1024 * 1024),
-    POSITION(0x574C5053, 3, 64 * 1024 * 1024);
+    POSITION(0x574C5053, 4, 64 * 1024 * 1024);
 
     private final int latest;
     private final int magic;
@@ -27,13 +27,16 @@ enum BinaryFile {
         return limit;
     }
 
-    byte[] encode(long number, GameRules rules, String version, SaveOutput.Field<SaveOutput> body)
+    byte[] encode(long number, GameRules rules, String version, int format, SaveOutput.Field<SaveOutput> body)
             throws IOException {
+        if (format < 1 || format > latest) {
+            throw new IllegalArgumentException("Неверная версия формата для записи " + format);
+        }
         var bytes = new ByteArrayOutputStream();
         var checksum = new CRC32C();
         try (var out = new SaveOutput(new CheckedOutputStream(bytes, checksum))) {
             out.writeInt(magic);
-            out.writeInt(latest);
+            out.writeInt(format);
             out.writeInt(rules.version());
             out.writeLong(number);
             out.writeUTF(version);

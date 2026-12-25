@@ -17,7 +17,7 @@ import java.util.Optional;
  *
  * @param world позиция после всех завершённых действий
  * @param turn следующее действие в этой позиции
- * @param human цвет человека, в том числе после выбытия
+ * @param human цвет человека, в том числе после выбытия, либо пусто при наблюдении с начала
  * @param messages оставшиеся сообщения и предложение, ожидающее решения
  * @param random состояния игровых генераторов после завершённых действий
  * @param recruitment сроки и отложенные предложения действующих сторон
@@ -26,7 +26,7 @@ import java.util.Optional;
  * @param fronts история противостояний по наблюдениям каждой стороны
  * @param pendingCastle верхняя левая клетка захваченного замка до закрытия окна управления
  */
-public record GameSnapshot(WorldSnapshot world, TurnState turn, Side human, RoundMessages messages,
+public record GameSnapshot(WorldSnapshot world, TurnState turn, Optional<Side> human, RoundMessages messages,
                            GameRandom random, Map<Side, RecruitmentState> recruitment,
                            PendingPickups pendingPickups, Optional<Cell> pendingCastle, FrontHistory fronts,
                            MarchHistory marches) {
@@ -41,7 +41,7 @@ public record GameSnapshot(WorldSnapshot world, TurnState turn, Side human, Roun
      */
     public GameSnapshot(WorldSnapshot world, TurnState turn, Side human, RoundMessages messages,
                         GameRandom random, Map<Side, RecruitmentState> recruitment) {
-        this(world, turn, human, messages, random, recruitment, PendingPickups.EMPTY,
+        this(world, turn, Optional.of(human), messages, random, recruitment, PendingPickups.EMPTY,
                 Optional.empty(), FrontHistory.EMPTY, MarchHistory.EMPTY);
     }
 
@@ -73,6 +73,30 @@ public record GameSnapshot(WorldSnapshot world, TurnState turn, Side human, Roun
         }
     }
 
+    static GameSnapshot initial(WorldState world, Optional<Side> human, long seed) {
+        var owners = world.snapshot().deployment().castleOwners();
+        if (owners.size() < 2 || human.isPresent() && !owners.contains(human.orElseThrow())) {
+            throw new IllegalArgumentException("Каждой из двух или более сторон нужен стартовый замок");
+        }
+        TurnState first = new TurnOrder(world.snapshot(), human).first(1, TurnPhase.PAYROLL);
+        var dates = GameRandom.initial(seed).forRecruitment(source -> Recruitment.initial(world, source));
+        return new GameSnapshot(world.snapshot(), first, human, RoundMessages.EMPTY, dates.random(), dates.value(),
+                PendingPickups.EMPTY, Optional.empty(), FrontHistory.EMPTY, MarchHistory.EMPTY);
+    }
+
+    /**
+     * Проверяет, кому принадлежит управление.
+     * @param side проверяемый цвет
+     * @return играет ли человек за эту сторону
+     */
+    public boolean isHuman(Side side) {
+        return human.filter(side::equals).isPresent();
+    }
+
+    TurnOrder order() {
+        return new TurnOrder(world, human);
+    }
+
     GameSnapshot after(WorldState updated, TurnState next, RoundMessages notices, GameRandom draw,
                        Map<Side, RecruitmentState> offers, PendingPickups pending) {
         var step = TurnContinuation.prepare(this, updated, next, pending);
@@ -85,11 +109,13 @@ public record GameSnapshot(WorldSnapshot world, TurnState turn, Side human, Roun
                 history, marches);
     }
 
-    private static void validateCastle(WorldSnapshot world, TurnState turn, Side human, Optional<Cell> castle) {
+    private static void validateCastle(WorldSnapshot world, TurnState turn, Optional<Side> human,
+                                       Optional<Cell> castle) {
         if (turn.phase() == TurnPhase.CASTLE_PRODUCTION && castle.isEmpty()) {
             throw new IllegalArgumentException("Не указан захваченный замок");
         }
-        castle.ifPresent(cell -> validateCapture(world, turn, human, cell));
+        castle.ifPresent(cell -> validateCapture(world, turn, human.orElseThrow(() ->
+                new IllegalArgumentException("Зритель не управляет захваченным замком")), cell));
     }
 
     private static void validateCapture(WorldSnapshot world, TurnState turn, Side human, Cell cell) {
@@ -146,7 +172,7 @@ public record GameSnapshot(WorldSnapshot world, TurnState turn, Side human, Roun
     public boolean observing() {
         return switch (turn.phase()) {
             case OBSERVATION_DECISION, VICTORY, CLOSED -> false;
-            default -> !world.deployment().castleOwners().contains(human);
+            default -> human.filter(world.deployment().castleOwners()::contains).isEmpty();
         };
     }
 }

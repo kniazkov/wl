@@ -1,7 +1,6 @@
 package com.kniazkov.war.ui.map;
 
 import com.kniazkov.war.core.event.MoveEvent.Fight;
-import com.kniazkov.war.core.side.Side;
 import java.util.BitSet;
 
 /** Два кадра поединка. Места в обоих рядах закреплены до закрытия окна. */
@@ -14,9 +13,9 @@ final class DuelSequence {
     private int index;
     private boolean swords;
 
-    DuelSequence(Fight battle, Side human, int speed) {
+    DuelSequence(Fight battle, boolean humanAttack, int speed) {
         this.battle = battle;
-        resultDelay = battle.side() == human ? 5000 : 500;
+        resultDelay = humanAttack ? 5000 : 500;
         speedIndex = speed;
     }
 

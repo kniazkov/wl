@@ -7,7 +7,6 @@ import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.ui.desk.Ink;
 import com.kniazkov.war.ui.desk.Page;
 import com.kniazkov.war.ui.desk.Sheet;
-import com.kniazkov.war.ui.desk.Sheet.Style;
 import com.kniazkov.war.ui.input.CommandControls;
 import java.awt.Color;
 import java.awt.Point;
@@ -16,8 +15,6 @@ import java.awt.event.KeyEvent;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
-
-import static com.kniazkov.war.ui.map.Camera.MINI;
 
 /** Карта одного сеанса. Все действия привязаны к версии, которую видит игрок. */
 public final class MapPage implements Page, CommandControls {
@@ -36,7 +33,7 @@ public final class MapPage implements Page, CommandControls {
     private boolean top;
 
     /**
-     * Открывает карту от лица человека с фокусом на его стартовом замке.
+     * Открывает карту с фокусом на стартовом замке игрока или первого компьютера.
      * @param number номер партии
      * @param initial первая подтверждённая позиция
      * @param send передача команды в очередь
@@ -53,7 +50,7 @@ public final class MapPage implements Page, CommandControls {
         int size = view.map().size();
         var home = view.startingCastle().orElse(new Cell(size / 2, size / 2));
         camera = new Camera(size, home);
-        playback = new Playback(camera, refresh);
+        playback = new Playback(camera, refresh, initial.player().key().spectator());
         squad = new Squad(home);
         var roads = RoadSegment.on(view.map());
         world = new Landscape(view, roads);
@@ -66,7 +63,7 @@ public final class MapPage implements Page, CommandControls {
 
     /**
      * Показывает принятую и записанную позицию, сохраняя режим миникарты.
-     * @param next сведения той же стороны
+     * @param next следующая позиция игрового окна
      * @param events события со времени предыдущего кадра
      * @param paint запрос перерисовки кадра
      * @param done можно переходить к следующему действию
@@ -74,13 +71,13 @@ public final class MapPage implements Page, CommandControls {
     public void present(MapState next, List<MoveEvent> events, Runnable paint, Runnable done) {
         if (events.isEmpty()) {
             update(next);
-            done.run();
+            playback.ready(done);
         } else {
             orders.block(true);
             var before = state.player().inspection();
             temporary = null;
             playback.begin(before, events, paint, () -> {
-                if (events.getLast() instanceof MoveEvent.Fight fight) {
+                if (!state.observing() && events.getLast() instanceof MoveEvent.Fight fight) {
                     squad.after(fight, before, next);
                 }
                 update(next);
@@ -145,11 +142,27 @@ public final class MapPage implements Page, CommandControls {
             routes.trail(sheet.pen(), area, camera, playback.remaining());
         } else {
             routes.draw(sheet.pen(), area, camera, squad.orders(view));
+        }
+        if (!playback.playing() || playback.held() && !playback.fighting()) {
             sheet.surface(area, p -> camera.cell(p).filter(state::free).isPresent(), camera::drag,
                     p -> camera.cell(p).map(this::origin).ifPresent(orders::click));
         }
         var details = new MapDetails(view);
-        var bar = new Rectangle(0, height, width, 96);
+        bar(sheet, new Rectangle(0, height, width, 96), details);
+        buttons.finances(sheet, width, state);
+        mini.sidebar(sheet, camera, width + 16, state.player().key().spectator());
+        buttons.draw(sheet, state, playback);
+        inspection(sheet, width, height, details);
+        playback.overlay(sheet);
+        if (playback.controlsVisible() && temporary == null) {
+            buttons.watch(sheet, state, playback);
+        }
+        if (!playback.playing()) {
+            orders.overlay(sheet);
+        }
+    }
+
+    private void bar(Sheet sheet, Rectangle bar, MapDetails details) {
         if (playback.opposing()) {
             playback.column(sheet, bar);
         } else if (squad.shown().isEmpty()) {
@@ -160,14 +173,6 @@ public final class MapPage implements Page, CommandControls {
                     squad.toggle(unit);
                 }
             });
-        }
-        buttons.finances(sheet, width, state);
-        sidebar(sheet, width + 16);
-        buttons.draw(sheet, state, playback);
-        inspection(sheet, width, height, details);
-        playback.overlay(sheet);
-        if (!playback.playing()) {
-            orders.overlay(sheet);
         }
     }
 
@@ -190,7 +195,8 @@ public final class MapPage implements Page, CommandControls {
         if (!orders.modal() && !playback.playing()) {
             point.flatMap(camera::cell).map(this::origin).ifPresent(cell -> {
                 var view = state.player().inspection();
-                if (view.castle(cell).isPresent() || view.stack(cell).isPresent() || view.ruins(cell).isPresent()) {
+                if (view.castle(cell).isPresent() || view.stack(cell).isPresent() || view.ruins(cell).isPresent()
+                        || state.observing() && view.ownerAt(cell).isPresent()) {
                     temporary = cell;
                     top = point.orElseThrow().y > camera.height() / 2;
                 } else {
@@ -208,17 +214,6 @@ public final class MapPage implements Page, CommandControls {
         return state.player().inspection().map().objectAt(cell).map(site -> site.origin()).orElse(cell);
     }
 
-    private void sidebar(Sheet sheet, int x) {
-        mini.draw(sheet.pen(), camera, x, 16);
-        sheet.drag(new Rectangle(x, 16, MINI, MINI), p -> camera.navigate(p.x - x, p.y - 16));
-        for (var mode : Overview.Mode.values()) {
-            int left = x + mode.ordinal() % 2 * 131;
-            int y = 282 + mode.ordinal() / 2 * 36;
-            sheet.button(new Rectangle(left, y, 125, 31), sheet.text("mode." + mode), Style.of(mini.mode() == mode),
-                    () -> mini.select(mode));
-        }
-    }
-
     @Override
     public void back() {
         if (temporary == null && (playback.playing() || !orders.back())) {
@@ -232,9 +227,17 @@ public final class MapPage implements Page, CommandControls {
 
     @Override
     public void key(int code) {
-        if (temporary != null || orders.modal() || playback.fighting()) {
+        if (temporary != null || orders.modal()) {
             return;
         }
+        if (code == KeyEvent.VK_SPACE) {
+            playback.toggle();
+        } else if (!playback.fighting()) {
+            navigate(code);
+        }
+    }
+
+    private void navigate(int code) {
         switch (code) {
             case KeyEvent.VK_UP -> camera.pan(0, -1);
             case KeyEvent.VK_DOWN -> camera.pan(0, 1);

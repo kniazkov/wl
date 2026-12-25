@@ -38,6 +38,9 @@ public record PlayerPosition(PositionKey key, Inspection inspection, int round, 
         if (round < 1) {
             throw new IllegalArgumentException("Недопустимый номер раунда " + round);
         }
+        if (key.spectator() && canIssueOrders) {
+            throw new IllegalArgumentException("Зритель не отдаёт приказы");
+        }
         if (canIssueOrders && pendingDecision.isPresent()) {
             throw new IllegalArgumentException("До закрытия обязательного окна нельзя отдавать приказы");
         }

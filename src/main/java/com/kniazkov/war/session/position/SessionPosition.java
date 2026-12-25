@@ -2,6 +2,9 @@ package com.kniazkov.war.session.position;
 
 import com.kniazkov.war.core.event.MoveEvent;
 import com.kniazkov.war.core.side.Side;
+import com.kniazkov.war.core.turn.TurnPhase;
+import com.kniazkov.war.core.view.MessageView;
+import com.kniazkov.war.core.view.PendingDecision;
 import com.kniazkov.war.core.view.PlayerPosition;
 import com.kniazkov.war.core.view.PositionKey;
 import com.kniazkov.war.engine.turn.GameState;
@@ -9,6 +12,7 @@ import com.kniazkov.war.engine.visibility.DecisionVisibility;
 import com.kniazkov.war.engine.visibility.PositionInspection;
 import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -22,6 +26,7 @@ public final class SessionPosition {
     private final UUID session;
     private final long revision;
     private final EnumMap<Side, PlayerPosition> players;
+    private final PlayerPosition screen;
 
     /**
      * Открывает новую или загруженную партию с новым идентификатором сеанса и версией ноль.
@@ -46,6 +51,22 @@ public final class SessionPosition {
             players.put(side, new PlayerPosition(key, inspection, turn.round(), turn.canIssueOrders(side),
                     decision, game.snapshot().fronts().of(side), game.snapshot().marches().of(side)));
         }
+        screen = game.snapshot().human().map(this::forPlayer).orElseGet(this::spectator);
+    }
+
+    private PlayerPosition spectator() {
+        var turn = game.turn();
+        var side = turn.side().orElseGet(() -> game.snapshot().world().deployment().castleOwners().stream()
+                .min(Side::compareTo).orElseThrow());
+        var key = new PositionKey(session, revision, side, true);
+        var decision = turn.side().filter(winner -> turn.phase() == TurnPhase.OBSERVATION_END)
+                .<PendingDecision>map(MessageView.Victory::new);
+        return new PlayerPosition(key, forPlayer(side).inspection(), turn.round(), false, decision, Map.of(), Map.of());
+    }
+
+    /** {@return позиция для игрового окна, без запросов к ИИ и прав на его приказы} */
+    public PlayerPosition screen() {
+        return screen;
     }
 
     /** {@return полное состояние партии для ядра и владельца сеанса} */

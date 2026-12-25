@@ -38,16 +38,32 @@ final class ControlsTest {
         assertEquals(1, starts.size());
         var result = starts.getFirst();
         assertEquals(List.of(Side.RED, Side.BLUE), result.sides());
-        assertEquals(Side.RED, result.human());
+        assertEquals(Optional.of(Side.RED), result.human());
         assertEquals(0, result.map().shares().water());
         assertEquals(Geography.RANDOM, result.map().geography());
+    }
+
+    @Test
+    void twoComputersCanStartWithoutAPlayerFromTheSetupScreen() throws Exception {
+        var starts = new ArrayList<NewGame>();
+        EventQueue.invokeAndWait(() -> {
+            var panel = panel(new SetupPage(() -> { }, starts::add));
+            click(panel, 1102, 190);
+            click(panel, 1080, 613);
+            assertTrue(starts.isEmpty());
+            click(panel, 1102, 430);
+            click(panel, 1080, 613);
+        });
+        assertEquals(1, starts.size());
+        assertTrue(starts.getFirst().human().isEmpty());
+        assertEquals(List.of(Side.RED, Side.BLUE), starts.getFirst().sides());
     }
 
     @Test
     void damagedEntryDoesNotHideAnotherGameOrOpenOnItsBehalf() throws Exception {
         var opened = new ArrayList<Long>();
         var damaged = new SaveEntry(7, SaveEntry.Status.DAMAGED, Optional.empty(), Optional.empty());
-        var detail = new SaveEntry.Details(1, Instant.EPOCH, Side.GREEN, 128, 1,
+        var detail = new SaveEntry.Details(1, Instant.EPOCH, Optional.of(Side.GREEN), 128, 1,
                 SaveEntry.Stage.ROUND_START, Optional.empty());
         var good = new SaveEntry(12, SaveEntry.Status.READY, Optional.of("dev"), Optional.of(detail));
         EventQueue.invokeAndWait(() -> {

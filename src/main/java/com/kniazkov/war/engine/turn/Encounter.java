@@ -24,7 +24,7 @@ final class Encounter {
             var outcome = draw.value();
             events.add(outcome.fight());
             var before = advance(game, draw.random());
-            if (outcome.reward().isPresent() && game.snapshot().human() == group.side()) {
+            if (outcome.reward().isPresent() && game.snapshot().isHuman(group.side())) {
                 var turn = TurnState.forSide(game.turn().round(), TurnPhase.RUINS_REWARD, group.side());
                 var messages = new RoundMessages(List.of(), List.of(), Optional.empty(), outcome.reward());
                 var pending = before.pickups().afterSites(outcome.world(), List.of(target));
