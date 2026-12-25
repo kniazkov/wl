@@ -14,10 +14,11 @@ import java.util.Optional;
  * @param fortification текущий уровень укреплений
  * @param products доступные типы войск в порядке карточек
  * @param order текущий заказ с прогрессом или пустое значение при остановленном производстве
+ * @param productionBlocked запрещены ли новые заказы после дезертирства
  * @see Inspection#ownStack(Cell)
  */
 public record OwnCastleView(Cell castle, int tax, int fortification, List<UnitType> products,
-                            Optional<ProductionOrder> order) {
+                            Optional<ProductionOrder> order, boolean productionBlocked) {
     /**
      * Фиксирует список производства и проверяет соответствие заказа возможностям замка.
      * @throws IllegalArgumentException если заказанного типа нет в списке производства

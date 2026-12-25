@@ -3,8 +3,8 @@ package com.kniazkov.war.engine.combat;
 import com.kniazkov.war.core.bonus.Bonus;
 import com.kniazkov.war.core.unit.Unit;
 import com.kniazkov.war.core.unit.UnitId;
+import com.kniazkov.war.rules.combat.Duel;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -19,15 +19,8 @@ final class CombatLine {
         active = new ArrayList<>(units);
         this.ground = ground;
         if (ground) {
-            active.sort(Comparator.comparingInt(this::priority));
+            active.sort(Duel.INSTANCE.groundOrder());
         }
-    }
-
-    private int priority(Unit unit) {
-        if (!unit.type().canJoinGarrison()) {
-            return 2;
-        }
-        return unit.bonuses().contains(Bonus.INVULNERABILITY) ? 1 : 0;
     }
 
     List<Unit> line() {

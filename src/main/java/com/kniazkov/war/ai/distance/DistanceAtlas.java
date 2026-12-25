@@ -3,6 +3,7 @@ package com.kniazkov.war.ai.distance;
 import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.map.MapObject;
 import com.kniazkov.war.core.map.WorldMap;
+import com.kniazkov.war.core.view.Inspection;
 import com.kniazkov.war.rules.movement.MovementProfile;
 import java.util.Collection;
 import java.util.Comparator;
@@ -70,6 +71,15 @@ public final class DistanceAtlas {
                 .sorted(Comparator.comparingInt(graph::vertex))
                 .collect(Collectors.toUnmodifiableList());
         return lookup(ordered, profile);
+    }
+
+    /**
+     * Накладывает на общую географию видимые препятствия одной версии.
+     * @param view сведения стороны на этой карте
+     * @return поиск целей с учётом занятых клеток
+     */
+    public TacticalRoutes routes(Inspection view) {
+        return new TacticalRoutes(graph, view);
     }
 
     private NearestField lookup(List<Cell> targetIds, MovementProfile profile) {

@@ -1,0 +1,172 @@
+package com.kniazkov.war.ai.tactics;
+
+import com.kniazkov.war.ai.distance.DistanceAtlas;
+import com.kniazkov.war.ai.distance.TacticalRoutes.Arrival;
+import com.kniazkov.war.ai.pass.Pass;
+import com.kniazkov.war.core.command.CancelOrder;
+import com.kniazkov.war.core.command.Command;
+import com.kniazkov.war.core.command.FieldCommand;
+import com.kniazkov.war.core.map.Cell;
+import com.kniazkov.war.core.unit.UnitId;
+import com.kniazkov.war.core.view.Inspection;
+import com.kniazkov.war.core.view.OrderView;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+
+/** Сравнивает доступные действия сухопутных и летающих отрядов по сведениям одного наблюдателя. */
+public final class Tactics implements Pass<Inspection, Optional<Tactics.Action>> {
+    private final DistanceAtlas atlas;
+    private final Set<UnitId> used;
+
+    /**
+     * Готовит независимый расчёт для одной позиции.
+     * @param atlas общая география партии
+     * @param used уже получившие приказ в этом ходу
+     */
+    public Tactics(DistanceAtlas atlas, Set<UnitId> used) {
+        this.atlas = atlas;
+        this.used = Set.copyOf(used);
+    }
+
+    @Override
+    public Optional<Action> analyze(Inspection view) {
+        var position = new Position(atlas, view);
+        var defense = new Defense(position);
+        var companies = new Companies(position, used, defense);
+        var choices = new Options(position, defense, reserved(view));
+        for (var group : companies.available()) {
+            choices.offer(group);
+        }
+        return choices.best().map(proposal -> action(position, proposal)).or(() -> cancel(view));
+    }
+
+    /**
+     * Повторно проверяет бой после подхода. Учитывает только ещё доступные следующие волны.
+     * @param view обновлённая позиция
+     * @param entry ожидающий подтверждения приказ
+     * @return подтверждение или отмена
+     */
+    public Action confirm(Inspection view, OrderView entry) {
+        var order = entry.order();
+        var target = order.destination();
+        var position = new Position(atlas, view);
+        var objective = position.target(target);
+        if (objective != null) {
+            var defense = new Defense(position);
+            var companies = new Companies(position, used, defense);
+            var lead = Company.of(entry.origin(), companies.assigned(entry), Optional.of(order));
+            if (companies.canDepart(lead) && profitable(position, defense, objective, lead, companies)) {
+                return new Action(FieldCommand.Go.INSTANCE, order.members(), Optional.of(target));
+            }
+        }
+        return cancel(entry);
+    }
+
+    private boolean profitable(Position position, Defense defense, Objective target, Company lead, Companies groups) {
+        var assault = new Assault(target, defense, Set.of());
+        if (assault.consider(lead, 2).profitable()) {
+            return true;
+        }
+        for (var group : groups.available()) {
+            var routes = position.routes.find(group.origin(), position.view.observer(), group.profile(),
+                    group.units().size(), group.points(), false);
+            routes.stream().filter(route -> route.cell().equals(target.cell()))
+                    .forEach(route -> assault.consider(group, route.points()));
+        }
+        return assault.series(Optional.of(lead)).filter(Proposal::profitable).isPresent();
+    }
+
+    private Set<Cell> reserved(Inspection view) {
+        var targets = new HashSet<Cell>();
+        for (var entry : view.ownOrders()) {
+            if (!Collections.disjoint(used, entry.order().members())) {
+                targets.add(entry.order().destination());
+            }
+        }
+        return Set.copyOf(targets);
+    }
+
+    private Action action(Position position, Proposal proposal) {
+        var group = proposal.group();
+        var target = proposal.target();
+        var attack = Optional.of(target).filter(cell -> position.target(cell) != null);
+        return new Action(group.command(target), group.ids(), attack);
+    }
+
+    private Optional<Action> cancel(Inspection view) {
+        return view.ownOrders().stream().filter(entry -> Collections.disjoint(entry.order().members(), used))
+                .findFirst().map(this::cancel);
+    }
+
+    private Action cancel(OrderView entry) {
+        var ids = entry.order().members();
+        return new Action(new CancelOrder(ids), ids, Optional.empty());
+    }
+
+    /**
+     * Одно действие выбранного плана.
+     * @param command приказ, который пройдёт обычную проверку ядра
+     * @param members фактические участники
+     * @param attack цель атаки для проверки выживших
+     */
+    public record Action(Command command, Set<UnitId> members, Optional<Cell> attack) {
+        /** Фиксирует состав до отправки приказа. */
+        public Action {
+            members = Set.copyOf(members);
+        }
+    }
+
+    private static final class Options {
+        private final Position position;
+        private final Defense defense;
+        private final Set<Cell> reserved;
+        private final Map<Cell, Assault> assaults = new LinkedHashMap<>();
+        private final List<Proposal> plans = new ArrayList<>();
+        private final List<Proposal> meetings = new ArrayList<>();
+
+        Options(Position position, Defense defense, Set<Cell> reserved) {
+            this.position = position;
+            this.defense = defense;
+            this.reserved = reserved;
+        }
+
+        void offer(Company group) {
+            var routes = position.routes.find(group.origin(), position.view.observer(), group.profile(),
+                    group.units().size(), group.points(), true);
+            for (var route : routes) {
+                var cell = route.cell();
+                var target = position.target(cell);
+                if (target == null) {
+                    friendly(group, route);
+                } else if (position.view.map().hasGround(cell)) {
+                    var attack = assaults.computeIfAbsent(cell, key -> new Assault(target, defense, reserved));
+                    plans.add(attack.consider(group, route.points()));
+                }
+            }
+        }
+
+        private void friendly(Company group, Arrival route) {
+            var cell = route.cell();
+            var town = position.town(cell);
+            if (town != null) {
+                double gain = defense.reinforcement(group, town);
+                plans.add(new Proposal(group, cell, gain, 1, route.points()));
+            } else if (position.town(group.origin()) == null && position.view.map().hasGround(cell)
+                    && position.troops(cell).size() >= group.units().size()) {
+                meetings.add(new Proposal(group, cell, 1, 1, route.points()));
+            }
+        }
+
+        Optional<Proposal> best() {
+            assaults.values().forEach(attack -> attack.series(Optional.empty()).ifPresent(plans::add));
+            return plans.stream().filter(Proposal::profitable).min(Proposal.ORDER)
+                    .or(() -> meetings.stream().min(Proposal.ORDER));
+        }
+    }
+}
