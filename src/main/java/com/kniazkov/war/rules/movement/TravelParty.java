@@ -37,6 +37,17 @@ public final class TravelParty {
         return flight ? MovementProfile.FLIGHT : MovementProfile.of(types, unit.type());
     }
 
+    /**
+     * Выбирает профиль для предварительной оценки доступности цели.
+     * Для смешанного пешего отряда учитываются обычные цены суши.
+     * @return общий способ движения без учёта пассажиров
+     */
+    public MovementProfile profile() {
+        var modes = members.stream().filter(member -> !member.passenger())
+                .map(Traveller::profile).distinct().toList();
+        return modes.size() == 1 ? modes.getFirst() : MovementProfile.LAND;
+    }
+
     /** {@return совпадают ли расходы и запасы у самостоятельно движущихся воинов} */
     public boolean uniform() {
         return uniform;

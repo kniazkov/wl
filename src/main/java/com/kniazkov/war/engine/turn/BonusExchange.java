@@ -34,10 +34,10 @@ public enum BonusExchange {
 
     private CommandExecution answer(GameState game, Side side, BonusCommand command, PickupView view) {
         if (command == Answer.CLOSE) {
-            return CommandExecution.applied(game.pickups().close(side, view.cell()));
+            return game.pickups().leave(side, view.cell());
         }
         if (view.knights().size() == 1 && command == Answer.TAKE_ALL) {
-            return CommandExecution.applied(game.pickups().takeAll(side, view.cell()));
+            return game.pickups().collect(side, view.cell());
         }
         if (command instanceof Transfer move && view.knights().size() > 1
                 && view.knights().stream().anyMatch(unit -> unit.id().equals(move.knight()))) {

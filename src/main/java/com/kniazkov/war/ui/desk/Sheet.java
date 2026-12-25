@@ -38,7 +38,7 @@ public final class Sheet {
         }
     }
 
-    record Zone(Rectangle area, Runnable click, Consumer<Point> drag) {
+    record Zone(Rectangle area, Runnable click, Consumer<Point> drag, Consumer<Point> tap) {
     }
 
     private final Graphics2D pen;
@@ -127,7 +127,7 @@ public final class Sheet {
      * @param action действие
      */
     public void click(Rectangle box, Runnable action) {
-        zones.add(new Zone(box, action, null));
+        zones.add(new Zone(box, action, null, null));
     }
 
     /**
@@ -136,7 +136,16 @@ public final class Sheet {
      * @param action обработчик в координатах экрана
      */
     public void drag(Rectangle box, Consumer<Point> action) {
-        zones.add(new Zone(box, null, action));
+        zones.add(new Zone(box, null, action, null));
+    }
+
+    /**
+     * Обрабатывает точку отпускания кнопки без повторов при перетаскивании.
+     * @param box границы области
+     * @param action действие
+     */
+    public void tap(Rectangle box, Consumer<Point> action) {
+        zones.add(new Zone(box, null, null, action));
     }
 
     /**

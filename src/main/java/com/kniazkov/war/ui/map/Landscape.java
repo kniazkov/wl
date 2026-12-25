@@ -4,6 +4,7 @@ import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.map.MapObject;
 import com.kniazkov.war.core.map.WorldMap;
 import com.kniazkov.war.core.view.Inspection;
+import com.kniazkov.war.core.view.StackMarker;
 import com.kniazkov.war.ui.desk.Ink;
 import java.awt.BasicStroke;
 import java.awt.Color;
@@ -15,22 +16,24 @@ import static com.kniazkov.war.ui.map.Camera.TILE;
 
 /** Рисует только видимый фрагмент карты. Общие линии дорог вычисляются один раз при открытии. */
 final class Landscape {
-    private final Inspection view;
     private final WorldMap map;
     private final List<RoadSegment> roads;
     private final Tiles tiles = new Tiles();
-    private final Landmarks landmarks;
+    private Landmarks landmarks;
     private final Coast coast;
 
     Landscape(Inspection view) {
-        this.view = view;
         map = view.map();
         roads = RoadSegment.on(map);
-        landmarks = new Landmarks(view);
         coast = new Coast(map);
+        update(view);
     }
 
-    void draw(Graphics2D pen, Camera camera, Rectangle area, Cell selected) {
+    void update(Inspection position) {
+        landmarks = new Landmarks(position);
+    }
+
+    void draw(Graphics2D pen, Camera camera, Rectangle area, Cell selected, Iterable<StackMarker> markers) {
         var g = (Graphics2D) pen.create();
         try {
             g.clip(area);
@@ -42,7 +45,7 @@ final class Landscape {
             roads(g, visible, 5, new Color(0xFFDA92));
             g.setStroke(new BasicStroke(1));
             sites(g, visible);
-            armies(g, visible);
+            armies(g, visible, markers);
             highlight(g, selected);
         } finally {
             g.dispose();
@@ -87,8 +90,8 @@ final class Landscape {
         }
     }
 
-    private void armies(Graphics2D g, Rectangle area) {
-        for (var stack : view.stackMarkers()) {
+    private void armies(Graphics2D g, Rectangle area, Iterable<StackMarker> markers) {
+        for (var stack : markers) {
             var cell = stack.origin();
             if (!stack.garrison() && area.contains(cell.x(), cell.y())) {
                 int x = cell.x() * TILE;

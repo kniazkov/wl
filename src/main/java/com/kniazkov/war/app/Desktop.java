@@ -34,7 +34,8 @@ final class Desktop {
     private boolean closing;
     private Page setup;
     private SavesPage list;
-    private Page map;
+    private final MapLoader loader = new MapLoader();
+    private Match match;
 
     Desktop(Display window, GameProfile profile) {
         this.window = window;
@@ -49,7 +50,11 @@ final class Desktop {
     }
 
     private void menu() {
-        map = null;
+        if (match != null) {
+            match.close();
+            match = null;
+        }
+        files.execute(loader::close);
         list = null;
         setup = null;
         creation = null;
@@ -83,9 +88,10 @@ final class Desktop {
     }
 
     private void open(long number) {
-        run("opening", () -> MapLoader.open(profile.games(), number, this::onFailure, this::pause), page -> {
-            map = page;
-            panel.showPage(page);
+        run("opening", () -> loader.open(profile.games(), number, this::onFailure), queue -> {
+            match = new Match(number, queue, panel, this::pause, this::menu,
+                    problem -> error("readError", problem, this::menu, () -> open(number)));
+            match.resume();
         }, failure -> {
             if (list == null) {
                 error("readError", failure, this::menu, () -> open(number));
@@ -104,7 +110,11 @@ final class Desktop {
                 blocked = failure;
                 error("cannotSave", failure.cause(), this::close, () -> {
                     blocked = null;
-                    waitFor("saving");
+                    if (match == null) {
+                        waitFor("saving");
+                    } else {
+                        panel.showPage(match.page());
+                    }
                     failure.retry();
                 });
             }
@@ -112,7 +122,7 @@ final class Desktop {
     }
 
     private void pause() {
-        panel.showPage(new PausePage(map, () -> panel.showPage(map), () -> settings(this::pause),
+        panel.showPage(new PausePage(match.page(), match::resume, () -> settings(this::pause),
                 this::menu, this::close));
     }
 
@@ -175,8 +185,20 @@ final class Desktop {
         }
         waitFor("closing");
         workers.shutdownNow();
+        if (match == null) {
+            release();
+        } else {
+            match.suspend(this::release);
+        }
+    }
+
+    private void release() {
+        if (match != null) {
+            match.close();
+        }
         files.execute(() -> {
             try {
+                loader.close();
                 profile.close();
             } catch (IOException failure) {
                 System.err.println(failure.getMessage());
