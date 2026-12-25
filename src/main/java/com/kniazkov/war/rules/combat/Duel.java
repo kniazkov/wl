@@ -42,8 +42,23 @@ public enum Duel {
     }
 
     private int score(Unit unit, int support, int command, int defense, RandomGenerator random) {
-        int base = (5 * (unit.strength() + command) + support) * (10 + defense);
-        return Math.min(17 * SCALE, base) + random.nextInt(5) * SCALE;
+        return power(unit.strength() + command, support, defense) + random.nextInt(5) * SCALE;
+    }
+
+    static int power(int strength, int support, int defense) {
+        return Math.min(17 * SCALE, (5 * strength + support) * (10 + defense));
+    }
+
+    static int victories(int attacker, int defender) {
+        int count = 0;
+        for (int left = 0; left < 5; left++) {
+            for (int right = 0; right < 5; right++) {
+                if (attacker + left * SCALE > defender + right * SCALE) {
+                    count++;
+                }
+            }
+        }
+        return count;
     }
 
     private int support(List<Unit> line) {

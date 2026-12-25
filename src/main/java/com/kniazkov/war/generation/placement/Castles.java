@@ -2,6 +2,7 @@ package com.kniazkov.war.generation.placement;
 
 import com.kniazkov.war.core.map.MapObject.Type;
 import com.kniazkov.war.core.newgame.Geography;
+import com.kniazkov.war.core.unit.UnitCatalog;
 import com.kniazkov.war.generation.placement.CastleSites.Island;
 import com.kniazkov.war.generation.placement.CastleSites.Site;
 import com.kniazkov.war.generation.placement.Districts.Share;
@@ -12,13 +13,17 @@ import java.util.List;
 
 /** Выбирает замки по районам. Сначала разводит старты, затем оставляет причалы и заполняет сушу. */
 final class Castles {
+    private static final int CAVALRY = UnitCatalog.V1.cavalry().movement();
+    private static final int FLIGHT = UnitCatalog.V1.griffin().movement();
     private final Board board;
+    private final GroundTimes cavalry;
     private final CastleSites sites;
     private final boolean archipelago;
     private final List<Integer> counts;
 
     Castles(Board board, Geography geography) {
         this.board = board;
+        cavalry = new GroundTimes(board, CAVALRY);
         sites = new CastleSites(board, geography);
         archipelago = geography == Geography.ARCHIPELAGO;
         counts = new ArrayList<>(Collections.nCopies(board.terrain.land().areas().size(), 0));
@@ -157,6 +162,7 @@ final class Castles {
             board.place(best.position(), Type.CASTLE);
             if (start) {
                 board.starts.add(best.position());
+                cavalry.add(List.of(best.position()), 2 * CAVALRY);
             }
             if (ports > 0 && best.water() == sites.sea()) {
                 ports--;
@@ -196,8 +202,10 @@ final class Castles {
         int y = position / board.stride - 1;
         int edge = Math.min(Math.min(x, y), board.size - 2 - Math.max(x, y));
         int distance = start ? edge * 9 + 9 : edge * 2 + 7;
+        int gap = board.size;
         for (int other : board.castles) {
-            distance = Math.min(distance, board.distance(position, other));
+            gap = Math.min(gap, board.distance(position, other));
+            distance = Math.min(distance, gap);
             if (distance < 2) {
                 return -1;
             }
@@ -212,6 +220,10 @@ final class Castles {
         }
         // При равном разрыве отдаём предпочтение периферии, оставляя середину для следующих стартов.
         int margin = Math.max(1, board.size / 16 - 3);
-        return (distance + board.random.nextInt(margin)) * board.size + outward;
+        // До дорог за два раунда летающий воин проходит FLIGHT клеток. От начала замка
+        // до внешнего кольца другого замка на две клетки меньше, чем между началами.
+        int safety = cavalry.near(position) ? 0 : gap <= FLIGHT + 2 ? 1 : 2;
+        int rank = safety * (board.size + margin) + distance + board.random.nextInt(margin);
+        return rank * board.size + outward;
     }
 }
