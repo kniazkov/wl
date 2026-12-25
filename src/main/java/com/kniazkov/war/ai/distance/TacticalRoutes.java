@@ -5,6 +5,7 @@ import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.core.view.Inspection;
 import com.kniazkov.war.rules.movement.MovementProfile;
+import java.nio.IntBuffer;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -14,7 +15,7 @@ import java.util.PriorityQueue;
 
 /** Поиск нескольких целей от одного отряда. Использует граф атласа и видимую занятость клеток. */
 public final class TacticalRoutes {
-    private static final int CASTLES = 8;
+    static final int CASTLES = 8;
     private final MovementGraph graph;
     private final TacticalSites sites;
 
@@ -37,6 +38,22 @@ public final class TacticalRoutes {
      */
     public List<Arrival> find(Cell origin, Side side, MovementProfile profile, int size, int points, boolean campaign) {
         return new Search(side, profile, size, points, campaign, 0).run(graph.vertex(origin));
+    }
+
+    /**
+     * Сохраняет расстояния обычного похода для сравнения с прорывом полевого заслона.
+     * @param origin исходная клетка
+     * @param side владелец отряда
+     * @param profile способ движения
+     * @param size численность группы
+     * @param points остаток очков хода
+     * @return доступные цели и возможность проверить отдельный прорыв
+     */
+    public CampaignRoutes march(Cell origin, Side side, MovementProfile profile, int size, int points) {
+        var search = new Search(side, profile, size, points, true, 0);
+        var routes = search.run(graph.vertex(origin));
+        var party = new CampaignRoutes.Party(side, profile, size);
+        return new CampaignRoutes(graph, sites, party, routes, IntBuffer.wrap(search.cost), search.boundary);
     }
 
     /**
@@ -105,6 +122,7 @@ public final class TacticalRoutes {
                 Comparator.comparingInt(Step::distance).thenComparingInt(Step::vertex));
         private final List<Arrival> goals = new ArrayList<>();
         private int towns;
+        private int boundary = Integer.MAX_VALUE;
         private boolean nearest;
         private Arrival first;
         private boolean opponent;
@@ -130,6 +148,7 @@ public final class TacticalRoutes {
                     continue;
                 }
                 if (finished(current.distance())) {
+                    boundary = current.distance();
                     break;
                 }
                 for (int i = 0; i < graph.degree(vertex); i++) {
@@ -140,10 +159,7 @@ public final class TacticalRoutes {
         }
 
         private boolean finished(int distance) {
-            if (distance <= points) {
-                return false;
-            }
-            return !campaign || towns >= CASTLES && (opponent || distance > horizon);
+            return distance > points && (!campaign || towns >= CASTLES && (opponent || distance > horizon));
         }
 
         private void visit(int vertex, int distance) {

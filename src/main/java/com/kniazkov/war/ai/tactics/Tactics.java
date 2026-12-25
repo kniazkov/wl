@@ -168,8 +168,7 @@ public final class Tactics implements Pass<Inspection, Optional<Tactics.Action>>
         }
 
         void offer(Company group) {
-            var routes = position.routes.find(group.origin(), position.view.observer(), group.profile(),
-                    group.units().size(), group.points(), true);
+            var routes = new Passages(position, defense, reserved).offer(group, plans);
             siege.consider(group, routes);
             for (var route : routes) {
                 var cell = route.cell();

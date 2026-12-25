@@ -30,6 +30,16 @@ final class BattleEstimateTest {
     }
 
     @Test
+    void theSameSurvivorMustWinBothFightsWithoutSupportBetweenDefenses() {
+        var line = BattleLine.visible(List.of(TYPES.spearman()), 0);
+        var battle = BattleEstimate.calculate(List.of(line), line.followedBy(line));
+        // Первая победа с шансом 0,4 открывает вторую дуэль с тем же шансом.
+        equal("0.16", battle.victory());
+        equal("2.52", battle.loss());
+        equal("1.68", battle.damage());
+    }
+
+    @Test
     void weakSpearmanAlwaysPrecedesBlessedOne() {
         var weak = new Unit(new UnitId(2), TYPES.spearman(), Side.RED);
         var strong = new Unit(new UnitId(1), TYPES.spearman(), Side.RED).withTempleVisited(new Cell(3, 3));
