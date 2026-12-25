@@ -1,5 +1,6 @@
 package com.kniazkov.war.engine.state.castle;
 
+import com.kniazkov.war.core.production.Fortification;
 import com.kniazkov.war.core.production.ProductionOrder;
 import com.kniazkov.war.core.setup.castle.CastleSpec;
 import com.kniazkov.war.core.side.Owner;
@@ -24,7 +25,6 @@ import java.util.Set;
  */
 public record CastleState(CastleSpec spec, Owner owner, int fortification, int lastUpgradeRound,
                           Optional<ProductionOrder> order, int lastProductionRound, Set<Side> knownTo) {
-    private static final int MAX_LEVEL = 9;
 
     /**
      * Создаёт замок без прежних владельцев. При восстановлении истории передают также {@link #knownTo()}.
@@ -54,7 +54,8 @@ public record CastleState(CastleSpec spec, Owner owner, int fortification, int l
         Objects.requireNonNull(order, "order");
         knownTo = Set.copyOf(knownTo);
         checkKnowledge(owner, knownTo);
-        if (fortification < 0 || fortification > MAX_LEVEL || lastUpgradeRound < 0 || lastProductionRound < 0) {
+        if (fortification < 0 || fortification > Fortification.LIMIT
+                || lastUpgradeRound < 0 || lastProductionRound < 0) {
             throw new IllegalArgumentException("Недопустимый уровень укреплений или номер раунда");
         }
         if (owner == Owner.NEUTRAL) {
@@ -126,10 +127,12 @@ public record CastleState(CastleSpec spec, Owner owner, int fortification, int l
      * @return цена следующего уровня или пустой результат, если сейчас улучшать нельзя
      */
     public OptionalInt upgradeCost(int round) {
-        if (owner == Owner.NEUTRAL || round <= lastUpgradeRound || fortification == MAX_LEVEL) {
-            return OptionalInt.empty();
-        }
-        return OptionalInt.of(20 * (fortification + 1));
+        return owner == Owner.NEUTRAL ? OptionalInt.empty() : walls().upgradeCost(round);
+    }
+
+    /** {@return состояние стен для расчёта стоимости строительства} */
+    public Fortification walls() {
+        return new Fortification(fortification, lastUpgradeRound);
     }
 
     /**

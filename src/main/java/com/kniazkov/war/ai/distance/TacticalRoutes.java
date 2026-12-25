@@ -55,7 +55,20 @@ public final class TacticalRoutes {
      * @return доступные цели с ценой действия
      */
     public List<Arrival> find(Cell origin, Side side, MovementProfile profile, int size, int points, boolean campaign) {
-        return new Search(side, profile, size, points, campaign).run(graph.vertex(origin));
+        return new Search(side, profile, size, points, campaign, 0).run(graph.vertex(origin));
+    }
+
+    /**
+     * Ищет цели за два полных хода. Остаток первого хода сгорает, если его не хватает на очередной шаг.
+     * @param origin исходная клетка
+     * @param side владелец отряда
+     * @param profile способ движения
+     * @param size численность отряда
+     * @param pace очки движения за один ход
+     * @return цели с ценой, включающей неиспользованный остаток первого хода
+     */
+    public List<Arrival> twoTurns(Cell origin, Side side, MovementProfile profile, int size, int pace) {
+        return new Search(side, profile, size, 2 * pace, false, pace).run(graph.vertex(origin));
     }
 
     /**
@@ -78,6 +91,7 @@ public final class TacticalRoutes {
         private final int size;
         private final int points;
         private final boolean campaign;
+        private final int pace;
         private final int[] cost = new int[graph.area()];
         private final PriorityQueue<Step> queue = new PriorityQueue<>(
                 Comparator.comparingInt(Step::distance).thenComparingInt(Step::vertex));
@@ -86,12 +100,13 @@ public final class TacticalRoutes {
         private boolean opponent;
         private int horizon = Integer.MAX_VALUE;
 
-        Search(Side side, MovementProfile profile, int size, int points, boolean campaign) {
+        Search(Side side, MovementProfile profile, int size, int points, boolean campaign, int pace) {
             this.side = side;
             this.profile = profile;
             this.size = size;
             this.points = points;
             this.campaign = campaign;
+            this.pace = pace;
         }
 
         List<Arrival> run(int start) {
@@ -134,7 +149,7 @@ public final class TacticalRoutes {
             }
             var site = sites[vertex];
             if (site != null && site.owner() != side) {
-                attack(vertex, distance + 2, site);
+                attack(vertex, advance(distance, 2), site);
                 return;
             }
             if (site == null || site.free() >= size) {
@@ -142,9 +157,19 @@ public final class TacticalRoutes {
             }
         }
 
+        private int advance(int distance, int price) {
+            if (pace > 0 && price > pace) {
+                return Integer.MAX_VALUE;
+            }
+            if (distance < pace && distance + price > pace) {
+                return pace + price;
+            }
+            return distance + price;
+        }
+
         private void enter(int vertex, int distance, Site site) {
             int price = graph.cost(profile, vertex);
-            int next = distance + price;
+            int next = advance(distance, price);
             if (price == 0 || next >= cost[vertex]) {
                 return;
             }

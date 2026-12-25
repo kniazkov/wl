@@ -1,15 +1,11 @@
 package com.kniazkov.war.ai.tactics;
 
 import com.kniazkov.war.core.map.Cell;
-import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.core.unit.Unit;
-import com.kniazkov.war.core.unit.UnitCatalog;
 import com.kniazkov.war.core.unit.UnitId;
-import com.kniazkov.war.core.unit.UnitType;
 import com.kniazkov.war.core.view.OwnCastleView;
 import com.kniazkov.war.rules.combat.BattleEstimate;
 import com.kniazkov.war.rules.combat.BattleLine;
-import com.kniazkov.war.rules.movement.MovementProfile;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -31,52 +27,15 @@ final class Defense {
         var towns = position.view.ownCastleCells();
         blocked = towns.size() > 1 && position.view.gold() == 0
                 && position.town(towns.getFirst()).productionBlocked();
-        for (var enemy : position.opponents()) {
-            var troops = enemy.units().stream().filter(UnitType::canJoinGarrison)
-                    .sorted(Comparator.comparingInt(UnitType::strength).reversed()).toList();
-            if (!troops.isEmpty()) {
-                consider(enemy, troops.stream().limit(8).toList());
-                detachments(enemy, troops);
+        var threats = new Threats(position, false);
+        for (var site : towns) {
+            var town = position.town(site);
+            for (var strike : threats.at(site)) {
+                var estimate = fight(strike.attack(), town, position.troops(site));
+                var raid = new Raid(strike.origin(), strike.attack(), risk(estimate, town));
+                attacks.computeIfAbsent(site, key -> new ArrayList<>()).add(raid);
             }
         }
-    }
-
-    private void detachments(Objective enemy, List<UnitType> troops) {
-        for (var type : troops.stream().distinct().toList()) {
-            var fast = troops.stream().filter(unit -> unit.movement() >= type.movement())
-                    .filter(unit -> !type.canFly() || unit.canFly()).limit(8).toList();
-            if (fast.size() < Math.min(troops.size(), 8) || troops.size() > 8) {
-                consider(enemy, fast);
-            }
-        }
-    }
-
-    private void consider(Objective enemy, List<UnitType> units) {
-        var owner = (Side) enemy.owner();
-        int points = units.stream().mapToInt(UnitType::movement).min().orElseThrow();
-        var profile = profile(units);
-        if (!position.view.map().hasGround(enemy.cell()) && profile != MovementProfile.FLIGHT) {
-            return;
-        }
-        var reachable = position.routes.find(enemy.cell(), owner, profile, units.size(), points, false);
-        for (var arrival : reachable) {
-            var town = position.town(arrival.cell());
-            if (town != null) {
-                var strike = BattleLine.visible(units, 0);
-                var estimate = fight(strike, town, position.troops(town.castle()));
-                var raid = new Raid(enemy.cell(), strike, risk(estimate, town));
-                attacks.computeIfAbsent(town.castle(), key -> new ArrayList<>()).add(raid);
-            }
-        }
-    }
-
-    private MovementProfile profile(List<UnitType> units) {
-        var foot = units.stream().filter(type -> !type.canFly()).toList();
-        if (foot.size() < units.size() && foot.size() == 1 && foot.getFirst().canCarryBonuses()) {
-            return MovementProfile.FLIGHT;
-        }
-        var modes = units.stream().map(type -> MovementProfile.of(UnitCatalog.V1, type)).distinct().toList();
-        return modes.size() == 1 ? modes.getFirst() : MovementProfile.LAND;
     }
 
     private BattleEstimate fight(BattleLine attack, OwnCastleView town, List<Unit> units) {

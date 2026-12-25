@@ -114,7 +114,7 @@ final class Muster {
         var waves = forces.stream().map(Company::attack).toList();
         var estimate = BattleEstimate.calculate(waves, target.defense());
         double chance = estimate.victory().doubleValue();
-        double gain = chance == 0 ? 0 : target.gain(estimate, 0) / (1 + delay);
+        double gain = chance == 0 ? 0 : target.gain(estimate, 0, waves) / (1 + delay);
         return new Proposal(lead.group(), order.cell(), gain, chance, order.points());
     }
 
