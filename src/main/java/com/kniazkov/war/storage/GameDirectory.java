@@ -170,6 +170,25 @@ public final class GameDirectory implements GameFiles, AutoCloseable {
         AtomicFile.replace(state, output -> output.write(position));
     }
 
+    @Override
+    public synchronized void delete(long number) throws IOException {
+        var state = file(number, POSITION);
+        var map = file(number, MAP);
+        checkFile(state);
+        if (!Files.notExists(map, LinkOption.NOFOLLOW_LINKS)) {
+            checkFile(map);
+            Files.delete(map);
+        }
+        // По позиции строится список. При незавершённом удалении запись останется видимой.
+        Files.delete(state);
+    }
+
+    private static void checkFile(Path path) throws IOException {
+        if (!Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS) || !Files.isWritable(path)) {
+            throw new IOException("Недоступен файл для удаления " + path);
+        }
+    }
+
     private Path file(long number, String suffix) throws IOException {
         lock.checkOpen();
         if (number < 1) {

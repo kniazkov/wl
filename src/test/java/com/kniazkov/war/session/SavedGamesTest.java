@@ -168,6 +168,29 @@ final class SavedGamesTest {
         }
     }
 
+    @Test
+    void checksTheSelectedRevisionAndRevokesTheOldWriterBeforeNumberReuse() throws IOException {
+        var initial = SessionScenario.orders(Side.RED);
+        try (var files = GameDirectory.open(root)) {
+            var games = new SavedGames(files, "1.0", CLOCK);
+            long number = games.create(initial);
+            var old = games.list().getFirst();
+            try (var queue = games.open(number, SaveFailure::exit)) {
+                send(queue, Side.RED, new CancelOrder(Set.of(new UnitId(1))));
+                var latest = games.list().getFirst();
+                assertNotEquals(old, latest);
+                assertThrows(IOException.class, () -> games.delete(old));
+                assertEquals(List.of(latest), games.list());
+                games.delete(latest);
+                assertTrue(games.list().isEmpty());
+                assertEquals(number, games.create(initial));
+                var bytes = files.readPosition(number, 100000);
+                assertThrows(CompletionException.class, () -> send(queue, Side.RED, EndTurn.INSTANCE));
+                assertArrayEquals(bytes, files.readPosition(number, 100000));
+            }
+        }
+    }
+
     static CommandResult send(CommandQueue queue, Side sender, Command command) {
         var request = new CommandRequest(queue.current().key(sender), command);
         return queue.commands(sender).submit(request).toCompletableFuture().join();

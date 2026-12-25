@@ -109,6 +109,43 @@ final class GameDirectoryTest {
     }
 
     @Test
+    void deletesOnlyPublishedRegularFilesOfOneGame() throws IOException {
+        var folder = temporary.resolve("games");
+        try (var data = GameDirectory.open(temporary)) {
+            data.create(1, new byte[]{3}, new byte[]{4});
+            data.create(11, new byte[]{5}, new byte[]{6});
+            Files.writeString(folder.resolve("1.wl.bak"), "Копия");
+            Files.writeString(folder.resolve("2.map"), "Отдельная карта");
+            assertThrows(IllegalArgumentException.class, () -> data.delete(0));
+            assertThrows(IOException.class, () -> data.delete(2));
+            data.delete(1);
+            assertTrue(Files.notExists(folder.resolve("1.map")));
+            assertTrue(Files.notExists(folder.resolve("1.wl")));
+            assertEquals("Копия", Files.readString(folder.resolve("1.wl.bak")));
+            assertEquals("Отдельная карта", Files.readString(folder.resolve("2.map")));
+            assertEquals(List.of(11L), data.numbers());
+            assertArrayEquals(new byte[]{5}, data.readMap(11, 1));
+            assertArrayEquals(new byte[]{6}, data.readPosition(11, 1));
+        }
+    }
+
+    @Test
+    void refusesDirectoriesBeforeRemovingEitherFile() throws IOException {
+        var folder = temporary.resolve("games");
+        try (var data = GameDirectory.open(temporary)) {
+            var map = Files.createDirectory(folder.resolve("1.map"));
+            var position = Files.writeString(folder.resolve("1.wl"), "Позиция");
+            assertThrows(IOException.class, () -> data.delete(1));
+            assertEquals("Позиция", Files.readString(position));
+            assertTrue(Files.isDirectory(map));
+            Files.createDirectory(folder.resolve("2.wl"));
+            Files.writeString(folder.resolve("2.map"), "Карта");
+            assertThrows(IOException.class, () -> data.delete(2));
+            assertEquals("Карта", Files.readString(folder.resolve("2.map")));
+        }
+    }
+
+    @Test
     void neverPublishesPartialData() throws IOException {
         Path target = temporary.resolve("1.wl");
         AtomicFile.Content interrupted = output -> {

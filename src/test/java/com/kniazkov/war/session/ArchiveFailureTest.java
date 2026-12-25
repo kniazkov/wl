@@ -177,6 +177,32 @@ final class ArchiveFailureTest {
         }
     }
 
+    @Test
+    void canDeleteBrokenAndUnsupportedGamesWithoutOpeningThem() throws IOException {
+        var initial = Orders.start(Orders.world());
+        try (var files = GameDirectory.open(root)) {
+            var games = new SavedGames(files, "test", Clock.systemUTC());
+            games.create(initial);
+            games.create(initial);
+            games.create(initial);
+            games.create(initial);
+            Files.delete(root.resolve("games/1.map"));
+            Files.writeString(root.resolve("games/2.wl"), "Обрыв");
+            changeVersion(root.resolve("games/3.wl"), 4);
+            var list = games.list();
+            assertEquals(SaveEntry.Status.UNSUPPORTED, list.get(1).status());
+            for (var entry : list.subList(1, 4)) {
+                games.delete(entry);
+                assertTrue(Files.notExists(root.resolve("games/" + entry.number() + ".wl")));
+                assertTrue(Files.notExists(root.resolve("games/" + entry.number() + ".map")));
+            }
+            assertEquals(List.of(list.getFirst()), games.list());
+            try (var neighbor = games.open(4, SaveFailure::exit)) {
+                assertEquals(initial.snapshot(), neighbor.current().game().snapshot());
+            }
+        }
+    }
+
     private static byte[] changeVersion(Path path, int offset) throws IOException {
         byte[] bytes = Files.readAllBytes(path);
         ByteBuffer.wrap(bytes).putInt(offset, 99);
