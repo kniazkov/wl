@@ -1,0 +1,98 @@
+package com.kniazkov.war.session;
+
+import com.kniazkov.war.ai.distance.DistanceAtlas;
+import com.kniazkov.war.ai.distance.TacticalRoutes;
+import com.kniazkov.war.ai.distance.TacticalRoutes.Arrival;
+import com.kniazkov.war.core.map.Cell;
+import com.kniazkov.war.core.map.MapObject;
+import com.kniazkov.war.core.map.Terrain;
+import com.kniazkov.war.core.ruins.GoldReward;
+import com.kniazkov.war.core.setup.ruins.RuinsSpec;
+import com.kniazkov.war.core.side.Side;
+import com.kniazkov.war.engine.state.WorldState;
+import com.kniazkov.war.engine.visibility.PositionInspection;
+import com.kniazkov.war.rules.movement.MovementProfile;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+
+import static com.kniazkov.war.session.Orders.ENEMY;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** Достижимость целей с учётом последнего боя и занятого прохода. */
+final class TacticalRoutesTest {
+    private static final Cell PASS = new Cell(20, 28);
+    private static final Cell START = new Cell(9, 28);
+
+    @Test
+    void reservesTwoPointsForTheAssault() {
+        var routes = routes(corridor());
+        var early = routes.find(START, Side.RED, MovementProfile.LAND, 1, 20, false);
+        assertTrue(early.contains(new Arrival(ENEMY, 20)));
+        var late = new Cell(8, 28);
+        var now = routes.find(late, Side.RED, MovementProfile.LAND, 1, 20, false);
+        assertFalse(now.stream().anyMatch(a -> a.cell().equals(ENEMY)));
+        var later = routes.find(late, Side.RED, MovementProfile.LAND, 1, 20, true);
+        assertTrue(later.contains(new Arrival(ENEMY, 21)));
+    }
+
+    @Test
+    void cannotMarchThroughEnemyEvenWhenLookingSeveralRoundsAhead() {
+        var ambush = corridor().troops().add(Orders.TYPES.archer(), Side.BLUE, PASS);
+        var routes = routes(ambush.state());
+        var land = routes.find(START, Side.RED, MovementProfile.LAND, 1, 20, true);
+        assertTrue(land.contains(new Arrival(PASS, 12)));
+        assertFalse(land.stream().anyMatch(a -> a.cell().equals(ENEMY)));
+        var air = routes.find(START, Side.RED, MovementProfile.FLIGHT, 1, 20, true);
+        assertTrue(air.stream().anyMatch(a -> a.cell().equals(ENEMY)));
+    }
+
+    @Test
+    void checksSpaceForTheWholePartyAtAFriendlyStack() {
+        var world = corridor();
+        for (int i = 0; i < 7; i++) {
+            world = world.troops().add(Orders.TYPES.archer(), Side.RED, PASS).state();
+        }
+        var routes = routes(world);
+        var alone = routes.find(START, Side.RED, MovementProfile.LAND, 1, 20, true);
+        assertTrue(alone.contains(new Arrival(ENEMY, 20)));
+        var together = routes.find(START, Side.RED, MovementProfile.LAND, 2, 20, true);
+        assertFalse(together.stream().anyMatch(a -> a.cell().equals(ENEMY)));
+    }
+
+    @Test
+    void clearingRuinsOpensThePassOnlyInTheNewPosition() {
+        var map = Orders.map().place(new MapObject(MapObject.Type.RUINS, PASS));
+        for (int y = 0; y < 64; y++) {
+            if (y != PASS.y()) {
+                map.terrain(new Cell(PASS.x(), y), Terrain.MOUNTAINS);
+            }
+        }
+        var spec = new RuinsSpec(Orders.TYPES.wizard(), new GoldReward(1200));
+        var world = new WorldState(map.build(), Orders.castles(), Map.of(PASS, spec));
+        var atlas = new DistanceAtlas(world.map(), 4);
+        var closed = atlas.routes(new PositionInspection(world, Side.RED));
+        var open = atlas.routes(new PositionInspection(world.withRuinsTaken(PASS), Side.RED));
+        var reachable = open.find(START, Side.RED, MovementProfile.LAND, 1, 20, true);
+        assertTrue(reachable.stream().anyMatch(a -> a.cell().equals(ENEMY)));
+        var blocked = closed.find(START, Side.RED, MovementProfile.LAND, 1, 20, true);
+        assertFalse(blocked.stream().anyMatch(a -> a.cell().equals(ENEMY)));
+    }
+
+    private WorldState corridor() {
+        var map = Orders.map();
+        for (int y = 0; y < 64; y++) {
+            if (y != PASS.y()) {
+                map.terrain(new Cell(PASS.x(), y), Terrain.WATER);
+            }
+        }
+        for (int x = 8; x < ENEMY.x(); x++) {
+            map.road(new Cell(x, 28));
+        }
+        return new WorldState(map.build(), Orders.castles());
+    }
+
+    private TacticalRoutes routes(WorldState world) {
+        return new DistanceAtlas(world.map(), 4).routes(new PositionInspection(world, Side.RED));
+    }
+}

@@ -2,6 +2,7 @@ package com.kniazkov.war.rules.combat;
 
 import com.kniazkov.war.core.bonus.Bonus;
 import com.kniazkov.war.core.unit.Unit;
+import java.util.Comparator;
 import java.util.List;
 import java.util.OptionalInt;
 import java.util.random.RandomGenerator;
@@ -22,10 +23,26 @@ public enum Duel {
      * @return победил ли первый атакующий своего противника
      */
     public boolean wins(List<Unit> attackers, List<Unit> defenders, OptionalInt fortification, RandomGenerator random) {
-        int defense = fortification.isPresent() ? fortification.getAsInt()
-                + defenders.stream().flatMap(unit -> unit.bonuses().stream()).mapToInt(this::defense).sum() : 0;
-        int attack = score(attackers.getFirst(), support(attackers), command(attackers), 0, random);
-        return attack > score(defenders.getFirst(), support(defenders), command(defenders), defense, random);
+        int attack = rating(attackers, OptionalInt.empty()) + random.nextInt(5) * SCALE;
+        return attack > rating(defenders, fortification) + random.nextInt(5) * SCALE;
+    }
+
+    /** {@return порядок выхода на суше внутри уже отсортированного стека} */
+    public Comparator<Unit> groundOrder() {
+        return Comparator.comparingInt(this::priority);
+    }
+
+    private int priority(Unit unit) {
+        if (!unit.type().canJoinGarrison()) {
+            return 2;
+        }
+        return unit.bonuses().contains(Bonus.INVULNERABILITY) ? 1 : 0;
+    }
+
+    int rating(List<Unit> line, OptionalInt walls) {
+        int fort = walls.isPresent() ? walls.getAsInt()
+                + line.stream().flatMap(unit -> unit.bonuses().stream()).mapToInt(this::defense).sum() : 0;
+        return power(line.getFirst().strength() + command(line), support(line), fort);
     }
 
     /**

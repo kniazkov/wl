@@ -1,0 +1,148 @@
+package com.kniazkov.war.ai.distance;
+
+import com.kniazkov.war.core.map.Cell;
+import com.kniazkov.war.core.map.MapObject;
+import com.kniazkov.war.core.side.Owner;
+import com.kniazkov.war.core.side.Side;
+import com.kniazkov.war.core.stack.UnitStack;
+import com.kniazkov.war.core.view.Inspection;
+import com.kniazkov.war.rules.movement.MovementProfile;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.List;
+import java.util.PriorityQueue;
+
+/** Поиск нескольких целей от одного отряда. Использует граф атласа и видимую занятость клеток. */
+public final class TacticalRoutes {
+    private static final int CASTLES = 8;
+    private final MovementGraph graph;
+    private final Site[] sites;
+    private final boolean[] guarded;
+
+    TacticalRoutes(MovementGraph graph, Inspection view) {
+        this.graph = graph;
+        sites = new Site[graph.area()];
+        guarded = new boolean[graph.area()];
+        for (var castle : view.map().objects(MapObject.Type.CASTLE)) {
+            var cell = castle.origin();
+            sites[graph.vertex(cell)] = new Site(cell, view.ownerAt(cell).orElseThrow(), UnitStack.CASTLE_LIMIT, true);
+        }
+        for (var marker : view.stackMarkers()) {
+            var cell = marker.origin();
+            int capacity = marker.garrison() ? UnitStack.CASTLE_LIMIT : UnitStack.FIELD_LIMIT;
+            sites[graph.vertex(cell)] = new Site(cell, marker.owner(), capacity - marker.size(), marker.garrison());
+        }
+        view.guardedRuinsCells().forEach(cell -> guarded[graph.vertex(cell)] = true);
+    }
+
+    /**
+     * Находит цели в пределах хода и, при необходимости, ближайшие замки для дальнейшего похода.
+     * Враг и охраняемые руины закрывают проход. Атака оплачивается с соседней клетки.
+     * @param origin исходная клетка
+     * @param side владелец движущегося отряда
+     * @param profile способ движения
+     * @param size численность группы
+     * @param points доступные очки хода
+     * @param campaign продолжить поиск замков за пределами хода
+     * @return доступные цели с ценой действия
+     */
+    public List<Arrival> find(Cell origin, Side side, MovementProfile profile, int size, int points, boolean campaign) {
+        return new Search(side, profile, size, points, campaign).run(graph.vertex(origin));
+    }
+
+    /**
+     * Достижимая занятая клетка или замок.
+     * @param cell начало объекта или клетка отряда
+     * @param points стоимость подхода вместе с атакой либо входа к своим
+     */
+    public record Arrival(Cell cell, int points) {
+    }
+
+    private record Site(Cell cell, Owner owner, int free, boolean castle) {
+    }
+
+    private record Step(int vertex, int distance) {
+    }
+
+    private final class Search {
+        private final Side side;
+        private final MovementProfile profile;
+        private final int size;
+        private final int points;
+        private final boolean campaign;
+        private final int[] cost = new int[graph.area()];
+        private final PriorityQueue<Step> queue = new PriorityQueue<>(
+                Comparator.comparingInt(Step::distance).thenComparingInt(Step::vertex));
+        private final List<Arrival> goals = new ArrayList<>();
+        private int towns;
+
+        Search(Side side, MovementProfile profile, int size, int points, boolean campaign) {
+            this.side = side;
+            this.profile = profile;
+            this.size = size;
+            this.points = points;
+            this.campaign = campaign;
+        }
+
+        List<Arrival> run(int start) {
+            Arrays.fill(cost, Integer.MAX_VALUE);
+            cost[start] = 0;
+            queue.add(new Step(start, 0));
+            while (!queue.isEmpty()) {
+                var current = queue.remove();
+                int vertex = current.vertex();
+                if (current.distance() != cost[vertex]) {
+                    continue;
+                }
+                if (current.distance() > points && (!campaign || towns >= CASTLES)) {
+                    break;
+                }
+                for (int i = 0; i < graph.degree(vertex); i++) {
+                    visit(graph.neighbor(vertex, i), current.distance());
+                }
+            }
+            return List.copyOf(goals);
+        }
+
+        private void visit(int vertex, int distance) {
+            if (cost[vertex] <= distance || guarded[vertex]) {
+                return;
+            }
+            var site = sites[vertex];
+            if (site != null && site.owner() != side) {
+                attack(vertex, distance + 2, site);
+                return;
+            }
+            if (site == null || site.free() >= size) {
+                enter(vertex, distance, site);
+            }
+        }
+
+        private void enter(int vertex, int distance, Site site) {
+            int price = graph.cost(profile, vertex);
+            int next = distance + price;
+            if (price == 0 || next >= cost[vertex]) {
+                return;
+            }
+            cost[vertex] = next;
+            queue.add(new Step(vertex, next));
+            if (site != null && next <= points) {
+                goals.add(new Arrival(site.cell(), next));
+            }
+        }
+
+        private void attack(int vertex, int price, Site site) {
+            if (price >= cost[vertex] || graph.cost(profile, vertex) == 0) {
+                return;
+            }
+            cost[vertex] = price;
+            if (price <= points || campaign && site.castle()) {
+                goals.add(new Arrival(site.cell(), price));
+                if (site.castle()) {
+                    towns++;
+                }
+            }
+        }
+    }
+}
