@@ -23,15 +23,24 @@ final class Overview {
         BAGS
     }
 
-    private final Inspection view;
+    private Inspection view;
     private final int step;
+    private final BufferedImage colorMap;
+    private final BufferedImage grayMap;
     private final BufferedImage image = new BufferedImage(MINI, MINI, BufferedImage.TYPE_INT_RGB);
     private Mode mode;
 
     Overview(Inspection view) {
         this.view = view;
         step = MINI / view.map().size();
+        colorMap = background(false);
+        grayMap = background(true);
         select(Mode.OWNERS);
+    }
+
+    void update(Inspection position) {
+        view = position;
+        select(mode);
     }
 
     Mode mode() {
@@ -42,7 +51,7 @@ final class Overview {
         mode = value;
         var g = image.createGraphics();
         try {
-            terrain(g);
+            g.drawImage(mode == Mode.ARMIES ? grayMap : colorMap, 0, 0, null);
             Ink.smooth(g);
             for (var town : view.map().objects(Type.CASTLE)) {
                 castle(g, town.origin());
@@ -69,12 +78,23 @@ final class Overview {
         g.drawRect(frame.x, frame.y, frame.width - 1, frame.height - 1);
     }
 
-    private void terrain(Graphics2D g) {
+    private BufferedImage background(boolean grayScale) {
+        var buffer = new BufferedImage(MINI, MINI, BufferedImage.TYPE_INT_RGB);
+        var g = buffer.createGraphics();
+        try {
+            terrain(g, grayScale);
+        } finally {
+            g.dispose();
+        }
+        return buffer;
+    }
+
+    private void terrain(Graphics2D g, boolean grayScale) {
         for (int y = 0; y < view.map().size(); y++) {
             for (int x = 0; x < view.map().size(); x++) {
                 var cell = new Cell(x, y);
                 var color = Tiles.color(view.map().terrain(cell));
-                if (mode == Mode.ARMIES) {
+                if (grayScale) {
                     int gray = 95 + (color.getGreen() + color.getRed()) / 3;
                     color = new Color(gray, gray, gray);
                 }

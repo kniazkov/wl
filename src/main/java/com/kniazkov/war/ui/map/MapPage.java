@@ -1,62 +1,127 @@
 package com.kniazkov.war.ui.map;
 
-import com.kniazkov.war.core.economy.Budget;
+import com.kniazkov.war.core.command.request.CommandRequest;
+import com.kniazkov.war.core.event.MoveEvent;
+import com.kniazkov.war.core.event.RejectionReason;
 import com.kniazkov.war.core.map.Cell;
-import com.kniazkov.war.core.view.PlayerPosition;
 import com.kniazkov.war.ui.desk.Ink;
 import com.kniazkov.war.ui.desk.Page;
 import com.kniazkov.war.ui.desk.Sheet;
 import com.kniazkov.war.ui.desk.Sheet.Style;
+import com.kniazkov.war.ui.input.CommandControls;
 import java.awt.Color;
-import java.awt.Font;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.event.KeyEvent;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
 
 import static com.kniazkov.war.ui.map.Camera.MINI;
 
-/** Обзор подтверждённой позиции. Выбор клетки не отправляет приказ. */
-public final class MapPage implements Page {
-    private final long number;
-    private final PlayerPosition position;
-    private final long gold;
-    private final Budget forecast;
+/** Карта одного сеанса. Все действия привязаны к версии, которую видит игрок. */
+public final class MapPage implements Page, CommandControls {
     private final Runnable menu;
-    private final String side;
+    private final Runnable finish;
     private final Landscape world;
     private final Overview mini;
-    private final MapDetails details;
+    private final Routes routes;
     private final Camera camera;
-    private final Cell home;
-    private Cell selected;
+    private final Playback playback;
+    private final Squad squad;
+    private final Orders orders;
+    private final SidePanel buttons;
+    private MapState state;
     private Cell temporary;
     private boolean top;
 
     /**
      * Открывает карту от лица человека с фокусом на его стартовом замке.
      * @param number номер партии
-     * @param position сведения, доступные этой стороне
-     * @param gold казна
-     * @param forecast следующий расчёт
+     * @param initial первая подтверждённая позиция
+     * @param send передача команды в очередь
      * @param menu открыть игровое меню
+     * @param refresh сбросить кнопки старого кадра
+     * @param finish приостановить наблюдение перед запросом подтверждения
      */
-    public MapPage(long number, PlayerPosition position, long gold, Budget forecast, Runnable menu) {
-        this.number = number;
-        this.position = position;
-        this.gold = gold;
-        this.forecast = forecast;
+    public MapPage(long number, MapState initial, Consumer<CommandRequest> send, Runnable menu,
+                   Runnable refresh, Runnable finish) {
         this.menu = menu;
-        var view = position.inspection();
-        side = "side." + view.observer();
+        this.finish = finish;
+        state = initial;
+        var view = initial.player().inspection();
         int size = view.map().size();
-        home = view.startingCastle().orElse(new Cell(size / 2, size / 2));
-        selected = home;
+        var home = view.startingCastle().orElse(new Cell(size / 2, size / 2));
         camera = new Camera(size, home);
+        playback = new Playback(camera);
+        squad = new Squad(home);
         world = new Landscape(view);
         mini = new Overview(view);
-        details = new MapDetails(view);
+        routes = new Routes(view.map());
+        orders = new Orders(camera, squad, send, refresh);
+        buttons = new SidePanel(number, squad, orders, menu, this::home, finish);
+        orders.update(initial);
+    }
+
+    /**
+     * Показывает принятую и записанную позицию, сохраняя режим миникарты.
+     * @param next сведения той же стороны
+     * @param events события со времени предыдущего кадра
+     * @param paint запрос перерисовки кадра
+     * @param done можно переходить к следующему действию
+     */
+    public void present(MapState next, List<MoveEvent> events, Runnable paint, Runnable done) {
+        if (next.player().round() != state.player().round()) {
+            playback.clearReport();
+        }
+        if (events.isEmpty()) {
+            update(next);
+            done.run();
+        } else {
+            if (events.stream().anyMatch(event -> event instanceof MoveEvent.Fight)) {
+                squad.clear();
+            }
+            orders.block(true);
+            playback.begin(state.player().inspection(), events, paint, () -> {
+                update(next);
+                orders.block(false);
+                done.run();
+            });
+        }
+    }
+
+    /** Заканчивает текущий показ перед открытием меню или выходом. */
+    public void skip() {
+        playback.skip();
+    }
+
+    private void update(MapState next) {
+        if (!state.player().key().equals(next.player().key())) {
+            camera.transition(state.player(), next.player());
+            state = next;
+            var view = next.player().inspection();
+            world.update(view);
+            mini.update(view);
+            orders.update(next);
+        }
+    }
+
+    /**
+     * Запрашивает подтверждение выхода зрителя между действиями компьютера.
+     * @param resume продолжение партии при отказе
+     */
+    public void confirmFinish(Runnable resume) {
+        orders.finish(resume);
+    }
+
+    @Override
+    public void commandsBlocked(boolean blocked) {
+        orders.block(blocked || playback.playing());
+    }
+
+    @Override
+    public void showRejection(RejectionReason reason) {
+        orders.reject(reason);
     }
 
     @Override
@@ -65,16 +130,42 @@ public final class MapPage implements Page {
         int height = sheet.height() - 96;
         camera.fit(width, height);
         var area = new Rectangle(0, 0, width, height);
-        world.draw(sheet.pen(), camera, area, selected);
-        sheet.drag(area, p -> {
-            if (area.contains(p)) {
-                camera.cell(p).ifPresent(this::inspect);
-            }
-        });
-        details.draw(sheet, selected, new Rectangle(0, height, width, 96));
-        finances(sheet, width);
+        var view = state.player().inspection();
+        world.draw(sheet.pen(), camera, area, squad.cell(), playback.markers(view));
+        if (playback.playing()) {
+            routes.trail(sheet.pen(), area, camera, playback.remaining());
+        } else {
+            routes.draw(sheet.pen(), area, camera, squad.orders(view));
+            sheet.tap(area, p -> {
+                playback.clearReport();
+                camera.cell(p).map(this::origin).ifPresent(orders::click);
+            });
+        }
+        var details = new MapDetails(view);
+        var bar = new Rectangle(0, height, width, 96);
+        if (playback.opposing()) {
+            playback.column(sheet, bar);
+        } else if (squad.shown().isEmpty()) {
+            details.draw(sheet, squad.cell(), bar);
+        } else {
+            UnitCards.draw(sheet, bar, squad.shown(), squad.members(), unit -> {
+                if (orders.ready()) {
+                    squad.toggle(unit);
+                }
+            });
+        }
+        buttons.finances(sheet, width, state);
         sidebar(sheet, width + 16);
-        if (temporary != null) {
+        buttons.draw(sheet, state, playback);
+        inspection(sheet, width, height, details);
+        playback.report(sheet);
+        if (!playback.playing()) {
+            orders.overlay(sheet);
+        }
+    }
+
+    private void inspection(Sheet sheet, int width, int height, MapDetails details) {
+        if (temporary != null && !orders.modal()) {
             sheet.block();
             var g = sheet.pen();
             g.setColor(new Color(255, 255, 255, 26));
@@ -88,84 +179,53 @@ public final class MapPage implements Page {
 
     @Override
     public void inspect(Optional<Point> point) {
-        temporary = point.flatMap(camera::cell).map(this::origin).orElse(null);
-        top = point.isPresent() && point.orElseThrow().y > camera.height() / 2;
+        temporary = null;
+        if (!orders.modal() && !playback.playing()) {
+            point.flatMap(camera::cell).map(this::origin).ifPresent(cell -> {
+                var view = state.player().inspection();
+                if (view.castle(cell).isPresent() || view.stack(cell).isPresent() || view.ruins(cell).isPresent()) {
+                    temporary = cell;
+                    top = point.orElseThrow().y > camera.height() / 2;
+                } else {
+                    orders.right(cell);
+                }
+            });
+        }
     }
 
-    private void inspect(Cell cell) {
-        selected = origin(cell);
+    private void home() {
+        state.player().inspection().startingCastle().ifPresent(camera::move);
     }
 
     private Cell origin(Cell cell) {
-        var site = position.inspection().map().objectAt(cell);
-        return site.isEmpty() ? cell : site.orElseThrow().origin();
+        return state.player().inspection().map().objectAt(cell).map(site -> site.origin()).orElse(cell);
     }
 
     private void sidebar(Sheet sheet, int x) {
-        var pen = sheet.pen();
-        mini.draw(pen, camera, x, 16);
+        mini.draw(sheet.pen(), camera, x, 16);
         sheet.drag(new Rectangle(x, 16, MINI, MINI), p -> camera.navigate(p.x - x, p.y - 16));
         for (var mode : Overview.Mode.values()) {
             int left = x + mode.ordinal() % 2 * 131;
-            int top = 287 + mode.ordinal() / 2 * 41;
-            sheet.button(new Rectangle(left, top, 125, 35), sheet.text("mode." + mode), Style.of(mini.mode() == mode),
+            int y = 282 + mode.ordinal() / 2 * 36;
+            sheet.button(new Rectangle(left, y, 125, 31), sheet.text("mode." + mode), Style.of(mini.mode() == mode),
                     () -> mini.select(mode));
         }
-        int y = sheet.height() - 186;
-        if (y >= 478) {
-            pen.setColor(Ink.LINE);
-            pen.drawLine(x, 426, x + MINI, 426);
-            pen.setColor(Ink.MUTED);
-            sheet.center(sheet.text("mapMode") + "   ·   " + sheet.text(side),
-                    new Rectangle(x, 436, MINI, 30), new Font(Font.SANS_SERIF, Font.PLAIN, 14));
-        }
-        pen.setColor(Ink.GOLD);
-        sheet.center(sheet.text("viewer", number), new Rectangle(x, y, MINI, 29),
-                new Font(Font.SERIF, Font.BOLD, 19));
-        pen.setColor(Ink.MUTED);
-        sheet.center(sheet.text("tip2"), new Rectangle(x, y + 29, MINI, 26),
-                new Font(Font.SANS_SERIF, Font.PLAIN, 13));
-        sheet.button(new Rectangle(x, y + 64, MINI, 44), sheet.text("home"),
-                position.inspection().startingCastle().isPresent() ? Style.NORMAL : Style.DISABLED, this::reset);
-        sheet.button(new Rectangle(x, y + 120, MINI, 48), sheet.text("menu"), Style.SELECTED, menu);
-    }
-
-    private void finances(Sheet sheet, int width) {
-        var g = sheet.pen();
-        var amounts = List.of(sheet.text("round") + " " + position.round(), "● " + gold, "▦ +" + forecast.taxes(),
-                "♞ −" + forecast.salaries(), "Σ " + String.format("%+d", forecast.balance()));
-        int x = width - 20;
-        g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 17));
-        for (int i = amounts.size() - 1; i >= 0; i--) {
-            String amount = amounts.get(i);
-            x -= g.getFontMetrics().stringWidth(amount);
-            g.setColor(Ink.IVORY);
-            for (int dx = -2; dx <= 2; dx++) {
-                for (int dy = -2; dy <= 2; dy++) {
-                    g.drawString(amount, x + dx, 31 + dy);
-                }
-            }
-            g.setColor(i == amounts.size() - 1 && forecast.shortfall(gold) ? Color.RED : Ink.NIGHT);
-            g.drawString(amount, x, 31);
-            x -= 20;
-        }
-    }
-
-    private void reset() {
-        camera.move(home);
-        selected = home;
     }
 
     @Override
     public void back() {
-        if (temporary == null) {
-            menu.run();
+        if (temporary == null && (playback.playing() || !orders.back())) {
+            if (state.observing()) {
+                finish.run();
+            } else {
+                menu.run();
+            }
         }
     }
 
     @Override
     public void key(int code) {
-        if (temporary != null) {
+        if (temporary != null || orders.modal()) {
             return;
         }
         switch (code) {
@@ -173,7 +233,7 @@ public final class MapPage implements Page {
             case KeyEvent.VK_DOWN -> camera.pan(0, 1);
             case KeyEvent.VK_LEFT -> camera.pan(-1, 0);
             case KeyEvent.VK_RIGHT -> camera.pan(1, 0);
-            case KeyEvent.VK_HOME -> reset();
+            case KeyEvent.VK_HOME -> home();
             default -> { }
         }
     }

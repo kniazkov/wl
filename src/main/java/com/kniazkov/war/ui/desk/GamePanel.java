@@ -82,6 +82,11 @@ public final class GamePanel extends JPanel {
         requestFocusInWindow();
     }
 
+    /** Забывает нажатия и кнопки предыдущей версии игрового поля. */
+    public void refresh() {
+        reset();
+    }
+
     private void reset() {
         zones = List.of();
         pressed = null;
@@ -181,8 +186,12 @@ public final class GamePanel extends JPanel {
             var target = pressed;
             pressed = null;
             mouse = location(event);
-            if (target != null && target.click() != null && target.area().contains(mouse)) {
-                target.click().run();
+            if (target != null && target.area().contains(mouse)) {
+                if (target.click() != null) {
+                    target.click().run();
+                } else if (target.tap() != null) {
+                    target.tap().accept(mouse);
+                }
             }
             repaint();
         }

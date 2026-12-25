@@ -71,7 +71,7 @@ public final class GameSession {
         if (!execution.result().changed()) {
             return Optional.of(execution.result());
         }
-        pending = current.next(execution.state());
+        pending = current.next(execution.state(), execution.events());
         return Optional.empty();
     }
 

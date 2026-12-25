@@ -2,6 +2,9 @@ package com.kniazkov.war.ui.map;
 
 import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.map.MapObject;
+import com.kniazkov.war.core.ruins.BonusReward;
+import com.kniazkov.war.core.ruins.GoldReward;
+import com.kniazkov.war.core.ruins.UnitsReward;
 import com.kniazkov.war.core.side.Owner;
 import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.core.unit.UnitType;
@@ -38,8 +41,20 @@ final class MapDetails {
         var castle = castle(cell);
         if (castle.isPresent()) {
             town(sheet, castle.orElseThrow(), area);
+            view.castle(cell).flatMap(town -> town.libraryEntry()).flatMap(entry -> entry.artifact())
+                    .ifPresent(item -> line(sheet, area, 32, sheet.text("bonus." + item)));
         } else {
             Ink.label(g, sheet.text("tip"), 24, area.y + 70, 15, Ink.MUTED);
+            if (view.ruins(cell).orElse(null) instanceof RuinsInspectionView.Known ruins) {
+                var entry = ruins.entry();
+                String prize = switch (entry.reward()) {
+                    case GoldReward gold -> sheet.text("treasury", gold.amount());
+                    case BonusReward bonus -> sheet.text("bonus." + bonus.bonus());
+                    case UnitsReward group -> sheet.text("unit." + group.type().code()) + " × " + group.count();
+                };
+                line(sheet, area, 16, sheet.text("guardName", sheet.text("unit." + entry.guard().code())));
+                line(sheet, area, 50, sheet.text("reward") + "    " + prize);
+            }
             view.ownStack(cell).ifPresent(stack -> line(sheet, area, 38,
                     units(sheet, stack.units().stream().map(unit -> unit.type()).toList())));
             view.stack(cell).ifPresent(stack -> line(sheet, area, 38, units(sheet, stack.types())));

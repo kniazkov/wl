@@ -74,6 +74,10 @@ public final class Pickups {
      * @throws IllegalStateException если нет такого предложения или рыцарей несколько
      */
     public GameState takeAll(Side side, Cell expected) {
+        return collect(side, expected).state();
+    }
+
+    CommandExecution collect(Side side, Cell expected) {
         game.require(TurnPhase.PICKUP, side);
         var remaining = snapshot.pendingPickups().withoutFirst(side, expected);
         var current = view(side).orElseThrow();
@@ -129,18 +133,23 @@ public final class Pickups {
      * @throws IllegalStateException если сторона, этап или место уже изменились
      */
     public GameState close(Side side, Cell expected) {
+        return leave(side, expected).state();
+    }
+
+    CommandExecution leave(Side side, Cell expected) {
         game.require(TurnPhase.PICKUP, side);
         return resume(side, game.world(), snapshot.pendingPickups().withoutFirst(side, expected));
     }
 
-    private GameState resume(Side side, WorldState world, PendingPickups remaining) {
+    private CommandExecution resume(Side side, WorldState world, PendingPickups remaining) {
         TurnState next = TurnState.forSide(game.turn().round(), TurnPhase.ORDERS, side);
         var resumed = game.transition(world, next, RoundMessages.EMPTY, snapshot.random(),
                 snapshot.recruitment(), remaining);
         var queue = snapshot.pendingPickups().resume();
         if (queue.isEmpty() || !resumed.turn().canIssueOrders(side)) {
-            return resumed;
+            return CommandExecution.applied(resumed);
         }
-        return Movement.run(resumed, side, queue, false);
+        var result = Movement.run(resumed, side, queue, false);
+        return CommandExecution.applied(result.state()).withEvents(result.events());
     }
 }

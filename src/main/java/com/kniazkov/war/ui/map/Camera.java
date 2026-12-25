@@ -1,6 +1,8 @@
 package com.kniazkov.war.ui.map;
 
 import com.kniazkov.war.core.map.Cell;
+import com.kniazkov.war.core.view.PlayerPosition;
+import com.kniazkov.war.core.view.RecruitmentView;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.util.Optional;
@@ -11,6 +13,7 @@ final class Camera {
     static final int MINI = 256;
     private final int size;
     private Cell center;
+    private Cell returnTo;
     private int width;
     private int height;
 
@@ -48,6 +51,30 @@ final class Camera {
     private int offset(int location, int length) {
         int extra = length - size * TILE;
         return extra > 0 ? extra / 2 : Math.clamp(length / 2 - location * TILE - TILE / 2, extra, 0);
+    }
+
+    void transition(PlayerPosition previous, PlayerPosition next) {
+        var home = next.inspection().startingCastle();
+        if (previous.round() != next.round() || !previous.inspection().startingCastle().equals(home)) {
+            returnTo = home.orElse(null);
+        }
+        if (next.pendingDecision().orElse(null) instanceof RecruitmentView.Arrivals hired) {
+            returnTo = hired.castle();
+        }
+        if (next.canIssueOrders()) {
+            if (returnTo != null) {
+                move(returnTo);
+                returnTo = null;
+            } else if (!previous.canIssueOrders() && previous.pendingDecision().isEmpty()) {
+                home.ifPresent(this::move);
+            }
+        }
+    }
+
+    int beside(Cell site, int panelHeight) {
+        int y = top() + site.y() * TILE;
+        int above = y - panelHeight - 14;
+        return above >= 48 ? above : y + TILE * 2 + 14;
     }
 
     int height() {

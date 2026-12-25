@@ -5,10 +5,12 @@ import com.kniazkov.war.engine.movement.Board;
 import com.kniazkov.war.engine.movement.Detachment;
 import com.kniazkov.war.engine.state.WorldState;
 import com.kniazkov.war.rules.movement.TravelParty;
+import java.util.ArrayList;
 import java.util.List;
 
 /** Исполняет только доступную сейчас часть рассчитанного пути, до встречи с мешком или особой целью. */
 final class Journey {
+    private final List<Cell> steps = new ArrayList<>();
     private final WorldState start;
     private final Detachment group;
     private final TravelParty party;
@@ -22,8 +24,8 @@ final class Journey {
     WorldState walk(List<Cell> path, boolean approach) {
         var points = party.initial();
         var world = start;
-        int steps = approach ? path.size() - 1 : path.size();
-        for (int i = 0; i < steps; i++) {
+        int limit = approach ? path.size() - 1 : path.size();
+        for (int i = 0; i < limit; i++) {
             boolean last = i == path.size() - 1;
             var target = path.get(i);
             var step = party.step(world.map(), target, points);
@@ -40,11 +42,16 @@ final class Journey {
             points = step.orElseThrow().remaining();
             world = world.troops().recordStep(group.side(), group.units().getFirst().id());
             world = spend(world, points);
+            steps.add(target);
             if (world.bags().visibleTo(group.side(), target).isPresent()) {
                 break;
             }
         }
         return world;
+    }
+
+    List<Cell> steps() {
+        return List.copyOf(steps);
     }
 
     private WorldState spend(WorldState world, List<Integer> points) {

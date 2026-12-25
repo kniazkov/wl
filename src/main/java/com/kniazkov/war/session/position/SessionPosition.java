@@ -1,5 +1,6 @@
 package com.kniazkov.war.session.position;
 
+import com.kniazkov.war.core.event.MoveEvent;
 import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.core.view.PlayerPosition;
 import com.kniazkov.war.core.view.PositionKey;
@@ -7,6 +8,7 @@ import com.kniazkov.war.engine.turn.GameState;
 import com.kniazkov.war.engine.visibility.DecisionVisibility;
 import com.kniazkov.war.engine.visibility.PositionInspection;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -16,6 +18,7 @@ import java.util.UUID;
  */
 public final class SessionPosition {
     private final GameState game;
+    private final List<MoveEvent> events;
     private final UUID session;
     private final long revision;
     private final EnumMap<Side, PlayerPosition> players;
@@ -26,10 +29,11 @@ public final class SessionPosition {
      * @throws NullPointerException если партия отсутствует
      */
     public SessionPosition(GameState game) {
-        this(game, UUID.randomUUID(), 0);
+        this(game, UUID.randomUUID(), 0, List.of());
     }
 
-    private SessionPosition(GameState game, UUID session, long revision) {
+    private SessionPosition(GameState game, UUID session, long revision, List<MoveEvent> events) {
+        this.events = List.copyOf(events);
         this.game = Objects.requireNonNull(game, "game");
         this.session = session;
         this.revision = revision;
@@ -86,6 +90,21 @@ public final class SessionPosition {
      * @throws NullPointerException если новое состояние отсутствует
      */
     public SessionPosition next(GameState updated) {
-        return updated == game ? this : new SessionPosition(updated, session, Math.incrementExact(revision));
+        return next(updated, List.of());
+    }
+
+    /**
+     * Прикрепляет к новой версии события только последней команды.
+     * @param updated результат исполнения
+     * @param moves события для карты без влияния на автосохранение
+     * @return версия, которую ещё предстоит записать
+     */
+    public SessionPosition next(GameState updated, List<MoveEvent> moves) {
+        return updated == game ? this : new SessionPosition(updated, session, Math.incrementExact(revision), moves);
+    }
+
+    /** {@return события перехода, при открытии сохранения список всегда пуст} */
+    public List<MoveEvent> events() {
+        return events;
     }
 }

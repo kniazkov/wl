@@ -81,13 +81,11 @@ public enum FieldOrders {
         var start = game.transition(assigned, game.turn(), RoundMessages.EMPTY);
         long number = assigned.snapshot().orders().lastSequence(side);
         var order = assigned.snapshot().orders().number(side, number).orElseThrow();
-        var result = Movement.start(start, side, order, near);
-        return CommandExecution.applied(result);
+        return Movement.start(start, side, order, near);
     }
 
     private CommandExecution follow(GameState game, Side side, MoveOrder order) {
-        var next = Movement.run(game, side, List.of(order.sequence()), order.goal().awaiting());
-        return CommandExecution.changed(game, next);
+        return Movement.run(game, side, List.of(order.sequence()), order.goal().awaiting());
     }
 
     private CommandExecution go(GameState game, Side side) {
@@ -96,6 +94,6 @@ public enum FieldOrders {
             return follow(game, side, focus.orElseThrow());
         }
         var queue = new MoveQueue(game.world(), side);
-        return CommandExecution.changed(game, Movement.run(game, side, queue.sequences(), false));
+        return Movement.run(game, side, queue.sequences(), false);
     }
 }

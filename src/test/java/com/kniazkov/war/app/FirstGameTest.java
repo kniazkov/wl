@@ -14,6 +14,7 @@ import com.kniazkov.war.session.queue.SaveFailure;
 import com.kniazkov.war.ui.desk.GamePanel;
 import com.kniazkov.war.ui.desk.Preferences;
 import com.kniazkov.war.ui.desk.Words;
+import com.kniazkov.war.ui.map.MapPage;
 import java.awt.EventQueue;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
@@ -46,7 +47,12 @@ final class FirstGameTest {
             var games = profile.games();
             long number = games.create(example());
             assertEquals(1, games.list().getFirst().details().orElseThrow().sequence());
-            var page = MapLoader.open(games, number, SaveFailure::exit, () -> { });
+            MapPage page;
+            try (var loader = new MapLoader()) {
+                var opened = loader.open(games, number, SaveFailure::exit).current();
+                page = new MapPage(number, MapLoader.state(opened), request -> { },
+                        () -> { }, () -> { }, () -> { });
+            }
             var position = Files.readAllBytes(root.resolve("games/1.wl"));
             var geography = Files.readAllBytes(root.resolve("games/1.map"));
             try (var queue = games.open(number, SaveFailure::exit)) {
@@ -65,7 +71,9 @@ final class FirstGameTest {
                     g.dispose();
                 }
             });
-            MapLoader.open(games, number, SaveFailure::exit, () -> { });
+            try (var loader = new MapLoader()) {
+                loader.open(games, number, SaveFailure::exit);
+            }
             assertArrayEquals(position, Files.readAllBytes(root.resolve("games/1.wl")));
             assertArrayEquals(geography, Files.readAllBytes(root.resolve("games/1.map")));
         }
