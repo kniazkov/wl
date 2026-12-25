@@ -100,7 +100,7 @@ final class SpectatorTest {
             var games = new SavedGames(files, "test", Clock.systemUTC());
             long number = games.create(blue);
             var map = files.readMap(number, 100000);
-            assertEquals(4, ByteBuffer.wrap(files.readPosition(number, 100000)).getInt(4));
+            assertEquals(5, ByteBuffer.wrap(files.readPosition(number, 100000)).getInt(4));
             var details = games.list().getFirst().details().orElseThrow();
             assertTrue(details.human().isEmpty());
             assertEquals(SaveEntry.Stage.OBSERVING, details.stage());

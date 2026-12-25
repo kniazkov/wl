@@ -60,6 +60,7 @@ record RoundCodec(MapData data) {
             out.writeInt(reward.joined());
         });
         writeHistory(out, game);
+        HabitCodec.write(out, game.habits());
     }
 
     private static void writeHistory(SaveOutput out, GameSnapshot game) throws IOException {
@@ -98,7 +99,9 @@ record RoundCodec(MapData data) {
                 in.map(data.castles().size(), in::cell, () -> new Siege(in.readInt(), in.readInt(), in.readInt()))));
         var marches = format < 3 ? MarchHistory.EMPTY : new MarchHistory(in.sides(() ->
                 in.map(SaveInput.UNITS, in::readLong, () -> readStage(in))));
-        return new GameSnapshot(world, turn, human, messages, random, recruitment, pickups, castle, fronts, marches);
+        var habits = HabitCodec.read(in, format);
+        return new GameSnapshot(world, turn, human, messages, random, recruitment, pickups, castle, fronts, marches,
+                habits);
     }
 
     private static void writeStage(SaveOutput out, MarchStage stage) throws IOException {

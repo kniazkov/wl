@@ -19,6 +19,9 @@ import com.kniazkov.war.core.setup.map.WorldMapBuilder;
 import com.kniazkov.war.core.setup.ruins.RuinsSpec;
 import com.kniazkov.war.core.side.Owner;
 import com.kniazkov.war.core.side.Side;
+import com.kniazkov.war.core.view.habit.HabitAction;
+import com.kniazkov.war.core.view.habit.HabitContext;
+import com.kniazkov.war.core.view.habit.Observation;
 import com.kniazkov.war.core.turn.TurnPhase;
 import com.kniazkov.war.engine.state.WorldState;
 import com.kniazkov.war.engine.state.castle.CastleState;
@@ -201,6 +204,9 @@ final class ArchiveWorldTest {
         var continued = Orders.apply(loaded, BonusCommand.Answer.TAKE_ALL);
         assertEquals(Orders.apply(waiting, BonusCommand.Answer.TAKE_ALL).snapshot(), continued.snapshot());
         assertEquals(target, continued.world().troops().location(red.id()).orElseThrow());
+        var march = new Observation(Side.RED, HabitAction.MARCH, HabitContext.TRAVEL, 1);
+        assertEquals(1, waiting.snapshot().habits().of(Side.BLUE).get(march));
+        assertEquals(1, continued.snapshot().habits().of(Side.BLUE).get(march));
     }
 
     @Test

@@ -23,7 +23,7 @@ final class Encounter {
             var draw = random.forCombat(new Exploration(group, target)::resolve);
             var outcome = draw.value();
             events.add(outcome.fight());
-            var before = advance(game, draw.random());
+            var before = ObservedDecisions.encounter(advance(game, draw.random()), group, target);
             if (outcome.reward().isPresent() && game.snapshot().isHuman(group.side())) {
                 var turn = TurnState.forSide(game.turn().round(), TurnPhase.RUINS_REWARD, group.side());
                 var messages = new RoundMessages(List.of(), List.of(), Optional.empty(), outcome.reward());
@@ -34,11 +34,12 @@ final class Encounter {
             return before.pickups().afterEvent(group.side(), outcome.world(), List.of(target));
         }
         var draw = random.forCombat(new Battle(group, target)::resolve);
-        var before = advance(game, draw.random());
+        var before = ObservedDecisions.encounter(advance(game, draw.random()), group, target);
         var fight = draw.value().fight();
         fight.ifPresent(events::add);
         if (group.board().castle(target) && fight.isPresent()) {
-            before = before.withFronts(game.snapshot().fronts().fought(fight.orElseThrow(), game.turn().round()));
+            before = before.withHistory(game.snapshot().fronts().fought(fight.orElseThrow(), game.turn().round()),
+                    before.snapshot().habits());
         }
         var world = draw.value().world();
         var sites = new ArrayList<Cell>();

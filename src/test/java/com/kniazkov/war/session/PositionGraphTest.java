@@ -193,7 +193,7 @@ final class PositionGraphTest {
         var stage = new MarchStage(1, 2, List.of(new MarchStage.Leg(FIELD, ENEMY)));
         var marches = new HashMap<>(Map.of(2L, stage));
         var input = new PlayerPosition(player.key(), player.inspection(), player.turn(),
-                Optional.empty(), sieges, marches);
+                Optional.empty(), sieges, marches, Map.of());
         var graph = PositionGraphPass.INSTANCE.analyze(input);
         sieges.clear();
         marches.clear();
