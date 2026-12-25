@@ -1,10 +1,8 @@
 package com.kniazkov.war.ai.distance;
 
+import com.kniazkov.war.ai.distance.TacticalSites.Site;
 import com.kniazkov.war.core.map.Cell;
-import com.kniazkov.war.core.map.MapObject;
-import com.kniazkov.war.core.side.Owner;
 import com.kniazkov.war.core.side.Side;
-import com.kniazkov.war.core.stack.UnitStack;
 import com.kniazkov.war.core.view.Inspection;
 import com.kniazkov.war.rules.movement.MovementProfile;
 import java.util.ArrayList;
@@ -18,35 +16,17 @@ import java.util.PriorityQueue;
 public final class TacticalRoutes {
     private static final int CASTLES = 8;
     private final MovementGraph graph;
-    private final Site[] sites;
-    private final boolean[] guarded;
-    private final Cell[] visits;
+    private final TacticalSites sites;
 
     TacticalRoutes(MovementGraph graph, Inspection view) {
         this.graph = graph;
-        sites = new Site[graph.area()];
-        guarded = new boolean[graph.area()];
-        visits = new Cell[graph.area()];
-        for (var type : List.of(MapObject.Type.TEMPLE, MapObject.Type.LIBRARY)) {
-            for (var object : view.map().objects(type)) {
-                visits[graph.vertex(object.origin())] = object.origin();
-            }
-        }
-        for (var castle : view.map().objects(MapObject.Type.CASTLE)) {
-            var cell = castle.origin();
-            sites[graph.vertex(cell)] = new Site(cell, view.ownerAt(cell).orElseThrow(), UnitStack.CASTLE_LIMIT, true);
-        }
-        for (var marker : view.stackMarkers()) {
-            var cell = marker.origin();
-            int capacity = marker.garrison() ? UnitStack.CASTLE_LIMIT : UnitStack.FIELD_LIMIT;
-            sites[graph.vertex(cell)] = new Site(cell, marker.owner(), capacity - marker.size(), marker.garrison());
-        }
-        view.guardedRuinsCells().forEach(cell -> guarded[graph.vertex(cell)] = true);
+        sites = new TacticalSites(graph, view);
     }
 
     /**
      * Находит цели в пределах хода и, при необходимости, ближайшие замки для дальнейшего похода.
      * Враг и охраняемые руины закрывают проход. Атака оплачивается с соседней клетки.
+     * Для соперника также отмечаем возможный удар по месту подбора мешка на этом ходу.
      * @param origin исходная клетка
      * @param side владелец движущегося отряда
      * @param profile способ движения
@@ -110,9 +90,6 @@ public final class TacticalRoutes {
     public record Arrival(Cell cell, int points) {
     }
 
-    private record Site(Cell cell, Owner owner, int free, boolean castle) {
-    }
-
     private record Step(int vertex, int distance) {
     }
 
@@ -173,14 +150,14 @@ public final class TacticalRoutes {
             if (cost[vertex] <= distance) {
                 return;
             }
-            if (guarded[vertex]) {
+            if (sites.guarded(vertex)) {
                 if (campaign) {
                     cost[vertex] = distance + 2;
                     goals.add(new Arrival(graph.coordinates(vertex), cost[vertex]));
                 }
                 return;
             }
-            var site = sites[vertex];
+            var site = sites.at(vertex);
             if (site != null && site.owner() != side) {
                 attack(vertex, advance(distance, 2), site);
                 return;
@@ -211,11 +188,18 @@ public final class TacticalRoutes {
             }
             cost[vertex] = next;
             queue.add(new Step(vertex, next));
-            if (campaign && visits[vertex] != null) {
-                goals.add(new Arrival(visits[vertex], next));
+            if (campaign && sites.visit(vertex) != null) {
+                goals.add(new Arrival(sites.visit(vertex), next));
+            } else if (threatensBag(vertex, distance)) {
+                // Проверяем удар по прибывшему рыцарю. Путь мимо свободного мешка остаётся открытым.
+                goals.add(new Arrival(sites.visit(vertex), distance + 2));
             } else if (!nearest && site != null && next <= points) {
                 goals.add(new Arrival(site.cell(), next));
             }
+        }
+
+        private boolean threatensBag(int vertex, int distance) {
+            return pace == 0 && !campaign && distance + 2 <= points && sites.exposed(vertex, side);
         }
 
         private void recordCastle(Site site, int price) {

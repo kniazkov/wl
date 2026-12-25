@@ -6,6 +6,7 @@ import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.map.MapObject;
 import com.kniazkov.war.core.side.Owner;
 import com.kniazkov.war.core.unit.Unit;
+import com.kniazkov.war.core.view.BagInspectionView;
 import com.kniazkov.war.core.view.RuinsInspectionView;
 import java.util.List;
 import java.util.Optional;
@@ -36,7 +37,23 @@ final class Visits {
             case LIBRARY -> library(group, route);
             case RUINS -> ruins(group, route);
             case CASTLE -> Optional.empty();
-        });
+        }).or(() -> bag(group, route));
+    }
+
+    private Optional<Proposal> bag(Company group, Arrival route) {
+        var site = route.cell();
+        if (route.points() > group.points() || reserved.contains(site)
+                || group.order().isPresent() && !group.follows(site)
+                || position.view.bag(site) != BagInspectionView.HIDDEN
+                || position.view.guardedRuinsCells().contains(site)
+                || group.units().stream().noneMatch(unit -> unit.type().canCarryBonuses())
+                || !defense.canCollect(group, site)) {
+            return Optional.empty();
+        }
+        // До прибытия виден только значок. Берём нижнюю оценку для одного самого дешёвого бонуса.
+        double gain = RuinsForecast.bonus(Bonus.COMMAND_1).spoils();
+        double cost = route.points() / (double) group.points();
+        return Optional.of(plan(group, route, gain / (1 + cost), 1));
     }
 
     private Optional<Proposal> temple(Company group, Arrival route) {

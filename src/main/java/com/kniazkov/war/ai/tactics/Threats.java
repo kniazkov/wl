@@ -4,6 +4,7 @@ import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.core.unit.UnitCatalog;
 import com.kniazkov.war.core.unit.UnitType;
+import com.kniazkov.war.core.view.BagInspectionView;
 import com.kniazkov.war.rules.combat.BattleLine;
 import com.kniazkov.war.rules.movement.MovementProfile;
 import java.util.ArrayList;
@@ -54,7 +55,7 @@ final class Threats {
                 ? routes.twoTurns(enemy.cell(), owner, profile, units.size(), points)
                 : routes.find(enemy.cell(), owner, profile, units.size(), points, false);
         for (var arrival : reachable) {
-            if (position.town(arrival.cell()) != null) {
+            if (position.town(arrival.cell()) != null || threatensBag(arrival.cell())) {
                 int moves = arrival.points() <= points ? 1 : 2;
                 var strike = new Strike(enemy.cell(), owner, moves, BattleLine.visible(units, 0),
                         units.stream().mapToInt(UnitType::strength).sum());
@@ -64,6 +65,10 @@ final class Threats {
                 reserves.computeIfAbsent(arrival.cell(), key -> new ArrayList<>()).add(support);
             }
         }
+    }
+
+    private boolean threatensBag(Cell cell) {
+        return !forecast && position.target(cell) == null && position.view.bag(cell) != BagInspectionView.ABSENT;
     }
 
     private boolean canReturn(Objective enemy, Cell town) {

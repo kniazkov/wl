@@ -1,11 +1,11 @@
 package com.kniazkov.war.ai.turn;
 
 import com.kniazkov.war.ai.distance.DistanceAtlas;
+import com.kniazkov.war.ai.knights.KnightExchange;
 import com.kniazkov.war.ai.pass.PassRequest;
 import com.kniazkov.war.ai.tactics.Fleet;
 import com.kniazkov.war.ai.tactics.Mobilization;
 import com.kniazkov.war.ai.tactics.Tactics;
-import com.kniazkov.war.core.command.BonusCommand;
 import com.kniazkov.war.core.command.CastleCommand;
 import com.kniazkov.war.core.command.Command;
 import com.kniazkov.war.core.command.EndTurn;
@@ -29,6 +29,7 @@ import java.util.Set;
 public final class ComputerTurn {
     private final DistanceAtlas atlas;
     private final Fleet fleet;
+    private final KnightExchange exchange = new KnightExchange();
     private final Set<Command> requests = new HashSet<>();
     private final Set<Cell> managed = new HashSet<>();
     private final ArrayDeque<Command> changes = new ArrayDeque<>();
@@ -54,14 +55,14 @@ public final class ComputerTurn {
         if (position.canIssueOrders()) {
             var view = position.inspection();
             survivors(view);
-            return confirm(position).or(() -> production(view)).or(() -> fleet.next(view, moved))
+            return exchange.next(view).or(() -> confirm(position))
+                    .or(() -> production(view)).or(() -> fleet.next(view, moved))
                     .or(() -> travel(view))
                     .or(() -> move(position)).orElse(EndTurn.INSTANCE);
         }
         return switch (position.pendingDecision().orElseThrow()) {
             case CastleProductionView ignored -> CastleCommand.Close.INSTANCE;
-            case PickupView pickup -> pickup.knights().size() == 1
-                    ? BonusCommand.Answer.TAKE_ALL : BonusCommand.Answer.CLOSE;
+            case PickupView pickup -> exchange.answer(position.inspection(), pickup);
             case RecruitmentView.Offer ignored -> RecruitmentCommand.ACCEPT;
             default -> throw new IllegalStateException("Нет команды для этого этапа");
         };
