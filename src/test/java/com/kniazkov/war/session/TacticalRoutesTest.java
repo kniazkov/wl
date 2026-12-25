@@ -18,6 +18,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 import static com.kniazkov.war.session.Orders.ENEMY;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -50,9 +51,21 @@ final class TacticalRoutesTest {
     }
 
     @Test
+    void thirdMarchAlsoLosesTheLastPointIfTheAssaultNeedsTwo() {
+        var path = routes(corridor());
+        var start = new Cell(10, 28);
+        assertTrue(path.firstCastle(start, Side.RED, MovementProfile.LAND, 6, 3).isEmpty());
+        var target = path.firstCastle(start, Side.RED, MovementProfile.LAND, 6, 4).orElseThrow();
+        assertEquals(new Arrival(ENEMY, 20), target);
+    }
+
+    @Test
     void cannotMarchThroughEnemyEvenWhenLookingSeveralRoundsAhead() {
         var ambush = corridor().troops().add(Orders.TYPES.archer(), Side.BLUE, PASS);
         var routes = routes(ambush.state());
+        assertTrue(routes.firstCastle(START, Side.RED, MovementProfile.LAND, 20, 10).isEmpty());
+        var flight = routes.firstCastle(START, Side.RED, MovementProfile.FLIGHT, 20, 10);
+        assertEquals(ENEMY, flight.orElseThrow().cell());
         var land = routes.find(START, Side.RED, MovementProfile.LAND, 1, 20, true);
         assertTrue(land.contains(new Arrival(PASS, 12)));
         assertFalse(land.stream().anyMatch(a -> a.cell().equals(ENEMY)));
