@@ -43,7 +43,8 @@ public final class SessionPosition {
             var key = new PositionKey(session, revision, side);
             var inspection = new PositionInspection(game.world(), side);
             var decision = DecisionVisibility.INSTANCE.forPlayer(game, side);
-            players.put(side, new PlayerPosition(key, inspection, turn.round(), turn.canIssueOrders(side), decision));
+            players.put(side, new PlayerPosition(key, inspection, turn.round(), turn.canIssueOrders(side),
+                    decision, game.snapshot().fronts().of(side)));
         }
     }
 

@@ -10,6 +10,7 @@ import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.unit.UnitId;
 import com.kniazkov.war.core.view.Inspection;
 import com.kniazkov.war.core.view.OrderView;
+import com.kniazkov.war.core.view.PlayerPosition;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -23,6 +24,7 @@ import java.util.Set;
 public final class Tactics implements Pass<Inspection, Optional<Tactics.Action>> {
     private final DistanceAtlas atlas;
     private final Set<UnitId> used;
+    private final Campaign campaign;
 
     /**
      * Готовит независимый расчёт для одной позиции.
@@ -30,8 +32,23 @@ public final class Tactics implements Pass<Inspection, Optional<Tactics.Action>>
      * @param used уже получившие приказ в этом ходу
      */
     public Tactics(DistanceAtlas atlas, Set<UnitId> used) {
+        this(atlas, used, Campaign.EMPTY);
+    }
+
+    /**
+     * Учитывает историю противостояний и срок ближайшей нехватки золота.
+     * @param atlas география партии
+     * @param used уже занятые воины
+     * @param player позиция текущей стороны
+     */
+    public Tactics(DistanceAtlas atlas, Set<UnitId> used, PlayerPosition player) {
+        this(atlas, used, Campaign.of(player));
+    }
+
+    private Tactics(DistanceAtlas atlas, Set<UnitId> used, Campaign campaign) {
         this.atlas = atlas;
         this.used = Set.copyOf(used);
+        this.campaign = campaign;
     }
 
     @Override
@@ -43,6 +60,7 @@ public final class Tactics implements Pass<Inspection, Optional<Tactics.Action>>
         for (var group : companies.available()) {
             choices.offer(group);
         }
+        choices.committed(companies);
         return choices.best().map(proposal -> action(position, proposal)).or(() -> cancel(view));
     }
 
@@ -127,12 +145,13 @@ public final class Tactics implements Pass<Inspection, Optional<Tactics.Action>>
         }
     }
 
-    private static final class Options {
+    private final class Options {
         private final Position position;
         private final Defense defense;
         private final Set<Cell> reserved;
         private final Visits visits;
         private final Map<Cell, Assault> assaults = new LinkedHashMap<>();
+        private final Map<Cell, Muster> musters = new LinkedHashMap<>();
         private final List<Proposal> plans = new ArrayList<>();
         private final List<Proposal> meetings = new ArrayList<>();
 
@@ -153,7 +172,32 @@ public final class Tactics implements Pass<Inspection, Optional<Tactics.Action>>
                     friendly(group, route);
                 } else if (position.view.map().hasGround(cell)) {
                     var attack = assaults.computeIfAbsent(cell, key -> new Assault(target, defense, reserved));
-                    plans.add(attack.consider(group, route.points()));
+                    var plan = attack.consider(group, route.points());
+                    plans.add(plan);
+                    if (campaign.active(cell)) {
+                        musters.computeIfAbsent(cell, key -> new Muster(position, target, campaign))
+                                .consider(plan, routes);
+                    }
+                }
+            }
+        }
+
+        void committed(Companies companies) {
+            if (musters.isEmpty()) {
+                return;
+            }
+            for (var entry : position.view.ownOrders()) {
+                var cell = entry.order().destination();
+                if (musters.containsKey(cell) && !Collections.disjoint(used, entry.order().members())) {
+                    var march = Company.of(entry.origin(), companies.assigned(entry), Optional.of(entry.order()));
+                    if (companies.canDepart(march)) {
+                        var routes = position.routes.find(entry.origin(), position.view.observer(), march.profile(),
+                                march.units().size(), march.points(), true);
+                        var probe = new Assault(position.target(cell), defense, Set.of());
+                        routes.stream().filter(route -> route.cell().equals(cell)).findFirst()
+                                .map(route -> probe.consider(march, route.points()))
+                                .ifPresent(musters.get(cell)::committed);
+                    }
                 }
             }
         }
@@ -176,7 +220,14 @@ public final class Tactics implements Pass<Inspection, Optional<Tactics.Action>>
         }
 
         Optional<Proposal> best() {
-            assaults.values().forEach(attack -> attack.series(Optional.empty()).ifPresent(plans::add));
+            for (var entry : assaults.entrySet()) {
+                var series = entry.getValue().series(Optional.empty()).filter(Proposal::profitable);
+                if (series.isPresent()) {
+                    plans.add(series.orElseThrow());
+                } else if (musters.containsKey(entry.getKey())) {
+                    musters.get(entry.getKey()).prepare().ifPresent(plans::add);
+                }
+            }
             return plans.stream().filter(Proposal::profitable).min(Proposal.ORDER)
                     .or(() -> meetings.stream().min(Proposal.ORDER));
         }

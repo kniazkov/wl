@@ -70,14 +70,14 @@ public final class SavedGames {
     public synchronized CommandQueue open(long number, Consumer<SaveFailure> failure) throws IOException {
         Objects.requireNonNull(failure, "failure");
         byte[] position = files.readPosition(number, BinaryFile.POSITION.limit());
-        return BinaryFile.POSITION.decode(number, position, (in, rules, application) -> {
+        return BinaryFile.POSITION.decode(number, position, (in, rules, application, format) -> {
             var header = PositionHeader.read(in);
             if (header.turn().phase() == TurnPhase.CLOSED) {
                 throw new IOException("Партия завершена");
             }
             byte[] map = files.readMap(number, BinaryFile.MAP.limit());
             var codec = PositionCodec.load(number, map, rules, header);
-            var game = codec.restore(in, header);
+            var game = codec.restore(in, header, format);
             var writer = new Writer(codec, header.sequence());
             var queue = new CommandQueue(game, writer, failure);
             owners.put(number, writer.token);
@@ -106,7 +106,7 @@ public final class SavedGames {
     private Optional<SaveEntry> entry(long number) {
         try {
             byte[] position = files.readPosition(number, BinaryFile.POSITION.limit());
-            return BinaryFile.POSITION.decode(number, position, (in, rules, application) -> {
+            return BinaryFile.POSITION.decode(number, position, (in, rules, application, format) -> {
                 var header = PositionHeader.read(in);
                 if (header.turn().phase() == TurnPhase.CLOSED) {
                     return Optional.empty();

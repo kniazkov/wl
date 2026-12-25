@@ -107,7 +107,8 @@ public final class ComputerTurn {
         var request = new PassRequest<>(position.key(), position.inspection());
         var busy = new HashSet<>(moved);
         busy.addAll(fleet.reserved());
-        return request.run(new Tactics(atlas, busy)).valueFor(position.key()).orElseThrow().map(this::issue);
+        var tactics = new Tactics(atlas, busy, position);
+        return request.run(tactics).valueFor(position.key()).orElseThrow().map(this::issue);
     }
 
     private Command issue(Tactics.Action action) {

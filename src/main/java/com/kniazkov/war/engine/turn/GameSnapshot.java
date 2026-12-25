@@ -22,11 +22,12 @@ import java.util.Optional;
  * @param random состояния игровых генераторов после завершённых действий
  * @param recruitment сроки и отложенные предложения действующих сторон
  * @param pendingPickups места подбора в порядке ожидания для каждой стороны
+ * @param fronts история противостояний по наблюдениям каждой стороны
  * @param pendingCastle верхняя левая клетка захваченного замка до закрытия окна управления
  */
 public record GameSnapshot(WorldSnapshot world, TurnState turn, Side human, RoundMessages messages,
                            GameRandom random, Map<Side, RecruitmentState> recruitment,
-                           PendingPickups pendingPickups, Optional<Cell> pendingCastle) {
+                           PendingPickups pendingPickups, Optional<Cell> pendingCastle, FrontHistory fronts) {
     /**
      * Создаёт позицию без ожидающих предложений подбора.
      * @param world позиция после всех завершённых действий
@@ -38,7 +39,8 @@ public record GameSnapshot(WorldSnapshot world, TurnState turn, Side human, Roun
      */
     public GameSnapshot(WorldSnapshot world, TurnState turn, Side human, RoundMessages messages,
                         GameRandom random, Map<Side, RecruitmentState> recruitment) {
-        this(world, turn, human, messages, random, recruitment, PendingPickups.EMPTY, Optional.empty());
+        this(world, turn, human, messages, random, recruitment, PendingPickups.EMPTY,
+                Optional.empty(), FrontHistory.EMPTY);
     }
 
     /**
@@ -56,6 +58,7 @@ public record GameSnapshot(WorldSnapshot world, TurnState turn, Side human, Roun
         recruitment = Map.copyOf(recruitment);
         new TurnOrder(world, human).validate(turn);
         messages.validate(turn, human);
+        fronts.validate(world.deployment(), turn);
         pendingPickups.validate(turn, world.deployment().castleOwners());
         validateCastle(world, turn, human, pendingCastle);
         if (turn.phase().terminal()) {
@@ -65,6 +68,11 @@ public record GameSnapshot(WorldSnapshot world, TurnState turn, Side human, Roun
         } else {
             validateRecruitment(world, turn, messages, recruitment);
         }
+    }
+
+    GameSnapshot withFronts(FrontHistory history) {
+        return new GameSnapshot(world, turn, human, messages, random, recruitment, pendingPickups, pendingCastle,
+                history);
     }
 
     private static void validateCastle(WorldSnapshot world, TurnState turn, Side human, Optional<Cell> castle) {

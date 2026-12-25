@@ -10,14 +10,15 @@ import java.util.zip.CheckedOutputStream;
 
 /** Заголовок и проверка целостности. Файлы имеют разные сигнатуры и пределы размера. */
 enum BinaryFile {
-    MAP(0x574C4D50, 8 * 1024 * 1024),
-    POSITION(0x574C5053, 64 * 1024 * 1024);
+    MAP(0x574C4D50, 1, 8 * 1024 * 1024),
+    POSITION(0x574C5053, 2, 64 * 1024 * 1024);
 
-    private static final int FORMAT = 1;
+    private final int latest;
     private final int magic;
     private final int limit;
 
-    BinaryFile(int magic, int limit) {
+    BinaryFile(int magic, int latest, int limit) {
+        this.latest = latest;
         this.magic = magic;
         this.limit = limit;
     }
@@ -32,7 +33,7 @@ enum BinaryFile {
         var checksum = new CRC32C();
         try (var out = new SaveOutput(new CheckedOutputStream(bytes, checksum))) {
             out.writeInt(magic);
-            out.writeInt(FORMAT);
+            out.writeInt(latest);
             out.writeInt(rules.version());
             out.writeLong(number);
             out.writeUTF(version);
@@ -57,14 +58,14 @@ enum BinaryFile {
                 throw new IOException("Файл другой партии");
             }
             String version = in.readUTF();
-            return reader.read(in, supportedRules(version, format, rules), version);
+            return reader.read(in, supportedRules(version, format, rules), version, format);
         } catch (RuntimeException invalid) {
             throw new IOException("Некорректное содержимое файла " + name(), invalid);
         }
     }
 
-    private static GameRules supportedRules(String version, int format, int rules) throws UnsupportedSaveException {
-        if (format != FORMAT) {
+    private GameRules supportedRules(String version, int format, int rules) throws UnsupportedSaveException {
+        if (format < 1 || format > latest) {
             throw new UnsupportedSaveException(version, format, rules);
         }
         try {
@@ -94,6 +95,6 @@ enum BinaryFile {
     /** Разбор тела после проверки номера, версии и контрольной суммы. */
     @FunctionalInterface
     interface Body<T> {
-        T read(SaveInput in, GameRules rules, String version) throws IOException;
+        T read(SaveInput in, GameRules rules, String version, int format) throws IOException;
     }
 }

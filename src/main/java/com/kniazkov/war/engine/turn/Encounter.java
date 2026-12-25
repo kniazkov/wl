@@ -35,7 +35,11 @@ final class Encounter {
         }
         var draw = random.forCombat(new Battle(group, target)::resolve);
         var before = advance(game, draw.random());
-        draw.value().fight().ifPresent(events::add);
+        var fight = draw.value().fight();
+        fight.ifPresent(events::add);
+        if (group.board().castle(target) && fight.isPresent()) {
+            before = before.withFronts(game.snapshot().fronts().fought(fight.orElseThrow(), game.turn().round()));
+        }
         var world = draw.value().world();
         var sites = new ArrayList<Cell>();
         sites.add(target);

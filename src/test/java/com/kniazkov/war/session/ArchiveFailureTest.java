@@ -92,6 +92,46 @@ final class ArchiveFailureTest {
     }
 
     @Test
+    void readsThePreviousPositionWithoutRewritingTheMapOrTheSave() throws IOException {
+        var initial = Orders.start(Orders.world());
+        try (var files = GameDirectory.open(root)) {
+            var games = new SavedGames(files, "test", Clock.systemUTC());
+            long number = games.create(initial);
+            var map = files.readMap(number, 100000);
+            var data = files.readPosition(number, 100000);
+            assertEquals(1, ByteBuffer.wrap(map).getInt(4));
+            assertEquals(2, ByteBuffer.wrap(data).getInt(4));
+            assertEquals(0, ByteBuffer.wrap(data).getInt(data.length - 8));
+            // В первом формате перед контрольной суммой ещё нет числа сторон с историей.
+            var old = Arrays.copyOf(data, data.length - Integer.BYTES);
+            ByteBuffer.wrap(old).putInt(4, 1);
+            files.update(number, checksum(old));
+            try (var queue = games.open(number, SaveFailure::exit)) {
+                assertEquals(initial.snapshot(), queue.current().game().snapshot());
+            }
+            assertArrayEquals(old, files.readPosition(number, 100000));
+            assertArrayEquals(map, files.readMap(number, 100000));
+        }
+    }
+
+    @Test
+    void rejectsAnObservationFromAFutureRoundEvenWithAnIntactChecksum() throws IOException {
+        var first = Orders.world().troops().add(Orders.TYPES.archer(), Side.BLUE, Orders.ENEMY);
+        var army = first.state().troops().add(Orders.TYPES.knight(), Side.RED, new Cell(24, 28));
+        var game = Orders.start(army.state());
+        try (var files = GameDirectory.open(root)) {
+            var games = new SavedGames(files, "test", Clock.systemUTC());
+            long number = games.create(game);
+            var data = files.readPosition(number, 100000);
+            var record = ByteBuffer.wrap(data);
+            assertEquals(1, record.getInt(data.length - 12));
+            record.putInt(data.length - 12, 2);
+            files.update(number, checksum(data));
+            assertThrows(IOException.class, () -> games.open(number, SaveFailure::exit));
+        }
+    }
+
+    @Test
     void rejectsTrailingBytesAndInvalidLengthsEvenWithARecomputedChecksum() throws IOException {
         try (var files = GameDirectory.open(root)) {
             var games = new SavedGames(files, "1.0", Clock.systemUTC());

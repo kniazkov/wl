@@ -1,16 +1,19 @@
 package com.kniazkov.war.session.archive;
 
 import com.kniazkov.war.core.economy.PayrollLoss;
+import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.production.ReleaseRequest;
 import com.kniazkov.war.core.recruitment.KnightOffer;
 import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.core.turn.ProductionNotice;
 import com.kniazkov.war.core.turn.TurnState;
 import com.kniazkov.war.core.view.MessageView;
+import com.kniazkov.war.core.view.Siege;
 import com.kniazkov.war.engine.random.GameRandom;
 import com.kniazkov.war.engine.recruitment.RecruitmentPlan;
 import com.kniazkov.war.engine.recruitment.RecruitmentState;
 import com.kniazkov.war.engine.state.WorldSnapshot;
+import com.kniazkov.war.engine.turn.FrontHistory;
 import com.kniazkov.war.engine.turn.GameSnapshot;
 import com.kniazkov.war.engine.turn.PendingPickups;
 import com.kniazkov.war.engine.turn.RoundMessages;
@@ -52,9 +55,14 @@ record RoundCodec(MapData data) {
             out.cell(reward.site());
             out.writeInt(reward.joined());
         });
+        out.sides(game.fronts().bySide(), sites -> out.map(sites, Cell.ROW_ORDER, out::cell, siege -> {
+            out.writeInt(siege.began());
+            out.writeInt(siege.seen());
+            out.writeInt(siege.repulses());
+        }));
     }
 
-    GameSnapshot read(SaveInput in, WorldSnapshot world, TurnState turn, Side human) throws IOException {
+    GameSnapshot read(SaveInput in, WorldSnapshot world, TurnState turn, Side human, int format) throws IOException {
         var random = new GameRandom(in.readLong(), in.readLong(), in.readLong());
         var recruitment = in.sides(() -> {
             int last = in.readInt();
@@ -75,7 +83,9 @@ record RoundCodec(MapData data) {
             return new MessageView.Reward(site, world.ruins().at(site).reward(), in.readInt());
         });
         var messages = new RoundMessages(notices, losses, plan, reward);
-        return new GameSnapshot(world, turn, human, messages, random, recruitment, pickups, castle);
+        var fronts = format == 1 ? FrontHistory.EMPTY : new FrontHistory(in.sides(() ->
+                in.map(data.castles().size(), in::cell, () -> new Siege(in.readInt(), in.readInt(), in.readInt()))));
+        return new GameSnapshot(world, turn, human, messages, random, recruitment, pickups, castle, fronts);
     }
 
     private static void writeOffer(SaveOutput out, KnightOffer offer) throws IOException {

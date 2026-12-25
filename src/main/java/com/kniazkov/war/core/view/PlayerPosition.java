@@ -1,5 +1,7 @@
 package com.kniazkov.war.core.view;
 
+import com.kniazkov.war.core.map.Cell;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -11,10 +13,11 @@ import java.util.Optional;
  * @param inspection осмотр мира в этой версии с правами той же стороны
  * @param round номер текущего раунда, начиная с единицы
  * @param canIssueOrders ждёт ли игра приказов этой стороны в данной позиции
+ * @param sieges наблюдения этой стороны у чужих замков
  * @param pendingDecision открытое для этой стороны обязательное окно или сообщение
  */
 public record PlayerPosition(PositionKey key, Inspection inspection, int round, boolean canIssueOrders,
-                             Optional<PendingDecision> pendingDecision) {
+                             Optional<PendingDecision> pendingDecision, Map<Cell, Siege> sieges) {
     /**
      * Проверяет номер раунда, сторону и совместимость доступных действий.
      * @throws NullPointerException если отсутствует обязательное поле
@@ -22,6 +25,7 @@ public record PlayerPosition(PositionKey key, Inspection inspection, int round, 
      *         или одновременно доступны приказы и обязательное решение
      */
     public PlayerPosition {
+        sieges = Map.copyOf(sieges);
         Objects.requireNonNull(key, "key");
         Objects.requireNonNull(inspection, "inspection");
         Objects.requireNonNull(pendingDecision, "pendingDecision");
