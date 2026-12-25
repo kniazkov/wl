@@ -4,6 +4,7 @@ import com.kniazkov.war.core.newgame.Geography;
 import com.kniazkov.war.core.newgame.NewGame;
 import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.core.view.SaveEntry;
+import com.kniazkov.war.ui.menu.DeletePage;
 import com.kniazkov.war.ui.menu.SavesPage;
 import com.kniazkov.war.ui.menu.SetupPage;
 import java.awt.EventQueue;
@@ -15,6 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.LongStream;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -67,7 +69,7 @@ final class ControlsTest {
                 SaveEntry.Stage.ROUND_START, Optional.empty());
         var good = new SaveEntry(12, SaveEntry.Status.READY, Optional.of("dev"), Optional.of(detail));
         EventQueue.invokeAndWait(() -> {
-            var panel = panel(new SavesPage(List.of(good, damaged), () -> { }, opened::add));
+            var panel = panel(new SavesPage(List.of(good, damaged), () -> { }, opened::add, entry -> { }));
             click(panel, 341, 250);
             click(panel, 1055, 616);
             assertTrue(opened.isEmpty());
@@ -75,6 +77,58 @@ final class ControlsTest {
             click(panel, 1055, 616);
         });
         assertEquals(List.of(12L), opened);
+    }
+
+    @Test
+    void deletionRequiresConfirmationAndBlocksTheListUnderneath() throws Exception {
+        var chosen = new ArrayList<SaveEntry>();
+        var removed = new ArrayList<SaveEntry>();
+        var other = new SaveEntry(7, SaveEntry.Status.DAMAGED, Optional.empty(), Optional.empty());
+        var target = new SaveEntry(11, SaveEntry.Status.UNSUPPORTED, Optional.of("2"), Optional.empty());
+        EventQueue.invokeAndWait(() -> {
+            var list = new SavesPage(List.of(other, target), () -> { }, number -> { }, chosen::add);
+            var panel = panel(list);
+            click(panel, 340, 250);
+            click(panel, 350, 614);
+            assertEquals(List.of(target), chosen);
+            var dialog = new DeletePage(list, target, () -> panel.showPage(list), () -> removed.add(target));
+            panel.showPage(dialog);
+            paint(panel);
+            click(panel, 340, 180);
+            click(panel, 350, 614);
+            click(panel, 510, 425);
+            assertTrue(removed.isEmpty());
+            click(panel, 350, 614);
+            assertEquals(List.of(target, target), chosen);
+            panel.showPage(dialog);
+            paint(panel);
+            dialog.back();
+            assertTrue(removed.isEmpty());
+            panel.showPage(dialog);
+            paint(panel);
+            click(panel, 760, 425);
+        });
+        assertEquals(List.of(target), removed);
+    }
+
+    @Test
+    void deletionTargetsAVisibleRowAndKeepsTheNeighborAfterRefresh() throws Exception {
+        var rows = LongStream.rangeClosed(1, 10).mapToObj(number ->
+                new SaveEntry(number, SaveEntry.Status.DAMAGED, Optional.empty(), Optional.empty())).toList();
+        var chosen = new ArrayList<SaveEntry>();
+        EventQueue.invokeAndWait(() -> {
+            var list = new SavesPage(rows, () -> { }, number -> { }, chosen::add);
+            var panel = panel(list);
+            list.wheel(340, 180, 3);
+            paint(panel);
+            click(panel, 350, 614);
+            click(panel, 340, 535);
+            click(panel, 350, 614);
+            list.refresh(rows.subList(0, 9));
+            paint(panel);
+            click(panel, 350, 614);
+        });
+        assertEquals(List.of(rows.get(3), rows.get(9), rows.get(8)), chosen);
     }
 
     @Test

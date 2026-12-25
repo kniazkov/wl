@@ -8,6 +8,7 @@ import com.kniazkov.war.ui.desk.GamePanel;
 import com.kniazkov.war.ui.desk.Page;
 import com.kniazkov.war.ui.desk.Preferences;
 import com.kniazkov.war.ui.desk.Words;
+import com.kniazkov.war.ui.menu.DeletePage;
 import com.kniazkov.war.ui.menu.Notice;
 import com.kniazkov.war.ui.menu.OptionsPage;
 import com.kniazkov.war.ui.menu.PausePage;
@@ -83,8 +84,34 @@ final class Desktop {
     }
 
     private void saves(List<SaveEntry> entries) {
-        list = new SavesPage(entries, this::menu, this::open);
+        list = new SavesPage(entries, this::menu, this::open, this::confirmDelete);
         panel.showPage(list);
+    }
+
+    private void confirmDelete(SaveEntry entry) {
+        panel.showPage(new DeletePage(list, entry, () -> panel.showPage(list), () -> delete(entry)));
+    }
+
+    private void delete(SaveEntry entry) {
+        run("deleting", () -> {
+            profile.games().delete(entry);
+            return entry;
+        }, removed -> reload(), failure -> {
+            String message = new Words(options.language()).text("deleteError", entry.number());
+            panel.showPage(new Notice("cannotDelete", message, "back", this::reload, null));
+        });
+    }
+
+    private void reload() {
+        run("loading", () -> profile.games().list(), entries -> {
+            if (entries.isEmpty()) {
+                list = null;
+                title(entries);
+            } else {
+                list.refresh(entries);
+                panel.showPage(list);
+            }
+        }, failure -> error("access", failure, this::menu, this::reload));
     }
 
     private void open(long number) {

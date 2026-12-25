@@ -21,10 +21,14 @@ record Layout(Sheet sheet, int x, int y) {
         return new Layout(sheet, x, y);
     }
 
-    void footer(Runnable back, String key, Runnable submit, boolean enabled, String message) {
+    void actions(Runnable back, String key, Runnable submit, boolean enabled) {
         sheet.button(new Rectangle(x, y + 519, 150, 48), sheet.text("back"), Style.NORMAL, back);
         sheet.button(new Rectangle(x + 871, y + 519, 189, 48), sheet.text(key),
                 enabled ? Style.SELECTED : Style.DISABLED, submit);
+    }
+
+    void footer(Runnable back, String key, Runnable submit, boolean enabled, String message) {
+        actions(back, key, submit, enabled);
         sheet.pen().setColor(Ink.MUTED);
         sheet.center(message, new Rectangle(x + 158, y + 519, 700, 48), new Font(Font.SANS_SERIF, Font.PLAIN, 15));
     }

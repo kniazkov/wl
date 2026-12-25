@@ -99,6 +99,21 @@ public final class SavedGames {
         return List.copyOf(entries);
     }
 
+    /**
+     * Удаляет выбранную запись, включая повреждённую или несовместимую. При изменении строки
+     * после показа списка требуется повторный выбор. Прежний сеанс теряет право записи.
+     * @param selected сведения из подтверждения удаления
+     * @throws IOException если запись изменилась или файлы не удалось удалить
+     */
+    public synchronized void delete(SaveEntry selected) throws IOException {
+        long number = selected.number();
+        if (entry(number).filter(selected::equals).isEmpty()) {
+            throw new IOException("Запись партии изменилась " + number);
+        }
+        files.delete(number);
+        owners.remove(number);
+    }
+
     private static Instant date(SaveEntry entry) {
         return entry.details().map(SaveEntry.Details::saved).orElse(Instant.MIN);
     }

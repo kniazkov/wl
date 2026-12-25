@@ -53,4 +53,11 @@ public interface GameFiles {
      * @throws IOException если запись или атомарная замена невозможна
      */
     void update(long number, byte[] position) throws IOException;
+
+    /**
+     * Удаляет опубликованную позицию и её карту, если карта ещё существует.
+     * @param number номер выбранной партии
+     * @throws IOException если позиция отсутствует или удаление невозможно
+     */
+    void delete(long number) throws IOException;
 }

@@ -27,6 +27,8 @@ public final class Sheet {
         NORMAL,
         /** Основное действие или выбранное значение. */
         SELECTED,
+        /** Необратимое действие. */
+        DANGER,
         /** Недоступная команда. */
         DISABLED;
 
@@ -110,7 +112,7 @@ public final class Sheet {
         pen.fillRoundRect(box.x, box.y, box.width, box.height, 8, 8);
         pen.setColor(active || hover ? GOLD : LINE);
         pen.drawRoundRect(box.x, box.y, box.width, box.height, 8, 8);
-        pen.setColor(active ? NIGHT : (enabled ? IVORY : DIM));
+        pen.setColor(label(style));
         int size = box.height >= 45 ? 17 : 14;
         center(caption, box, new Font(Font.SANS_SERIF, active ? Font.BOLD : Font.PLAIN, size));
         if (enabled) {
@@ -118,10 +120,20 @@ public final class Sheet {
         }
     }
 
+    private Color label(Style style) {
+        return switch (style) {
+            case NORMAL -> IVORY;
+            case SELECTED -> NIGHT;
+            case DANGER -> Ink.CORAL;
+            case DISABLED -> DIM;
+        };
+    }
+
     private Color background(Style style, boolean hover) {
         return switch (style) {
             case NORMAL -> hover ? new Color(0x31595B) : PANEL;
             case SELECTED -> hover ? IVORY : GOLD;
+            case DANGER -> hover ? new Color(0x653736) : PANEL;
             case DISABLED -> NIGHT;
         };
     }
