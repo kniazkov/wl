@@ -5,8 +5,11 @@ import com.kniazkov.war.core.command.request.CommandRequest;
 import com.kniazkov.war.core.event.CommandResult;
 import com.kniazkov.war.core.event.RejectionReason;
 import com.kniazkov.war.core.side.Side;
+import com.kniazkov.war.core.turn.TurnPhase;
+import com.kniazkov.war.core.turn.TurnState;
 import com.kniazkov.war.core.view.PlayerPosition;
 import com.kniazkov.war.core.view.PositionKey;
+import com.kniazkov.war.core.view.TurnView;
 import com.kniazkov.war.engine.turn.GameState;
 import com.kniazkov.war.session.position.SessionPosition;
 import java.util.Arrays;
@@ -60,17 +63,19 @@ final class GameSessionTest {
         var sites = red.sieges();
         var marches = red.marches();
         assertThrows(NullPointerException.class,
-                () -> new PlayerPosition(null, red.inspection(), 1, true, empty, sites, marches));
+                () -> new PlayerPosition(null, red.inspection(), red.turn(), empty, sites, marches));
         assertThrows(NullPointerException.class,
-                () -> new PlayerPosition(red.key(), null, 1, true, empty, sites, marches));
+                () -> new PlayerPosition(red.key(), null, red.turn(), empty, sites, marches));
         assertThrows(NullPointerException.class,
-                () -> new PlayerPosition(red.key(), red.inspection(), 1, true, null, sites, marches));
+                () -> new PlayerPosition(red.key(), red.inspection(), red.turn(), null, sites, marches));
         assertThrows(NullPointerException.class,
-                () -> new PlayerPosition(red.key(), red.inspection(), 1, true, empty, null, marches));
+                () -> new PlayerPosition(red.key(), red.inspection(), null, empty, sites, marches));
         assertThrows(NullPointerException.class,
-                () -> new PlayerPosition(red.key(), red.inspection(), 1, true, empty, sites, null));
+                () -> new PlayerPosition(red.key(), red.inspection(), red.turn(), empty, null, marches));
+        assertThrows(NullPointerException.class,
+                () -> new PlayerPosition(red.key(), red.inspection(), red.turn(), empty, sites, null));
         assertThrows(IllegalArgumentException.class,
-                () -> new PlayerPosition(red.key(), blue.inspection(), 1, true, empty, sites, marches));
+                () -> new PlayerPosition(red.key(), blue.inspection(), red.turn(), empty, sites, marches));
     }
 
     @Test
@@ -78,7 +83,8 @@ final class GameSessionTest {
         var red = first.forPlayer(Side.RED);
         for (int round : List.of(0, -1)) {
             assertThrows(IllegalArgumentException.class,
-                    () -> new PlayerPosition(red.key(), red.inspection(), round, true,
+                    () -> new PlayerPosition(red.key(), red.inspection(),
+                            TurnView.of(TurnState.forSide(round, TurnPhase.ORDERS, Side.RED), red.key()),
                             Optional.empty(), red.sieges(), red.marches()));
         }
     }

@@ -1,6 +1,7 @@
 package com.kniazkov.war.session;
 
 import com.kniazkov.war.ai.distance.DistanceAtlas;
+import com.kniazkov.war.ai.graph.PositionGraph;
 import com.kniazkov.war.ai.tactics.Tactics;
 import com.kniazkov.war.core.command.CancelOrder;
 import com.kniazkov.war.core.command.EndTurn;
@@ -57,9 +58,10 @@ final class BreakthroughTest {
         assertEquals(ENEMY, attack.target());
         assertEquals(support.members(), attack.units());
         var waiting = Orders.apply(ready, attack);
-        var order = view(waiting).inspection().ownOrders().getFirst();
-        var ai = new Tactics(new DistanceAtlas(ready.world().map(), 2), attack.units(), view(waiting));
-        assertEquals(FieldCommand.Go.INSTANCE, ai.confirm(view(waiting).inspection(), order).command());
+        var graph = new PositionGraph(view(waiting));
+        var order = graph.facts().ownOrders().getFirst();
+        var ai = new Tactics(new DistanceAtlas(ready.world().map(), 2), attack.units(), graph);
+        assertEquals(FieldCommand.Go.INSTANCE, ai.confirm(graph.facts(), order).command());
         Orders.apply(waiting, FieldCommand.Go.INSTANCE);
     }
 
@@ -71,9 +73,10 @@ final class BreakthroughTest {
         var waiting = Orders.apply(game, attack);
         var changed = add(waiting.world(), Side.BLUE, ENEMY, TYPES.dragon(), 12);
         var updated = waiting.pickups().afterEvent(Side.RED, changed, List.of());
-        var order = view(updated).inspection().ownOrders().getFirst();
-        var ai = new Tactics(new DistanceAtlas(changed.map(), 2), attack.units(), view(updated));
-        var command = ai.confirm(view(updated).inspection(), order).command();
+        var graph = new PositionGraph(view(updated));
+        var order = graph.facts().ownOrders().getFirst();
+        var ai = new Tactics(new DistanceAtlas(changed.map(), 2), attack.units(), graph);
+        var command = ai.confirm(graph.facts(), order).command();
         assertEquals(new CancelOrder(attack.units()), command);
         Orders.apply(updated, command);
     }
@@ -100,9 +103,10 @@ final class BreakthroughTest {
         var attack = assertInstanceOf(FieldCommand.MoveTo.class, action(game, Set.of()).orElseThrow().command());
         assertEquals(ENEMY, attack.target());
         var waiting = Orders.apply(game, attack);
-        var order = view(waiting).inspection().ownOrders().getFirst();
-        var ai = new Tactics(new DistanceAtlas(world.map(), 2), attack.units(), view(waiting));
-        assertEquals(FieldCommand.Go.INSTANCE, ai.confirm(view(waiting).inspection(), order).command());
+        var graph = new PositionGraph(view(waiting));
+        var order = graph.facts().ownOrders().getFirst();
+        var ai = new Tactics(new DistanceAtlas(world.map(), 2), attack.units(), graph);
+        assertEquals(FieldCommand.Go.INSTANCE, ai.confirm(graph.facts(), order).command());
         Orders.apply(waiting, FieldCommand.Go.INSTANCE);
     }
 
@@ -160,8 +164,8 @@ final class BreakthroughTest {
     }
 
     private Optional<Tactics.Action> action(GameState game, Set<UnitId> busy) {
-        var player = view(game);
-        return new Tactics(new DistanceAtlas(game.world().map(), 4), busy, player).analyze(player.inspection());
+        var player = new PositionGraph(view(game));
+        return new Tactics(new DistanceAtlas(game.world().map(), 4), busy, player).analyze(player.facts());
     }
 
     private GameState fourth(WorldState world) {

@@ -22,7 +22,7 @@ record Objective(Cell cell, Owner owner, List<UnitType> units, BattleLine defens
 
     static Objective castle(CastleInspectionView town) {
         var line = BattleLine.visible(town.garrison(), town.fortification());
-        double value = value(town.knownTax().orElse(35), town.fortification(), town.products());
+        double value = value(town.estimatedTax(), town.fortification(), town.products());
         double acquired = value - (town.fortification() == 0 ? 0 : 0.5);
         double loss = town.owner() == Owner.NEUTRAL ? 0 : value;
         return new Objective(town.castle(), town.owner(), town.garrison(), line, acquired + loss, 0);

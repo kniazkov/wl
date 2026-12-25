@@ -11,20 +11,19 @@ import java.util.Optional;
  *
  * @param key ключ версии позиции для этой стороны
  * @param inspection осмотр мира в этой версии с правами той же стороны
- * @param round номер текущего раунда, начиная с единицы
- * @param canIssueOrders ждёт ли игра приказов этой стороны в данной позиции
+ * @param turn доступный этап партии, включая номер раунда и действующую сторону
  * @param marches незаконченные переходы этой стороны по номерам приказов
  * @param sieges наблюдения этой стороны у чужих замков
  * @param pendingDecision открытое для этой стороны обязательное окно или сообщение
  */
-public record PlayerPosition(PositionKey key, Inspection inspection, int round, boolean canIssueOrders,
+public record PlayerPosition(PositionKey key, Inspection inspection, TurnView turn,
                              Optional<PendingDecision> pendingDecision, Map<Cell, Siege> sieges,
                              Map<Long, MarchStage> marches) {
     /**
      * Проверяет номер раунда, сторону и совместимость доступных действий.
      * @throws NullPointerException если отсутствует обязательное поле
-     * @throws IllegalArgumentException если стороны различаются, номер раунда меньше единицы
-     *         или одновременно доступны приказы и обязательное решение
+     * @throws IllegalArgumentException если стороны различаются или одновременно
+     *         доступны приказы и обязательное решение
      */
     public PlayerPosition {
         sieges = Map.copyOf(sieges);
@@ -32,17 +31,22 @@ public record PlayerPosition(PositionKey key, Inspection inspection, int round, 
         Objects.requireNonNull(key, "key");
         Objects.requireNonNull(inspection, "inspection");
         Objects.requireNonNull(pendingDecision, "pendingDecision");
+        Objects.requireNonNull(turn, "turn");
         if (key.observer() != inspection.observer()) {
             throw new IllegalArgumentException("Ключ и осмотр относятся к разным сторонам");
         }
-        if (round < 1) {
-            throw new IllegalArgumentException("Недопустимый номер раунда " + round);
-        }
-        if (key.spectator() && canIssueOrders) {
-            throw new IllegalArgumentException("Зритель не отдаёт приказы");
-        }
-        if (canIssueOrders && pendingDecision.isPresent()) {
+        if (!key.spectator() && turn.canIssueOrders(key.observer()) && pendingDecision.isPresent()) {
             throw new IllegalArgumentException("До закрытия обязательного окна нельзя отдавать приказы");
         }
+    }
+
+    /** {@return номер текущего раунда, начиная с единицы} */
+    public int round() {
+        return turn.round();
+    }
+
+    /** {@return ждёт ли игра приказов именно этой стороны} */
+    public boolean canIssueOrders() {
+        return !key.spectator() && turn.canIssueOrders(key.observer());
     }
 }

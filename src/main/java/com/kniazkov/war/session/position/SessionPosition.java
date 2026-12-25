@@ -7,6 +7,7 @@ import com.kniazkov.war.core.view.MessageView;
 import com.kniazkov.war.core.view.PendingDecision;
 import com.kniazkov.war.core.view.PlayerPosition;
 import com.kniazkov.war.core.view.PositionKey;
+import com.kniazkov.war.core.view.TurnView;
 import com.kniazkov.war.engine.turn.GameState;
 import com.kniazkov.war.engine.visibility.DecisionVisibility;
 import com.kniazkov.war.engine.visibility.PositionInspection;
@@ -48,7 +49,7 @@ public final class SessionPosition {
             var key = new PositionKey(session, revision, side);
             var inspection = new PositionInspection(game.world(), side);
             var decision = DecisionVisibility.INSTANCE.forPlayer(game, side);
-            players.put(side, new PlayerPosition(key, inspection, turn.round(), turn.canIssueOrders(side),
+            players.put(side, new PlayerPosition(key, inspection, TurnView.of(turn, key),
                     decision, game.snapshot().fronts().of(side), game.snapshot().marches().of(side)));
         }
         screen = game.snapshot().human().map(this::forPlayer).orElseGet(this::spectator);
@@ -61,7 +62,8 @@ public final class SessionPosition {
         var key = new PositionKey(session, revision, side, true);
         var decision = turn.side().filter(winner -> turn.phase() == TurnPhase.OBSERVATION_END)
                 .<PendingDecision>map(MessageView.Victory::new);
-        return new PlayerPosition(key, forPlayer(side).inspection(), turn.round(), false, decision, Map.of(), Map.of());
+        return new PlayerPosition(key, forPlayer(side).inspection(), TurnView.of(turn, key),
+                decision, Map.of(), Map.of());
     }
 
     /** {@return позиция для игрового окна, без запросов к ИИ и прав на его приказы} */

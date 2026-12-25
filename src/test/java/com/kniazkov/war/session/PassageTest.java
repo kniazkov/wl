@@ -1,6 +1,7 @@
 package com.kniazkov.war.session;
 
 import com.kniazkov.war.ai.distance.DistanceAtlas;
+import com.kniazkov.war.ai.graph.PositionGraph;
 import com.kniazkov.war.ai.tactics.Tactics;
 import com.kniazkov.war.ai.turn.ComputerTurn;
 import com.kniazkov.war.core.command.CastleCommand;
@@ -98,9 +99,9 @@ final class PassageTest {
         assertEquals(PASS, march.target());
         var waiting = Orders.apply(game, Side.VIOLET, march);
         var clear = Orders.apply(waiting, Side.VIOLET, FieldCommand.Go.INSTANCE);
-        var player = new SessionPosition(clear).forPlayer(Side.VIOLET);
+        var player = new PositionGraph(new SessionPosition(clear).forPlayer(Side.VIOLET));
         var tactics = new Tactics(new DistanceAtlas(clear.world().map(), 4), march.units(), player);
-        var next = tactics.analyze(player.inspection()).orElseThrow().command();
+        var next = tactics.analyze(player.facts()).orElseThrow().command();
         var follow = assertInstanceOf(FieldCommand.MoveTo.class, next);
         assertEquals(ENEMY, follow.target());
         var reached = Orders.apply(clear, Side.VIOLET, follow);
@@ -125,9 +126,9 @@ final class PassageTest {
     }
 
     private Command plan(GameState game) {
-        var player = new SessionPosition(game).forPlayer(Side.VIOLET);
+        var player = new PositionGraph(new SessionPosition(game).forPlayer(Side.VIOLET));
         return new Tactics(new DistanceAtlas(game.world().map(), 4), Set.of(), player)
-                .analyze(player.inspection()).orElseThrow().command();
+                .analyze(player.facts()).orElseThrow().command();
     }
 
     private WorldState ridge(int end) {

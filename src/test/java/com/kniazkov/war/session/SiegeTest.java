@@ -1,6 +1,7 @@
 package com.kniazkov.war.session;
 
 import com.kniazkov.war.ai.distance.DistanceAtlas;
+import com.kniazkov.war.ai.graph.PositionGraph;
 import com.kniazkov.war.ai.tactics.Tactics;
 import com.kniazkov.war.ai.turn.ComputerTurn;
 import com.kniazkov.war.core.command.Command;
@@ -202,9 +203,9 @@ final class SiegeTest {
     }
 
     private Optional<Command> plan(GameState game, Set<UnitId> busy) {
-        var player = view(game);
+        var player = new PositionGraph(view(game));
         var tactics = new Tactics(new DistanceAtlas(game.world().map(), 4), busy, player);
-        return tactics.analyze(player.inspection()).map(Tactics.Action::command);
+        return tactics.analyze(player.facts()).map(Tactics.Action::command);
     }
 
     private GameState next(GameState game) {
