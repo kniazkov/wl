@@ -43,7 +43,7 @@ final class MoveEventTest {
         var reloaded = new GameSession(GameState.restore(waiting.game().world().map(), waiting.game().snapshot()));
         assertTrue(reloaded.current().events().isEmpty());
         var taken = commit(reloaded, FieldCommand.Go.INSTANCE);
-        assertEquals(List.of(new MoveEvent.Fight(Side.RED, Orders.ENEMY, false, true, 0, 0)), taken.events());
+        assertTrue(taken.events().isEmpty());
         assertEquals(Side.RED, taken.game().world().castles().at(Orders.ENEMY).owner());
     }
 

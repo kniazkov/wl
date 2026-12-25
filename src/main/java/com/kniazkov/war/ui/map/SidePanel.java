@@ -19,12 +19,12 @@ record SidePanel(long number, Squad squad, Orders orders, Runnable menu, Runnabl
         int y = sheet.height() - 174;
         var view = state.player().inspection();
         boolean ready = orders.ready();
-        header(sheet, state, x, y);
+        header(sheet, state, x, y, playback.fighting());
         sheet.button(new Rectangle(x, y, 82, 36), sheet.text("menu"), Style.NORMAL, menu);
         sheet.button(new Rectangle(x + 88, y, 93, 36), sheet.text("homeShort"),
                 view.startingCastle().isPresent() ? Style.NORMAL : Style.DISABLED, home);
         sheet.button(new Rectangle(x + 187, y, 69, 36), playback.tempo(), Style.NORMAL, playback::faster);
-        String go = orders.awaiting().isPresent() ? "confirmGo" : "go";
+        String go = ready && orders.awaiting().isPresent() ? "confirmGo" : "go";
         button(sheet, x, y + 41, orders.changedGroup() ? "showOrder" : go, ready && !view.ownOrders().isEmpty(),
                 orders::go);
         button(sheet, x + 131, y + 41, "cancelOrder", ready && !squad.orders(view).isEmpty(),
@@ -41,9 +41,9 @@ record SidePanel(long number, Squad squad, Orders orders, Runnable menu, Runnabl
         }
     }
 
-    private void header(Sheet sheet, MapState state, int x, int y) {
+    private void header(Sheet sheet, MapState state, int x, int y, boolean fighting) {
         var g = sheet.pen();
-        if (y >= 503) {
+        if (y >= 503 && !fighting) {
             g.setColor(Ink.MUTED);
             sheet.center(sheet.text("viewer", number), new Rectangle(x, 399, MINI, 28),
                     new Font(Font.SERIF, Font.BOLD, 18));
@@ -56,7 +56,7 @@ record SidePanel(long number, Squad squad, Orders orders, Runnable menu, Runnabl
         var active = state.active();
         String title = active.map(side -> sheet.text("turnOf", sheet.text("side." + side)))
                 .orElseGet(() -> sheet.text("newRound"));
-        if (orders.awaiting().isPresent() && state.player().canIssueOrders()) {
+        if (orders.awaiting().isPresent() && orders.ready()) {
             title = sheet.text(orders.changedGroup() ? "changedGroup" : "awaiting");
         }
         g.setColor(Ink.GOLD);

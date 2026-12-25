@@ -1,5 +1,6 @@
 package com.kniazkov.war.ui.map;
 
+import com.kniazkov.war.core.event.MoveEvent.Fight;
 import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.unit.Unit;
 import com.kniazkov.war.core.unit.UnitId;
@@ -7,6 +8,7 @@ import com.kniazkov.war.core.view.Inspection;
 import com.kniazkov.war.core.view.OrderView;
 import com.kniazkov.war.core.view.OwnStackView;
 import com.kniazkov.war.core.view.OwnUnitView;
+import com.kniazkov.war.core.view.RuinsInspectionView;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -63,6 +65,28 @@ final class Squad {
     List<OrderView> orders(Inspection view) {
         return view.ownOrders().stream()
                 .filter(row -> row.order().members().stream().anyMatch(chosen::contains)).toList();
+    }
+
+    void after(Fight battle, Inspection before, MapState next) {
+        if (battle.side() != before.observer()) {
+            return;
+        }
+        var ids = members();
+        look(battle.target());
+        if (before.ruins(cell).filter(ruins -> ruins != RuinsInspectionView.TAKEN).isPresent()) {
+            return;
+        }
+        var view = next.player().inspection();
+        var survivors = ids.stream().map(view::ownUnit).flatMap(Optional::stream).map(OwnUnitView::cell).toList();
+        if (survivors.isEmpty()) {
+            return;
+        }
+        // Десант на суше важнее оставшегося на воде корабля.
+        var site = survivors.contains(cell) ? cell : survivors.getFirst();
+        choose(site, members(view.ownStack(site).orElseThrow(), ids));
+        if (!next.canAct().test(members())) {
+            clear();
+        }
     }
 
     Optional<Cell> follow(Inspection view) {

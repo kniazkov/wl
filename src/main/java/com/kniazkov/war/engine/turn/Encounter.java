@@ -1,5 +1,6 @@
 package com.kniazkov.war.engine.turn;
 
+import com.kniazkov.war.core.event.MoveEvent;
 import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.turn.TurnPhase;
 import com.kniazkov.war.core.turn.TurnState;
@@ -16,11 +17,12 @@ final class Encounter {
     private Encounter() {
     }
 
-    static GameState resolve(GameState game, Detachment group, Cell target) {
+    static GameState resolve(GameState game, Detachment group, Cell target, List<MoveEvent> events) {
         var random = game.snapshot().random();
         if (group.board().guarded(target)) {
             var draw = random.forCombat(new Exploration(group, target)::resolve);
             var outcome = draw.value();
+            events.add(outcome.fight());
             var before = advance(game, draw.random());
             if (outcome.reward().isPresent() && game.snapshot().human() == group.side()) {
                 var turn = TurnState.forSide(game.turn().round(), TurnPhase.RUINS_REWARD, group.side());
@@ -33,12 +35,14 @@ final class Encounter {
         }
         var draw = random.forCombat(new Battle(group, target)::resolve);
         var before = advance(game, draw.random());
+        draw.value().fight().ifPresent(events::add);
+        var world = draw.value().world();
         var sites = new ArrayList<Cell>();
         sites.add(target);
         for (var unit : group.board().units(target)) {
-            draw.value().troops().location(unit.id()).filter(site -> !site.equals(target)).ifPresent(sites::add);
+            world.troops().location(unit.id()).filter(site -> !site.equals(target)).ifPresent(sites::add);
         }
-        return before.pickups().afterEvent(group.side(), draw.value(), sites);
+        return before.pickups().afterEvent(group.side(), world, sites);
     }
 
     private static GameState advance(GameState game, GameRandom random) {
