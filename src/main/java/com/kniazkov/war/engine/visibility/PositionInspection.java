@@ -65,6 +65,11 @@ public final class PositionInspection implements Inspection {
     }
 
     @Override
+    public long gold() {
+        return world.economy().of(observer).gold();
+    }
+
+    @Override
     public WorldMap map() {
         return world.map();
     }
