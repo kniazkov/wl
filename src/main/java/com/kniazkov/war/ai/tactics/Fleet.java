@@ -3,6 +3,9 @@ package com.kniazkov.war.ai.tactics;
 import com.kniazkov.war.ai.distance.DistanceAtlas;
 import com.kniazkov.war.ai.distance.FerryRoutes;
 import com.kniazkov.war.ai.distance.FerryRoutes.Crossing;
+import com.kniazkov.war.ai.ferry.FerryPass;
+import com.kniazkov.war.ai.ferry.FerryQuery;
+import com.kniazkov.war.ai.ferry.FerryStep;
 import com.kniazkov.war.core.command.CancelOrder;
 import com.kniazkov.war.core.command.Command;
 import com.kniazkov.war.core.command.FieldCommand;
@@ -15,8 +18,10 @@ import com.kniazkov.war.core.view.Inspection;
 import com.kniazkov.war.core.view.OrderView;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -24,9 +29,11 @@ import java.util.Set;
 public final class Fleet {
     private final DistanceAtlas atlas;
     private final Set<Command> attempted = new HashSet<>();
+    private final Set<FerryStep> ferryAttempts = new HashSet<>();
     private final Set<UnitId> idle = new HashSet<>();
     private final Set<UnitId> landed = new HashSet<>();
     private final Set<UnitId> reserved = new HashSet<>();
+    private final Map<Set<UnitId>, Set<UnitId>> commitments = new HashMap<>();
 
     /**
      * Начинает расчёт с фактического расположения кораблей и пассажиров.
@@ -44,6 +51,8 @@ public final class Fleet {
     public Optional<Command> next(Inspection view, Set<UnitId> used) {
         reserved.clear();
         var ships = ships(view);
+        var active = ships.stream().filter(ship -> !ship.passengers().isEmpty()).map(Vessel::cargo).toList();
+        commitments.keySet().retainAll(active);
         for (var ship : ships) {
             approach(view, ship).ifPresent(order -> reserved.addAll(order.members()));
         }
@@ -55,11 +64,18 @@ public final class Fleet {
         excluded.addAll(landed);
         excluded.addAll(reserved);
         excluded.addAll(new Defense(position).reserve());
+        return choose(position, ships, excluded);
+    }
+
+    private Optional<Command> choose(Position position, List<Vessel> ships, Set<UnitId> excluded) {
         for (var ship : ships) {
-            if (!idle.contains(ship.ship().id())) {
-                var command = plan(position, ship, ships, excluded);
+            if (!idle.contains(ship.ship().id()) && !committed(ship)) {
+                var command = plan(position, ship, excluded);
                 if (command.isPresent() && attempted.add(command.orElseThrow())) {
                     return command;
+                }
+                if (command.isPresent()) {
+                    commitments.remove(ship.cargo());
                 }
                 idle.add(ship.ship().id());
             }
@@ -87,7 +103,12 @@ public final class Fleet {
         return result;
     }
 
-    private Optional<Command> plan(Position position, Vessel ship, List<Vessel> ships, Set<UnitId> excluded) {
+    private boolean committed(Vessel ship) {
+        return ship.passengers().isEmpty() && commitments.values().stream()
+                .anyMatch(ids -> ids.contains(ship.ship().id()));
+    }
+
+    private Optional<Command> plan(Position position, Vessel ship, Set<UnitId> excluded) {
         var routes = atlas.ferry(position.view, ship.cell(), ship.passengers().size());
         var pending = approach(position.view, ship);
         if (pending.isPresent()) {
@@ -103,7 +124,7 @@ public final class Fleet {
         var mission = new Expedition(position, atlas.coasts(), routes);
         if (!ship.passengers().isEmpty()) {
             return mission.destination(ship).or(() -> refuge(position, routes))
-                    .flatMap(path -> deliver(ship, path, routes, ships));
+                    .flatMap(path -> deliver(position.view, ship, path));
         }
         return mission.pickup(excluded).flatMap(pickup -> {
             reserved.addAll(pickup.force().ids());
@@ -147,36 +168,38 @@ public final class Fleet {
         return Optional.of(new FieldCommand.MoveTo(group.ids(), ship.cell()));
     }
 
-    private Optional<Command> deliver(Vessel ship, Crossing path, FerryRoutes routes, List<Vessel> ships) {
-        if (path.sailing() > 0) {
-            var stop = relay(ship, path, routes, ships);
-            return sail(ship, stop);
-        }
-        if (ship.passengers().stream().anyMatch(unit -> unit.remainingMovement() < 2)) {
+    private Optional<Command> deliver(Inspection view, Vessel ship, Crossing path) {
+        var cargo = ship.cargo();
+        var excluded = new HashSet<UnitId>();
+        commitments.forEach((members, vessels) -> {
+            if (!members.equals(cargo)) {
+                excluded.addAll(vessels);
+            }
+        });
+        int departure = ship.points() == 0 && path.sailing() > 0 ? 1 : 0;
+        var query = new FerryQuery(view, ship.ship().id(), cargo, path.berth(), path.bank(), departure, excluded);
+        var selected = FerryPass.INSTANCE.analyze(query).best();
+        if (selected.isEmpty()) {
+            commitments.remove(cargo);
             return Optional.empty();
         }
-        var cargo = ship.cargo();
-        landed.addAll(cargo);
-        return Optional.of(new FieldCommand.MoveTo(cargo, path.bank()));
+        var schedule = selected.orElseThrow();
+        commitments.put(cargo, schedule.ships());
+        return schedule.next().map(step -> {
+            var command = step.command();
+            // После изменения состава, положения или очков тот же приказ становится новым действием.
+            if (ferryAttempts.add(step)) {
+                attempted.remove(command);
+            }
+            if (step.kind() == FerryStep.Kind.LAND || step.kind() == FerryStep.Kind.ATTACK_SHORE) {
+                landed.addAll(cargo);
+            }
+            return command;
+        });
     }
 
     private Optional<Command> sail(Vessel ship, Cell target) {
         return ship.points() == 0 ? Optional.empty() : Optional.of(ship.sail(target));
     }
 
-    private Cell relay(Vessel ship, Crossing path, FerryRoutes routes, List<Vessel> ships) {
-        var result = path.berth();
-        int reach = ship.points();
-        if (reach < path.sailing() && ship.passengers().size() < UnitStack.FIELD_LIMIT - 1) {
-            for (var other : ships) {
-                int distance = routes.meeting(other.cell(), path.berth());
-                int combined = distance + other.points();
-                if (other.passengers().isEmpty() && distance > 0 && distance <= ship.points() && combined > reach) {
-                    result = other.cell();
-                    reach = combined;
-                }
-            }
-        }
-        return result;
-    }
 }

@@ -1,6 +1,7 @@
 package com.kniazkov.war.session;
 
 import com.kniazkov.war.core.command.EndTurn;
+import com.kniazkov.war.core.command.FieldCommand.Continue;
 import com.kniazkov.war.core.command.FieldCommand.Dismiss;
 import com.kniazkov.war.core.command.FieldCommand.Go;
 import com.kniazkov.war.core.command.OrderGoal.Kind;
@@ -11,9 +12,16 @@ import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.core.unit.UnitId;
 import com.kniazkov.war.engine.state.WorldState;
 import com.kniazkov.war.engine.turn.GameState;
+import com.kniazkov.war.session.archive.SavedGames;
+import com.kniazkov.war.session.queue.SaveFailure;
+import com.kniazkov.war.storage.GameDirectory;
+import java.io.IOException;
+import java.nio.file.Path;
+import java.time.Clock;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -22,6 +30,9 @@ final class TransportTest {
     private static final Cell WATER = new Cell(11, 10);
     private static final Cell EAST = new Cell(12, 10);
     private static final Cell NORTH = new Cell(11, 9);
+
+    @TempDir
+    Path root;
 
     @Test
     void boardingAtZeroPointsJoinsFirstVoyageAfterReloadAndDebitsThePassenger() {
@@ -38,6 +49,35 @@ final class TransportTest {
         assertEquals(NORTH, arrived.world().troops().location(second.id()).orElseThrow());
         assertEquals(EAST, arrived.world().troops().location(first.id()).orElseThrow());
         assertEquals(9, arrived.world().unit(passenger.id()).orElseThrow().remainingMovement());
+    }
+
+    @Test
+    void p042ReloadAfterBoardingPreservesFirstQueuedVoyage() throws IOException {
+        var passenger = sea().troops().add(Orders.TYPES.spearman(), Side.RED, Orders.FIELD);
+        var first = passenger.state().troops().add(Orders.TYPES.ship(), Side.RED, WATER);
+        var second = first.state().troops().add(Orders.TYPES.ship(), Side.RED, WATER);
+        var game = exhausted(second.state(), passenger.id(), first.id(), second.id());
+        var board = Orders.apply(game, Orders.to(WATER, passenger.id()));
+        var one = Orders.apply(board, Orders.to(NORTH, second.id()));
+        var both = Orders.apply(one, Orders.to(EAST, first.id()));
+        var red = Orders.advance(Orders.apply(Orders.apply(both, EndTurn.INSTANCE), Side.BLUE, EndTurn.INSTANCE));
+        var boarded = Orders.apply(red, new Continue(passenger.id()));
+        assertEquals(WATER, boarded.world().troops().location(passenger.id()).orElseThrow());
+        assertEquals(Set.of(second.id(), passenger.id()),
+                boarded.world().snapshot().orders().orderOf(passenger.id()).orElseThrow().members());
+        try (var files = GameDirectory.open(root)) {
+            var games = new SavedGames(files, "test", Clock.systemUTC());
+            long number = games.create(boarded);
+            try (var queue = games.open(number, SaveFailure::exit)) {
+                var loaded = queue.current().game();
+                var arrived = Orders.apply(loaded, Go.INSTANCE);
+                assertEquals(Orders.apply(boarded, Go.INSTANCE).snapshot(), arrived.snapshot());
+                assertEquals(NORTH, arrived.world().troops().location(passenger.id()).orElseThrow());
+                assertEquals(NORTH, arrived.world().troops().location(second.id()).orElseThrow());
+                assertEquals(EAST, arrived.world().troops().location(first.id()).orElseThrow());
+                assertEquals(9, arrived.world().unit(passenger.id()).orElseThrow().remainingMovement());
+            }
+        }
     }
 
     @Test
