@@ -11,12 +11,14 @@ final class Paving {
     private final RoadGrid grid;
     private final RoadSearch search;
     private final Safeguards checks;
+    private final SharedRoads shared;
     private final List<Bridge> bridges = new ArrayList<>();
 
     Paving(RoadGrid grid, RoadSearch search, Safeguards checks) {
         this.grid = grid;
         this.search = search;
         this.checks = checks;
+        shared = new SharedRoads(grid);
     }
 
     List<Bridge> bridges() {
@@ -32,7 +34,7 @@ final class Paving {
         if (route.isEmpty()) {
             return false;
         }
-        if (accept(route)) {
+        if (accept(route, link)) {
             return true;
         }
         for (int tile : route) {
@@ -42,24 +44,18 @@ final class Paving {
         for (int tile : route) {
             search.avoid[tile] = false;
         }
-        return !bypass.isEmpty() && accept(bypass);
+        return !bypass.isEmpty() && accept(bypass, link);
     }
 
-    private boolean accept(List<Integer> route) {
-        var change = new ArrayList<Integer>();
+    private boolean accept(List<Integer> route, Link link) {
         var spans = new ArrayList<Bridge>();
-        for (int i = 0; i < route.size(); i++) {
+        for (int i = 1; i < route.size(); i++) {
             int tile = route.get(i);
-            if (!grid.roads[tile]) {
-                if (grid.river[tile] && !grid.river[route.get(i - 1)]) {
-                    spans.add(crossing(route, i));
-                }
-                change.add(tile);
+            if (!grid.roads[tile] && grid.river[tile] && !grid.river[route.get(i - 1)]) {
+                spans.add(crossing(route, i));
             }
         }
-        for (int tile : change) {
-            grid.roads[tile] = true;
-        }
+        var change = shared.lay(route, link);
         if (checks.safe(change, !spans.isEmpty())) {
             bridges.addAll(spans);
             return true;
