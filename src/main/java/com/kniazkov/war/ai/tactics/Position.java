@@ -17,6 +17,7 @@ final class Position {
     final Inspection view;
     final TacticalRoutes routes;
     private final Map<Cell, Objective> targets;
+    private final Map<Cell, Integer> walls = new LinkedHashMap<>();
     private final Map<Cell, OwnCastleView> towns;
     private final Map<Cell, List<Unit>> troops;
     final boolean mobilizing;
@@ -33,7 +34,10 @@ final class Position {
         for (var castle : view.map().objects(MapObject.Type.CASTLE)) {
             var site = castle.origin();
             view.ownCastle(site).ifPresent(town -> cities.put(site, town));
-            view.castle(site).ifPresent(town -> objects.put(site, Objective.castle(town)));
+            view.castle(site).ifPresent(town -> {
+                objects.put(site, Objective.castle(town));
+                walls.put(site, town.fortification());
+            });
         }
         var army = new LinkedHashMap<Cell, List<Unit>>();
         for (var cell : view.ownStackCells()) {
@@ -53,8 +57,9 @@ final class Position {
     private void evaluateSiege(Map<Cell, Objective> castles, Campaign campaign) {
         castles.replaceAll((site, target) -> {
             if (campaign.stalled(site) && target.units().stream().anyMatch(type -> type.canCarryBonuses())) {
-                var fort = view.castle(site).orElseThrow().fortification();
-                return target.reinforced(fort + campaign.caution(site));
+                int fort = walls.get(site) + campaign.caution(site);
+                walls.put(site, fort);
+                return target.reinforced(fort);
             }
             return target;
         });
@@ -65,6 +70,14 @@ final class Position {
                 castles.put(last.cell(), last.decisive(victory()));
             }
         }
+    }
+
+    boolean opposingCastle(Cell cell) {
+        return walls.containsKey(cell) && targets.get(cell).owner() instanceof Side;
+    }
+
+    int walls(Cell site) {
+        return walls.get(site);
     }
 
     double victory() {

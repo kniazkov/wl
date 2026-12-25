@@ -114,7 +114,7 @@ public final class Tactics implements Pass<Inspection, Optional<Tactics.Action>>
         return Set.copyOf(targets);
     }
 
-    private Action action(Position position, Proposal proposal) {
+    static Action action(Position position, Proposal proposal) {
         var group = proposal.group();
         var target = proposal.target();
         var destination = Optional.of(target).filter(cell -> position.target(cell) != null
@@ -238,8 +238,7 @@ public final class Tactics implements Pass<Inspection, Optional<Tactics.Action>>
                     musters.get(entry.getKey()).prepare().ifPresent(plans::add);
                 }
             }
-            var normal = plans.stream().filter(Proposal::profitable).min(Proposal.ORDER)
-                    .map(proposal -> action(position, proposal));
+            var normal = new Fronts(position, defense).choose(plans);
             return normal.or(this::fortify).or(siege::next)
                     .or(() -> meetings.stream().min(Proposal.ORDER).map(proposal -> action(position, proposal)));
         }

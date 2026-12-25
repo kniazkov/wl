@@ -115,7 +115,7 @@ final class Muster {
         var estimate = BattleEstimate.calculate(waves, target.defense());
         double chance = estimate.victory().doubleValue();
         double gain = chance == 0 ? 0 : target.gain(estimate, 0, waves) / (1 + delay);
-        return new Proposal(lead.group(), order.cell(), gain, chance, order.points());
+        return new Proposal(lead.group(), order.cell(), gain, chance, order.points(), forces);
     }
 
     private record Column(Company group, int distance, List<Arrival> routes, boolean free) {
