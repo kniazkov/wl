@@ -79,7 +79,7 @@ public final class Tactics implements Pass<Inspection, Optional<Tactics.Action>>
         var defense = new Defense(position);
         var companies = new Companies(position, used, defense);
         var lead = Company.of(entry.origin(), companies.assigned(entry), Optional.of(order));
-        if (!companies.canDepart(lead)) {
+        if (!companies.canDepart(lead) || !new FinalRoutes(position).ready(lead, target)) {
             return cancel(entry);
         }
         boolean proceed = objective != null ? profitable(position, defense, objective, lead, companies)
@@ -242,7 +242,8 @@ public final class Tactics implements Pass<Inspection, Optional<Tactics.Action>>
             }
             var normal = new Fronts(position, defense).choose(plans);
             return normal.or(this::fortify).or(siege::next)
-                    .or(() -> meetings.stream().min(Proposal.ORDER).map(proposal -> action(position, proposal)));
+                    .or(() -> meetings.stream().sorted(Proposal.ORDER).map(new FinalRoutes(position)::refine)
+                            .flatMap(Optional::stream).findFirst().map(proposal -> action(position, proposal)));
         }
     }
 }

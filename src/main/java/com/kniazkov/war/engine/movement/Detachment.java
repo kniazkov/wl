@@ -6,7 +6,8 @@ import com.kniazkov.war.core.unit.Unit;
 import com.kniazkov.war.core.unit.UnitId;
 import com.kniazkov.war.engine.state.March;
 import com.kniazkov.war.engine.state.WorldState;
-import com.kniazkov.war.rules.movement.StackSupport;
+import com.kniazkov.war.rules.movement.MovementAllowance;
+import com.kniazkov.war.rules.movement.RouteGroup;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -39,63 +40,54 @@ public record Detachment(Board board, Side side, Cell origin, Set<UnitId> ids, L
                 board.units(site).stream().filter(unit -> ids.contains(unit.id())).toList()));
     }
 
+    /** {@return общая проверка движения выбранной группы} */
+    public RouteGroup routeGroup() {
+        return new RouteGroup(board, side, origin, units);
+    }
+
     /** {@return есть ли среди выбранных корабль} */
     public boolean sailing() {
-        return units.stream().anyMatch(unit -> !unit.type().canJoinGarrison());
+        return routeGroup().sailing();
     }
 
     /** {@return выбран ли рыцарь} */
     public boolean knight() {
-        return units.stream().anyMatch(unit -> unit.type().canCarryBonuses());
+        return routeGroup().knight();
     }
 
     /** {@return хватает ли каждому двух очков для совместного действия} */
     public boolean ready() {
-        return units.stream().allMatch(unit -> unit.remainingMovement() >= 2);
+        return routeGroup().ready();
     }
 
     /** {@return хватает ли отряду собственной опоры на исходной клетке} */
     public boolean mobile() {
-        return supported(units);
+        return routeGroup().mobile();
     }
 
     /**
-     * Проверяет опору оставшихся с учётом особенностей высадки.
-     * @param shipsStay останутся ли на месте участвующие в атаке корабли
-     * @return безопасно ли отделение группы для остальных
+     * Проверяет опору оставшихся.
+     * @param shipsStay остаются ли корабли при атаке с воды
+     * @return безопасно ли отделение группы
      */
     public boolean mayLeave(boolean shipsStay) {
-        var remaining = board.units(origin).stream()
-                .filter(unit -> !ids.contains(unit.id()) || shipsStay && !unit.type().canJoinGarrison()).toList();
-        return supported(remaining);
-    }
-
-    private boolean supported(List<Unit> group) {
-        var world = board.world();
-        return StackSupport.INSTANCE.unsupported(world.map(), world.rules().units(), origin, group).isEmpty();
+        return routeGroup().mayLeave(shipsStay);
     }
 
     /**
-     * Отличает штурм берега от обычного занятия клетки.
+     * Проверяет доступность места нападения.
      * @param target цель
-     * @return можно ли занять место противника или атаковать берег с воды
+     * @return допустим ли штурм
      */
     public boolean canAttack(Cell target) {
-        var world = board.world();
-        if (!mobile() && !board.ship(origin, side)) {
-            return false;
-        }
-        if (sailing()) {
-            return world.map().waterway(target) || world.map().hasGround(target);
-        }
-        return StackSupport.INSTANCE.unsupported(world.map(), world.rules().units(), target, units).isEmpty();
+        return routeGroup().canAttack(target);
     }
 
     /** {@return позиция после списания двух очков за действие} */
     public WorldState pay() {
         var next = board.world();
         for (var unit : units) {
-            next = next.withRemainingMovement(unit.id(), unit.remainingMovement() - 2);
+            next = next.withRemainingMovement(unit.id(), unit.remainingMovement() - MovementAllowance.ACTION_COST);
         }
         return next;
     }

@@ -28,11 +28,12 @@ final class Journey {
         for (int i = 0; i < limit; i++) {
             boolean last = i == path.size() - 1;
             var target = path.get(i);
-            var step = party.step(world.map(), target, points);
+            var board = new Board(world);
+            var current = world.troops().location(group.units().getFirst().id()).orElseThrow();
+            var step = party.step(world.map(), target, points, board.units(current));
             if (step.isEmpty()) {
                 return world.troops().cancel(group.side(), group.ids());
             }
-            var board = new Board(world);
             if (step.orElseThrow().nextRound() || !board.supports(target, group.units())) {
                 break;
             }
@@ -43,7 +44,7 @@ final class Journey {
             world = world.troops().recordStep(group.side(), group.units().getFirst().id());
             world = spend(world, points);
             steps.add(target);
-            if (world.bags().visibleTo(group.side(), target).isPresent()) {
+            if (new Board(world).pickup(target, group.side(), List.of())) {
                 break;
             }
         }

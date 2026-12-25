@@ -56,7 +56,8 @@ final class Companies {
 
     private void recruit(List<Company> result, Cell cell, Set<UnitId> assigned) {
         var troops = position.troops(cell).stream()
-                .filter(unit -> unit.type().canJoinGarrison() && unit.remainingMovement() > 0)
+                .filter(unit -> unit.type().canJoinGarrison()
+                        && (unit.remainingMovement() > 0 || unit.type().canCarryBonuses()))
                 .filter(unit -> !assigned.contains(unit.id()))
                 .sorted(Comparator.comparingInt(Unit::strength).reversed()).toList();
         if (troops.size() == 1 && position.town(cell) != null && position.troops(cell).size() == 1
@@ -79,10 +80,13 @@ final class Companies {
     }
 
     private void add(List<Company> result, Cell cell, List<Unit> troops, Optional<MoveOrder> order) {
-        if (troops.isEmpty() || troops.stream().anyMatch(u -> u.remainingMovement() == 0)) {
+        if (troops.isEmpty()) {
             return;
         }
         var company = Company.of(cell, troops, order);
+        if (company.points() == 0) {
+            return;
+        }
         if (position.view.map().hasGround(cell)) {
             result.add(company);
         } else if (company.profile() == MovementProfile.FLIGHT && mayLeave(company)) {
