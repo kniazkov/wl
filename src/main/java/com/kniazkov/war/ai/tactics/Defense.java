@@ -21,11 +21,16 @@ import java.util.Set;
 
 /** Угроза ближайшего чужого хода. Для города берём самый опасный одиночный удар. */
 final class Defense {
+    private static final double MAX_RISK = 0.05;
     private final Position position;
+    private final boolean blocked;
     private final Map<Cell, List<Raid>> attacks = new HashMap<>();
 
     Defense(Position position) {
         this.position = position;
+        var towns = position.view.ownCastleCells();
+        blocked = towns.size() > 1 && position.view.gold() == 0
+                && position.town(towns.getFirst()).productionBlocked();
         for (var enemy : position.opponents()) {
             var troops = enemy.units().stream().filter(UnitType::canJoinGarrison)
                     .sorted(Comparator.comparingInt(UnitType::strength).reversed()).toList();
@@ -100,7 +105,16 @@ final class Defense {
 
     private boolean holds(List<Raid> raids, OwnCastleView town, List<Unit> guards) {
         return !guards.isEmpty() && raids.stream().allMatch(raid ->
-                fight(raid.attack(), town, guards).victory().signum() == 0);
+                holds(fight(raid.attack(), town, guards), town));
+    }
+
+    private boolean holds(BattleEstimate battle, OwnCastleView town) {
+        if (battle.victory().signum() == 0) {
+            return true;
+        }
+        // После дезертирства слабый налёт не должен навсегда связать весь оставшийся гарнизон.
+        return blocked && battle.victory().doubleValue() <= MAX_RISK
+                && risk(battle, town) < battle.loss().doubleValue();
     }
 
     double reinforcement(Company company, OwnCastleView town) {

@@ -41,9 +41,8 @@ public final class GameState {
         }
         TurnState first = new TurnOrder(world.snapshot(), human).first(1, TurnPhase.PAYROLL);
         var dates = GameRandom.initial(seed).forRecruitment(source -> Recruitment.initial(world, source));
-        var initial = new GameSnapshot(world.snapshot(), first, human, RoundMessages.EMPTY,
-                dates.random(), dates.value());
-        return new GameState(world, initial);
+        return new GameState(world, new GameSnapshot(world.snapshot(), first, human, RoundMessages.EMPTY,
+                dates.random(), dates.value()));
     }
 
     /**
@@ -77,10 +76,7 @@ public final class GameState {
         return snapshot.turn();
     }
 
-    /**
-     * Завершает заказы всех сторон и готовит сообщения начала следующего раунда.
-     * @return партия перед первым сообщением или выплатой жалования
-     */
+    /** {@return партия после выпуска войск, перед уведомлениями и выплатой жалования} */
     public GameState finishProduction() {
         require(TurnPhase.PRODUCTION);
         int round = Math.incrementExact(turn().round());
@@ -214,6 +210,10 @@ public final class GameState {
         return transition(world, order().next(turn(), following), RoundMessages.EMPTY);
     }
 
+    GameState withFronts(FrontHistory fronts) {
+        return new GameState(world, snapshot.withFronts(fronts));
+    }
+
     private TurnOrder order() {
         return new TurnOrder(world.snapshot(), snapshot.human());
     }
@@ -231,7 +231,7 @@ public final class GameState {
                          Map<Side, RecruitmentState> recruitment, PendingPickups pending) {
         var step = TurnContinuation.prepare(snapshot, updated, next, pending);
         var saved = new GameSnapshot(updated.snapshot(), step.turn(), snapshot.human(), messages,
-                random, recruitment, step.pickups(), step.castle());
+                random, recruitment, step.pickups(), step.castle(), snapshot.fronts().next(snapshot, updated, next));
         return new GameState(updated, saved);
     }
 

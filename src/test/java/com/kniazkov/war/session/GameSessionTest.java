@@ -57,11 +57,16 @@ final class GameSessionTest {
         var red = first.forPlayer(Side.RED);
         var blue = first.forPlayer(Side.BLUE);
         var empty = red.pendingDecision();
-        assertThrows(NullPointerException.class, () -> new PlayerPosition(null, red.inspection(), 1, true, empty));
-        assertThrows(NullPointerException.class, () -> new PlayerPosition(red.key(), null, 1, true, empty));
-        assertThrows(NullPointerException.class, () -> new PlayerPosition(red.key(), red.inspection(), 1, true, null));
+        var sites = red.sieges();
+        assertThrows(NullPointerException.class,
+                () -> new PlayerPosition(null, red.inspection(), 1, true, empty, sites));
+        assertThrows(NullPointerException.class, () -> new PlayerPosition(red.key(), null, 1, true, empty, sites));
+        assertThrows(NullPointerException.class,
+                () -> new PlayerPosition(red.key(), red.inspection(), 1, true, null, sites));
+        assertThrows(NullPointerException.class,
+                () -> new PlayerPosition(red.key(), red.inspection(), 1, true, empty, null));
         assertThrows(IllegalArgumentException.class,
-                () -> new PlayerPosition(red.key(), blue.inspection(), 1, true, empty));
+                () -> new PlayerPosition(red.key(), blue.inspection(), 1, true, empty, sites));
     }
 
     @Test
@@ -69,7 +74,7 @@ final class GameSessionTest {
         var red = first.forPlayer(Side.RED);
         for (int round : List.of(0, -1)) {
             assertThrows(IllegalArgumentException.class,
-                    () -> new PlayerPosition(red.key(), red.inspection(), round, true, Optional.empty()));
+                    () -> new PlayerPosition(red.key(), red.inspection(), round, true, Optional.empty(), red.sieges()));
         }
     }
 

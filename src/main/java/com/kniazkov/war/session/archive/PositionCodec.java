@@ -15,9 +15,9 @@ record PositionCodec(long number, MapData data, int stamp) {
         });
     }
 
-    GameState restore(SaveInput in, PositionHeader header) throws IOException {
+    GameState restore(SaveInput in, PositionHeader header, int format) throws IOException {
         var world = new WorldCodec(data).read(in);
-        var game = new RoundCodec(data).read(in, world, header.turn(), header.human());
+        var game = new RoundCodec(data).read(in, world, header.turn(), header.human(), format);
         in.checkEnd();
         if (game.observing() != header.observing()) {
             throw new IOException("Режим наблюдения не соответствует позиции");
@@ -26,14 +26,14 @@ record PositionCodec(long number, MapData data, int stamp) {
     }
 
     static void checkMap(long number, byte[] map, GameRules rules, PositionHeader header) throws IOException {
-        BinaryFile.MAP.decode(number, map, (in, original, version) -> {
+        BinaryFile.MAP.decode(number, map, (in, original, version, format) -> {
             checkPair(map, rules, original, header, in.readInt());
             return null;
         });
     }
 
     static PositionCodec load(long number, byte[] map, GameRules rules, PositionHeader header) throws IOException {
-        return BinaryFile.MAP.decode(number, map, (in, original, version) -> {
+        return BinaryFile.MAP.decode(number, map, (in, original, version, format) -> {
             var data = MapCodec.read(in, original);
             checkPair(map, rules, original, header, data.map().size());
             in.checkEnd();

@@ -52,7 +52,7 @@ final class PendingDecisionTest {
         var red = new SessionPosition(capture(Side.RED)).forPlayer(Side.RED);
         assertTrue(red.pendingDecision().isPresent());
         assertThrows(IllegalArgumentException.class, () -> new PlayerPosition(red.key(), red.inspection(),
-                red.round(), true, red.pendingDecision()));
+                red.round(), true, red.pendingDecision(), red.sieges()));
     }
 
     @Test
