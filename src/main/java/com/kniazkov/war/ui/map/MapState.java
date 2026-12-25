@@ -4,6 +4,7 @@ import com.kniazkov.war.core.economy.Budget;
 import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.core.unit.UnitId;
+import com.kniazkov.war.core.view.BagInspectionView;
 import com.kniazkov.war.core.view.CastleProductionView;
 import com.kniazkov.war.core.view.PlayerPosition;
 import java.util.Map;
@@ -26,5 +27,11 @@ public record MapState(PlayerPosition player, long gold, Budget forecast, Map<Ce
     /** Фиксирует доступные действия. */
     public MapState {
         castles = Map.copyOf(castles);
+    }
+
+    boolean free(Cell cell) {
+        var view = player.inspection();
+        return view.map().objectAt(cell).isEmpty() && view.ownerAt(cell).isEmpty()
+                && view.bag(cell) == BagInspectionView.ABSENT;
     }
 }
