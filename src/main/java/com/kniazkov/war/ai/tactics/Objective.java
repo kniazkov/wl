@@ -6,6 +6,7 @@ import com.kniazkov.war.core.unit.UnitType;
 import com.kniazkov.war.core.view.CastleInspectionView;
 import com.kniazkov.war.core.view.OwnCastleView;
 import com.kniazkov.war.core.view.StackInspectionView;
+import com.kniazkov.war.rules.combat.BattleEstimate;
 import com.kniazkov.war.rules.combat.BattleLine;
 import java.util.List;
 
@@ -25,6 +26,11 @@ record Objective(Cell cell, Owner owner, List<UnitType> units, BattleLine defens
         double acquired = value - (town.fortification() == 0 ? 0 : 0.5);
         double loss = town.owner() == Owner.NEUTRAL ? 0 : value;
         return new Objective(town.castle(), town.owner(), town.garrison(), line, acquired + loss);
+    }
+
+    double gain(BattleEstimate battle, double relief) {
+        double value = battle.victory().doubleValue() * (gain + relief) - battle.loss().doubleValue();
+        return owner == Owner.NEUTRAL ? value : value + battle.damage().doubleValue();
     }
 
     static double transfer(OwnCastleView town) {

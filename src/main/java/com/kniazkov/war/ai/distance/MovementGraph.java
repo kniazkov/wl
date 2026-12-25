@@ -75,7 +75,7 @@ final class MovementGraph {
         return costs[profile.ordinal()][vertex];
     }
 
-    private Cell coordinates(int index) {
+    Cell coordinates(int index) {
         return new Cell(index % map.size(), index / map.size());
     }
 

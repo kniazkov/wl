@@ -1,7 +1,6 @@
 package com.kniazkov.war.ai.tactics;
 
 import com.kniazkov.war.core.map.Cell;
-import com.kniazkov.war.core.side.Owner;
 import com.kniazkov.war.rules.combat.BattleEstimate;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -66,10 +65,7 @@ final class Assault {
         double chance = battle.victory().doubleValue();
         var group = lead.group();
         boolean now = lead.distance() <= group.points();
-        double gain = chance * (target.gain() + (now ? relief : 0)) - battle.loss().doubleValue();
-        if (target.owner() != Owner.NEUTRAL) {
-            gain += battle.damage().doubleValue();
-        }
+        double gain = target.gain(battle, now ? relief : 0);
         // Чем дольше поход, тем реже за то же время можно повторить сравнимый захват.
         double delay = Math.max(0, lead.distance() - group.points()) / (double) group.pace();
         double score = gain / (1 + delay);

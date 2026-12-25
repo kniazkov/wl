@@ -54,6 +54,11 @@ final class Position {
         return targets.get(cell);
     }
 
+    List<Objective> castles() {
+        return view.map().objects(MapObject.Type.CASTLE).stream().map(MapObject::origin)
+                .filter(targets::containsKey).map(targets::get).toList();
+    }
+
     List<Objective> opponents() {
         return targets.values().stream().filter(target -> target.owner() instanceof Side)
                 .sorted((a, b) -> compare(a.cell(), b.cell())).toList();

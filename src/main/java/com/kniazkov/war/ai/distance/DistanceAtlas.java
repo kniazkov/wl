@@ -21,6 +21,7 @@ import java.util.stream.Collectors;
 public final class DistanceAtlas {
     private final MovementGraph graph;
     private final int capacity;
+    private Coasts coasts;
     private final SequencedMap<Key, Slot> fields = new LinkedHashMap<>(16, 0.75f, true);
 
     /**
@@ -80,6 +81,25 @@ public final class DistanceAtlas {
      */
     public TacticalRoutes routes(Inspection view) {
         return new TacticalRoutes(graph, view);
+    }
+
+    /** {@return общая для всех сторон связность суши, водоёмов и побережий} */
+    public synchronized Coasts coasts() {
+        if (coasts == null) {
+            coasts = new Coasts(graph);
+        }
+        return coasts;
+    }
+
+    /**
+     * Строит подходы к берегам с учётом занятости на момент решения.
+     * @param view осмотр владельца
+     * @param ship клетка корабля
+     * @param passengers число перевозимых воинов, ноль при поиске места посадки
+     * @return доступные пути по воде и суше
+     */
+    public FerryRoutes ferry(Inspection view, Cell ship, int passengers) {
+        return new FerryRoutes(graph, view, ship, passengers);
     }
 
     private NearestField lookup(List<Cell> targetIds, MovementProfile profile) {
