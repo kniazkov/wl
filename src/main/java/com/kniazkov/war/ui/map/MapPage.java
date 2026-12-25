@@ -55,8 +55,9 @@ public final class MapPage implements Page, CommandControls {
         camera = new Camera(size, home);
         playback = new Playback(camera, refresh);
         squad = new Squad(home);
-        world = new Landscape(view);
-        mini = new Overview(view);
+        var roads = RoadSegment.on(view.map());
+        world = new Landscape(view, roads);
+        mini = new Overview(view, roads);
         routes = new Routes(view.map());
         orders = new Orders(camera, squad, send, refresh);
         buttons = new SidePanel(number, squad, orders, menu, this::home, finish);
@@ -144,7 +145,8 @@ public final class MapPage implements Page, CommandControls {
             routes.trail(sheet.pen(), area, camera, playback.remaining());
         } else {
             routes.draw(sheet.pen(), area, camera, squad.orders(view));
-            sheet.tap(area, p -> camera.cell(p).map(this::origin).ifPresent(orders::click));
+            sheet.surface(area, p -> camera.cell(p).filter(state::free).isPresent(), camera::drag,
+                    p -> camera.cell(p).map(this::origin).ifPresent(orders::click));
         }
         var details = new MapDetails(view);
         var bar = new Rectangle(0, height, width, 96);

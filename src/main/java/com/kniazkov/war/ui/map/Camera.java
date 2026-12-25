@@ -12,36 +12,47 @@ final class Camera {
     static final int TILE = 36;
     static final int MINI = 256;
     private final int size;
-    private Cell center;
+    private int centerX;
+    private int centerY;
     private Cell returnTo;
     private int width;
     private int height;
 
     Camera(int size, Cell center) {
         this.size = size;
-        this.center = center;
+        move(center);
     }
 
     void fit(int w, int h) {
         width = w;
         height = h;
-        move(center);
+        focus(centerX, centerY);
     }
 
     void move(Cell cell) {
-        center = new Cell(axis(cell.x(), width), axis(cell.y(), height));
+        focus(cell.x() * TILE + TILE / 2, cell.y() * TILE + TILE / 2);
+    }
+
+    private void focus(int x, int y) {
+        centerX = axis(x, width);
+        centerY = axis(y, height);
     }
 
     private int axis(int point, int length) {
-        if (length >= size * TILE) {
-            return size / 2;
+        int extent = size * TILE;
+        if (length >= extent) {
+            return extent / 2;
         }
-        int low = (length - 1) / (2 * TILE);
-        return Math.clamp(point, low, size - 1 - low);
+        int half = length / 2;
+        return Math.clamp(point, half, extent - length + half);
     }
 
     void pan(int dx, int dy) {
-        move(new Cell(center.x() + dx, center.y() + dy));
+        focus(centerX + dx * TILE, centerY + dy * TILE);
+    }
+
+    void drag(int dx, int dy) {
+        focus(centerX - dx, centerY - dy);
     }
 
     void navigate(int x, int y) {
@@ -50,7 +61,7 @@ final class Camera {
 
     private int offset(int location, int length) {
         int extra = length - size * TILE;
-        return extra > 0 ? extra / 2 : Math.clamp(length / 2 - location * TILE - TILE / 2, extra, 0);
+        return extra > 0 ? extra / 2 : length / 2 - location;
     }
 
     void transition(PlayerPosition previous, PlayerPosition next) {
@@ -82,28 +93,33 @@ final class Camera {
     }
 
     int left() {
-        return offset(center.x(), width);
+        return offset(centerX, width);
     }
 
     int top() {
-        return offset(center.y(), height);
+        return offset(centerY, height);
     }
 
     Optional<Cell> cell(Point p) {
+        if (p.x < 0 || p.y < 0 || p.x >= width || p.y >= height) {
+            return Optional.empty();
+        }
         int x = Math.floorDiv(p.x - left(), TILE);
         int y = Math.floorDiv(p.y - top(), TILE);
-        if (x < 0 || x >= size || y < 0 || y >= size || p.x >= width || p.y >= height) {
+        if (x < 0 || x >= size || y < 0 || y >= size) {
             return Optional.empty();
         }
         return Optional.of(new Cell(x, y));
     }
 
     Rectangle viewport() {
-        return new Rectangle(first(left()), first(top()), span(width), span(height));
+        int w = span(width);
+        int h = span(height);
+        return new Rectangle(first(left(), w), first(top(), h), w, h);
     }
 
-    private int first(int offset) {
-        return Math.max(0, Math.round(-offset * (float) MINI / (size * TILE)));
+    private int first(int offset, int span) {
+        return Math.clamp(Math.round(-offset * (float) MINI / (size * TILE)), 0, MINI - span);
     }
 
     private int span(int length) {

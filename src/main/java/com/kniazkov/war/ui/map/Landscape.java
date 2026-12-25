@@ -22,9 +22,9 @@ final class Landscape {
     private Landmarks landmarks;
     private final Coast coast;
 
-    Landscape(Inspection view) {
+    Landscape(Inspection view, List<RoadSegment> segments) {
         map = view.map();
-        roads = RoadSegment.on(map);
+        roads = segments;
         coast = new Coast(map);
         update(view);
     }

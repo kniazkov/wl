@@ -6,9 +6,13 @@ import com.kniazkov.war.core.side.Owner;
 import com.kniazkov.war.core.view.Inspection;
 import com.kniazkov.war.core.view.StackMarker;
 import com.kniazkov.war.ui.desk.Ink;
+import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.geom.Path2D;
 import java.awt.image.BufferedImage;
+import java.util.List;
 
 import static com.kniazkov.war.ui.map.Camera.MINI;
 
@@ -30,11 +34,11 @@ final class Overview {
     private final BufferedImage image = new BufferedImage(MINI, MINI, BufferedImage.TYPE_INT_RGB);
     private Mode mode;
 
-    Overview(Inspection view) {
+    Overview(Inspection view, List<RoadSegment> roads) {
         this.view = view;
         step = MINI / view.map().size();
-        colorMap = background(false);
-        grayMap = background(true);
+        colorMap = background(false, roads);
+        grayMap = background(true, roads);
         select(Mode.OWNERS);
     }
 
@@ -78,11 +82,12 @@ final class Overview {
         g.drawRect(frame.x, frame.y, frame.width - 1, frame.height - 1);
     }
 
-    private BufferedImage background(boolean grayScale) {
+    private BufferedImage background(boolean grayScale, List<RoadSegment> roads) {
         var buffer = new BufferedImage(MINI, MINI, BufferedImage.TYPE_INT_RGB);
         var g = buffer.createGraphics();
         try {
             terrain(g, grayScale);
+            roads(g, grayScale, roads);
         } finally {
             g.dispose();
         }
@@ -102,6 +107,24 @@ final class Overview {
                 g.fillRect(x * step, y * step, step, step);
             }
         }
+    }
+
+    private void roads(Graphics2D g, boolean grayScale, List<RoadSegment> roads) {
+        // Общий контур прокрашивается один раз, поэтому на стыках нет тёмных точек.
+        var path = new Path2D.Float();
+        float center = step == 4 ? 2 : step - 0.5f;
+        for (var road : roads) {
+            var a = road.from();
+            var b = road.to();
+            path.moveTo(a.x() * step + center, a.y() * step + center);
+            path.lineTo(b.x() * step + center, b.y() * step + center);
+        }
+        Ink.smooth(g);
+        g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+        float width = step == 4 ? 1.8f : 1;
+        g.setStroke(new BasicStroke(width, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.setColor(grayScale ? new Color(0x737373) : new Color(0x773D27));
+        g.draw(path);
     }
 
     private void castle(Graphics2D g, Cell cell) {

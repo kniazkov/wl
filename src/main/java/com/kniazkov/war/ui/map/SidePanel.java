@@ -48,10 +48,12 @@ record SidePanel(long number, Squad squad, Orders orders, Runnable menu, Runnabl
             sheet.center(sheet.text("viewer", number), new Rectangle(x, 399, MINI, 28),
                     new Font(Font.SERIF, Font.BOLD, 18));
             String hint = squad.selected() ? "moveHint" : "selectHint";
-            sheet.center(sheet.text(hint), new Rectangle(x, 435, MINI, 26),
-                    new Font(Font.SANS_SERIF, Font.PLAIN, 14));
-            sheet.center(sheet.text("rightHint"), new Rectangle(x, 460, MINI, 26),
-                    new Font(Font.SANS_SERIF, Font.PLAIN, 14));
+            var font = new Font(Font.SANS_SERIF, Font.PLAIN, 14);
+            sheet.center(sheet.text(hint), new Rectangle(x, 435, MINI, 26), font);
+            sheet.center(sheet.text("rightHint"), new Rectangle(x, 460, MINI, 26), font);
+            if (y >= 545) {
+                sheet.center(sheet.text("panHint"), new Rectangle(x, 485, MINI, 26), font);
+            }
         }
         var active = state.active();
         String title = active.map(side -> sheet.text("turnOf", sheet.text("side." + side)))

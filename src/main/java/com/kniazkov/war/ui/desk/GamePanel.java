@@ -29,7 +29,7 @@ public final class GamePanel extends JPanel {
     /** Области для событий по последней разметке. */
     private List<Sheet.Zone> zones = List.of();
     /** Удерживаемый элемент до отпускания кнопки. */
-    private Sheet.Zone pressed;
+    private Press pressed;
     /** Положение мыши в координатах страницы. */
     private Point mouse = new Point(-1, -1);
     /** Переход от единиц разметки к координатам Swing. */
@@ -90,6 +90,7 @@ public final class GamePanel extends JPanel {
     private void reset() {
         zones = List.of();
         pressed = null;
+        setCursor(Cursor.getDefaultCursor());
         focus = -1;
         repaint();
     }
@@ -155,12 +156,15 @@ public final class GamePanel extends JPanel {
         public void mousePressed(MouseEvent event) {
             if (SwingUtilities.isRightMouseButton(event)) {
                 pressed = null;
+                cursor();
                 page.inspect(Optional.of(location(event)));
                 repaint();
             } else if (SwingUtilities.isLeftMouseButton(event)) {
                 requestFocusInWindow();
                 focus = -1;
-                pressed = at(location(event));
+                var point = location(event);
+                var zone = at(point);
+                pressed = zone == null ? null : new Press(zone, point);
                 mouseDragged(event);
             }
         }
@@ -168,8 +172,9 @@ public final class GamePanel extends JPanel {
         @Override
         public void mouseDragged(MouseEvent event) {
             mouse = location(event);
-            if (pressed != null && pressed.drag() != null) {
-                pressed.drag().accept(mouse);
+            if (pressed != null) {
+                pressed.drag(mouse);
+                cursor();
             }
             repaint();
         }
@@ -186,22 +191,26 @@ public final class GamePanel extends JPanel {
             var target = pressed;
             pressed = null;
             mouse = location(event);
-            if (target != null && target.area().contains(mouse)) {
-                if (target.click() != null) {
-                    target.click().run();
-                } else if (target.tap() != null) {
-                    target.tap().accept(mouse);
-                }
+            if (target != null) {
+                target.release(mouse);
             }
+            cursor();
             repaint();
         }
 
         @Override
         public void mouseMoved(MouseEvent event) {
             mouse = location(event);
-            int cursor = at(mouse) == null ? Cursor.DEFAULT_CURSOR : Cursor.HAND_CURSOR;
-            setCursor(Cursor.getPredefinedCursor(cursor));
+            cursor();
             repaint();
+        }
+
+        private void cursor() {
+            int shape = at(mouse) == null ? Cursor.DEFAULT_CURSOR : Cursor.HAND_CURSOR;
+            if (pressed != null && pressed.panning()) {
+                shape = Cursor.MOVE_CURSOR;
+            }
+            setCursor(Cursor.getPredefinedCursor(shape));
         }
 
         @Override

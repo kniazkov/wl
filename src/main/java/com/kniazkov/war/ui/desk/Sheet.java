@@ -8,7 +8,9 @@ import java.awt.Point;
 import java.awt.Rectangle;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 import static com.kniazkov.war.ui.desk.Ink.DIM;
 import static com.kniazkov.war.ui.desk.Ink.GOLD;
@@ -38,7 +40,10 @@ public final class Sheet {
         }
     }
 
-    record Zone(Rectangle area, Runnable click, Consumer<Point> drag, Consumer<Point> tap) {
+    record Pan(Predicate<Point> allowed, BiConsumer<Integer, Integer> shift) {
+    }
+
+    record Zone(Rectangle area, Runnable click, Consumer<Point> drag, Consumer<Point> tap, Pan pan) {
     }
 
     private final Graphics2D pen;
@@ -127,7 +132,7 @@ public final class Sheet {
      * @param action действие
      */
     public void click(Rectangle box, Runnable action) {
-        zones.add(new Zone(box, action, null, null));
+        zones.add(new Zone(box, action, null, null, null));
     }
 
     /**
@@ -136,7 +141,7 @@ public final class Sheet {
      * @param action обработчик в координатах экрана
      */
     public void drag(Rectangle box, Consumer<Point> action) {
-        zones.add(new Zone(box, null, action, null));
+        zones.add(new Zone(box, null, action, null, null));
     }
 
     /**
@@ -145,7 +150,19 @@ public final class Sheet {
      * @param action действие
      */
     public void tap(Rectangle box, Consumer<Point> action) {
-        zones.add(new Zone(box, null, null, action));
+        zones.add(new Zone(box, null, null, action, null));
+    }
+
+    /**
+     * Различает щелчок и перетаскивание в одной области. Захват проверяется только при нажатии.
+     * @param box границы области
+     * @param allowed можно ли тянуть за начальную точку
+     * @param shift сдвиг с предыдущего события в единицах разметки
+     * @param select действие при обычном щелчке
+     */
+    public void surface(Rectangle box, Predicate<Point> allowed, BiConsumer<Integer, Integer> shift,
+                        Consumer<Point> select) {
+        zones.add(new Zone(box, null, null, select, new Pan(allowed, shift)));
     }
 
     /**
