@@ -30,13 +30,15 @@ final class Fronts {
         if (ranked.isEmpty()) {
             return Optional.empty();
         }
-        var best = ranked.getFirst();
-        if (!nearby(best) || ranked.stream().noneMatch(plan -> different(best, plan))) {
-            return Optional.of(Tactics.action(position, best));
+        var inertia = new Inertia(position, ranked);
+        var candidates = ranked.stream().filter(plan -> !inertia.repeats(plan)).toList();
+        var best = candidates.getFirst();
+        if (!nearby(best) || candidates.stream().noneMatch(plan -> different(best, plan))) {
+            return Optional.of(Tactics.action(position, inertia.choose(best)));
         }
-        for (var plan : ranked) {
+        for (var plan : candidates) {
             if (nearby(plan) && accepts(plan.target())) {
-                offer(plan, position.target(plan.target()));
+                bids.add(bid(plan, position.target(plan.target()), inertia.alternative(plan)));
             }
         }
         return next();
@@ -61,17 +63,22 @@ final class Fronts {
     }
 
     void offer(Proposal plan, Objective goal) {
+        bids.add(bid(plan, goal, Optional.empty()));
+    }
+
+    private Bid bid(Proposal plan, Objective goal, Optional<Proposal> previous) {
         var ids = plan.forces().stream().flatMap(group -> group.ids().stream()).collect(Collectors.toSet());
         var reply = Counterplay.NONE;
         if (goal != null && nearby(plan) && plan.distance() > plan.group().points()) {
             reply = forecast(goal, plan.forces(), plan.score());
         }
-        bids.add(new Bid(Tactics.action(position, plan), ids, defense.interests(plan.target()), plan.score(), reply));
+        return new Bid(Tactics.action(position, plan), ids, defense.interests(plan.target()), plan.score(),
+                reply, previous);
     }
 
     void gather(Objective goal, Company force, double score, Tactics.Action order) {
         var reply = forecast(goal, List.of(force), score);
-        bids.add(new Bid(order, force.ids(), defense.interests(goal.cell()), score, reply));
+        bids.add(new Bid(order, force.ids(), defense.interests(goal.cell()), score, reply, Optional.empty()));
     }
 
     private Counterplay forecast(Objective goal, List<Company> forces, double score) {
@@ -82,7 +89,7 @@ final class Fronts {
         Choice best = null;
         for (int i = 0; i < bids.size(); i++) {
             var first = bids.get(i);
-            best = new Choice(first, first.secure(), first.score()).prefer(best);
+            best = first.alone().prefer(best);
             for (int j = i + 1; j < bids.size(); j++) {
                 var second = bids.get(j);
                 if (first.compatible(second)) {
@@ -90,11 +97,26 @@ final class Fronts {
                 }
             }
         }
-        return Optional.ofNullable(best).map(choice -> choice.lead().order());
+        return Optional.ofNullable(best).map(this::retain).map(choice -> choice.lead().order());
+    }
+
+    private Choice retain(Choice winner) {
+        // По одному изменению относительно исходного результата. Допуски двух фронтов не суммируем.
+        var first = replace(winner, winner.lead(), winner.partner());
+        var second = winner.partner().flatMap(other -> replace(winner, other, Optional.of(winner.lead())));
+        return first.map(choice -> choice.prefer(second.orElse(null))).or(() -> second).orElse(winner);
+    }
+
+    private Optional<Choice> replace(Choice winner, Bid changed, Optional<Bid> partner) {
+        return changed.previous().map(plan -> bid(plan, position.target(plan.target()), Optional.empty()))
+                .filter(next -> partner.isEmpty() || next.compatible(partner.orElseThrow()))
+                .map(next -> partner.map(next::pair).orElseGet(next::alone))
+                .filter(next -> Inertia.within(winner.secure(), next.secure(),
+                        partner.map(Bid::secure).orElse(0.0)));
     }
 
     private record Bid(Tactics.Action order, Set<UnitId> participants, Set<Cell> interests, double score,
-                       Counterplay reply) {
+                       Counterplay reply, Optional<Proposal> previous) {
         boolean compatible(Bid other) {
             return Collections.disjoint(interests, other.interests)
                     && Collections.disjoint(participants, other.participants);
@@ -104,15 +126,20 @@ final class Fronts {
             return score - reply.loss();
         }
 
+        Choice alone() {
+            return new Choice(this, Optional.empty(), secure(), score);
+        }
+
         Choice pair(Bid other) {
             double total = score + other.score();
             var lead = secure() >= other.secure() ? this : other;
-            return new Choice(lead, total - reply.together(other.reply()), total);
+            return new Choice(lead, Optional.of(lead == this ? other : this),
+                    total - reply.together(other.reply()), total);
         }
     }
 
     /** При одинаковом результате против подвижной обороны сравниваем исходные гарнизоны. */
-    private record Choice(Bid lead, double secure, double total) {
+    private record Choice(Bid lead, Optional<Bid> partner, double secure, double total) {
         Choice prefer(Choice previous) {
             if (previous == null || secure > previous.secure() || secure == previous.secure()
                     && total > previous.total()) {

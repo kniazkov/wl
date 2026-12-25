@@ -116,9 +116,6 @@ final class Visits {
     private Proposal plan(Company group, Arrival route, double benefit, double chance) {
         double delay = Math.max(0, route.points() - group.points()) / (double) group.pace();
         double score = benefit / (1 + delay);
-        if (group.follows(route.cell())) {
-            score *= 1.1;
-        }
         return new Proposal(group, route.cell(), score, chance, route.points());
     }
 }

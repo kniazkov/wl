@@ -13,11 +13,13 @@ import java.util.Optional;
  * @param inspection осмотр мира в этой версии с правами той же стороны
  * @param round номер текущего раунда, начиная с единицы
  * @param canIssueOrders ждёт ли игра приказов этой стороны в данной позиции
+ * @param marches незаконченные переходы этой стороны по номерам приказов
  * @param sieges наблюдения этой стороны у чужих замков
  * @param pendingDecision открытое для этой стороны обязательное окно или сообщение
  */
 public record PlayerPosition(PositionKey key, Inspection inspection, int round, boolean canIssueOrders,
-                             Optional<PendingDecision> pendingDecision, Map<Cell, Siege> sieges) {
+                             Optional<PendingDecision> pendingDecision, Map<Cell, Siege> sieges,
+                             Map<Long, MarchStage> marches) {
     /**
      * Проверяет номер раунда, сторону и совместимость доступных действий.
      * @throws NullPointerException если отсутствует обязательное поле
@@ -26,6 +28,7 @@ public record PlayerPosition(PositionKey key, Inspection inspection, int round, 
      */
     public PlayerPosition {
         sieges = Map.copyOf(sieges);
+        marches = Map.copyOf(marches);
         Objects.requireNonNull(key, "key");
         Objects.requireNonNull(inspection, "inspection");
         Objects.requireNonNull(pendingDecision, "pendingDecision");

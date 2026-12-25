@@ -229,10 +229,7 @@ public final class GameState {
 
     GameState transition(WorldState updated, TurnState next, RoundMessages messages, GameRandom random,
                          Map<Side, RecruitmentState> recruitment, PendingPickups pending) {
-        var step = TurnContinuation.prepare(snapshot, updated, next, pending);
-        var saved = new GameSnapshot(updated.snapshot(), step.turn(), snapshot.human(), messages,
-                random, recruitment, step.pickups(), step.castle(), snapshot.fronts().next(snapshot, updated, next));
-        return new GameState(updated, saved);
+        return new GameState(updated, snapshot.after(updated, next, messages, random, recruitment, pending));
     }
 
     void require(TurnPhase phase, Side side) {
