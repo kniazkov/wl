@@ -1,6 +1,7 @@
 package com.kniazkov.war.session;
 
 import com.kniazkov.war.ai.distance.DistanceAtlas;
+import com.kniazkov.war.ai.graph.PositionGraph;
 import com.kniazkov.war.ai.tactics.Tactics;
 import com.kniazkov.war.core.command.CancelOrder;
 import com.kniazkov.war.core.command.EndTurn;
@@ -132,8 +133,8 @@ final class MarchHistoryTest {
     }
 
     private Tactics.Action choice(DistanceAtlas atlas, GameState game) {
-        var player = view(game);
-        return new Tactics(atlas, Set.of(), player).analyze(player.inspection()).orElseThrow();
+        var player = new PositionGraph(view(game));
+        return new Tactics(atlas, Set.of(), player).analyze(player.facts()).orElseThrow();
     }
 
     private WorldState twoFronts(Cell west, Cell east) {
@@ -148,8 +149,8 @@ final class MarchHistoryTest {
     }
 
     private MarchStage stage(GameState game) {
-        var player = view(game);
-        var number = player.inspection().ownOrders().getFirst().order().sequence();
+        var player = new PositionGraph(view(game));
+        var number = player.facts().ownOrders().getFirst().order().sequence();
         return player.marches().get(number);
     }
 

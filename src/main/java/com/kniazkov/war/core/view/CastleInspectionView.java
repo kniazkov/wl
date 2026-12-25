@@ -42,4 +42,9 @@ public record CastleInspectionView(Cell castle, Owner owner, int fortification, 
             throw new IllegalArgumentException("После захвата замка запись справочника недоступна");
         }
     }
+
+    /** {@return налог для прогноза: известная сумма или 35 для ещё не изученного замка} */
+    public int estimatedTax() {
+        return knownTax.orElse(35);
+    }
 }

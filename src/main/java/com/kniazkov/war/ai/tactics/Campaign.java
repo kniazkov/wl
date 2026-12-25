@@ -1,8 +1,8 @@
 package com.kniazkov.war.ai.tactics;
 
+import com.kniazkov.war.ai.graph.PositionGraph;
 import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.view.MarchStage;
-import com.kniazkov.war.core.view.PlayerPosition;
 import com.kniazkov.war.core.view.Siege;
 import java.util.Map;
 
@@ -21,8 +21,8 @@ record Campaign(Map<Cell, Siege> sites, int round, Treasury treasury, Map<Long, 
         sites = Map.copyOf(sites);
     }
 
-    static Campaign of(PlayerPosition player) {
-        return new Campaign(player.sieges(), player.round(), new Treasury(player.inspection()),
+    static Campaign of(PositionGraph player) {
+        return new Campaign(player.sieges(), player.round(), new Treasury(player.facts()),
                 player.marches());
     }
 

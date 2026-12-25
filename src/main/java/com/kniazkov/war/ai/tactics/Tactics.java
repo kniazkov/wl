@@ -2,6 +2,7 @@ package com.kniazkov.war.ai.tactics;
 
 import com.kniazkov.war.ai.distance.DistanceAtlas;
 import com.kniazkov.war.ai.distance.TacticalRoutes.Arrival;
+import com.kniazkov.war.ai.graph.PositionGraph;
 import com.kniazkov.war.ai.pass.Pass;
 import com.kniazkov.war.core.command.CancelOrder;
 import com.kniazkov.war.core.command.Command;
@@ -11,7 +12,6 @@ import com.kniazkov.war.core.unit.UnitId;
 import com.kniazkov.war.core.view.BagInspectionView;
 import com.kniazkov.war.core.view.Inspection;
 import com.kniazkov.war.core.view.OrderView;
-import com.kniazkov.war.core.view.PlayerPosition;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -37,13 +37,13 @@ public final class Tactics implements Pass<Inspection, Optional<Tactics.Action>>
     }
 
     /**
-     * Учитывает историю противостояний и срок ближайшей нехватки золота.
+     * Использует уже собранную P01 позицию, не повторяя осмотр.
      * @param atlas география партии
      * @param used уже занятые воины
-     * @param player позиция текущей стороны
+     * @param graph неизменяемый граф текущей стороны
      */
-    public Tactics(DistanceAtlas atlas, Set<UnitId> used, PlayerPosition player) {
-        this(atlas, used, Campaign.of(player));
+    public Tactics(DistanceAtlas atlas, Set<UnitId> used, PositionGraph graph) {
+        this(atlas, used, Campaign.of(graph));
     }
 
     private Tactics(DistanceAtlas atlas, Set<UnitId> used, Campaign campaign) {

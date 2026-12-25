@@ -1,6 +1,8 @@
 package com.kniazkov.war.ai.turn;
 
 import com.kniazkov.war.ai.distance.DistanceAtlas;
+import com.kniazkov.war.ai.graph.PositionGraph;
+import com.kniazkov.war.ai.graph.PositionGraphPass;
 import com.kniazkov.war.ai.knights.KnightExchange;
 import com.kniazkov.war.ai.pass.PassRequest;
 import com.kniazkov.war.ai.tactics.Fleet;
@@ -52,8 +54,14 @@ public final class ComputerTurn {
      * @return ответ, приказ или завершение хода
      */
     public Command next(PlayerPosition position) {
+        var request = new PassRequest<>(position.key(), position);
+        var graph = request.run(PositionGraphPass.INSTANCE).valueFor(position.key()).orElseThrow();
+        return decide(graph);
+    }
+
+    private Command decide(PositionGraph position) {
         if (position.canIssueOrders()) {
-            var view = position.inspection();
+            var view = position.facts();
             survivors(view);
             return exchange.next(view).or(() -> confirm(position))
                     .or(() -> production(view)).or(() -> fleet.next(view, moved))
@@ -62,14 +70,14 @@ public final class ComputerTurn {
         }
         return switch (position.pendingDecision().orElseThrow()) {
             case CastleProductionView ignored -> CastleCommand.Close.INSTANCE;
-            case PickupView pickup -> exchange.answer(position.inspection(), pickup);
+            case PickupView pickup -> exchange.answer(position.facts(), pickup);
             case RecruitmentView.Offer ignored -> RecruitmentCommand.ACCEPT;
             default -> throw new IllegalStateException("Нет команды для этого этапа");
         };
     }
 
-    private Optional<Command> confirm(PlayerPosition position) {
-        var view = position.inspection();
+    private Optional<Command> confirm(PositionGraph position) {
+        var view = position.facts();
         for (var entry : view.ownOrders()) {
             var order = entry.order();
             if (order.goal().awaiting() && confirmed.add(order.sequence())) {
@@ -117,8 +125,8 @@ public final class ComputerTurn {
         return Optional.empty();
     }
 
-    private Optional<Command> move(PlayerPosition position) {
-        var request = new PassRequest<>(position.key(), position.inspection());
+    private Optional<Command> move(PositionGraph position) {
+        var request = new PassRequest<>(position.key(), position.facts());
         var busy = new HashSet<>(moved);
         busy.addAll(fleet.reserved());
         var tactics = new Tactics(atlas, busy, position);

@@ -20,6 +20,7 @@ import com.kniazkov.war.core.view.PendingDecision;
 import com.kniazkov.war.core.view.PickupView;
 import com.kniazkov.war.core.view.PlayerPosition;
 import com.kniazkov.war.core.view.RecruitmentView;
+import com.kniazkov.war.core.view.TurnView;
 import com.kniazkov.war.engine.recruitment.RecruitmentState;
 import com.kniazkov.war.engine.state.WorldState;
 import com.kniazkov.war.engine.state.castle.CastleState;
@@ -52,7 +53,9 @@ final class PendingDecisionTest {
         var red = new SessionPosition(capture(Side.RED)).forPlayer(Side.RED);
         assertTrue(red.pendingDecision().isPresent());
         assertThrows(IllegalArgumentException.class, () -> new PlayerPosition(red.key(), red.inspection(),
-                red.round(), true, red.pendingDecision(), red.sieges(), red.marches()));
+                TurnView.of(TurnState.forSide(red.round(), TurnPhase.ORDERS, Side.RED), red.key()),
+                red.pendingDecision(),
+                red.sieges(), red.marches()));
     }
 
     @Test

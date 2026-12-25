@@ -1,6 +1,7 @@
 package com.kniazkov.war.session;
 
 import com.kniazkov.war.ai.distance.DistanceAtlas;
+import com.kniazkov.war.ai.graph.PositionGraph;
 import com.kniazkov.war.ai.tactics.Tactics;
 import com.kniazkov.war.core.command.CastleCommand;
 import com.kniazkov.war.core.command.FieldCommand;
@@ -135,9 +136,9 @@ final class FrontsTest {
     }
 
     private FieldCommand.MoveTo plan(GameState game, Set<UnitId> busy) {
-        var player = view(game);
+        var player = new PositionGraph(view(game));
         var ai = new Tactics(new DistanceAtlas(game.world().map(), 4), busy, player);
-        var action = ai.analyze(player.inspection()).orElseThrow();
+        var action = ai.analyze(player.facts()).orElseThrow();
         return assertInstanceOf(FieldCommand.MoveTo.class, action.command());
     }
 }
