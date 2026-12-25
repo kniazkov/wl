@@ -13,6 +13,7 @@ import java.util.Optional;
 public final class TravelParty {
     private final List<Traveller> members;
     private final boolean uniform;
+    private final boolean doubled;
 
     /**
      * Определяет транспорт по составу именно этого приказа.
@@ -24,11 +25,11 @@ public final class TravelParty {
         boolean flight = units.stream().anyMatch(unit -> unit.bonuses().contains(Bonus.FLIGHT));
         boolean carry = !flight && units.size() > 1
                 && units.stream().filter(unit -> !unit.type().canFly()).count() == 1;
-        boolean doubled = units.stream().anyMatch(unit -> unit.bonuses().contains(Bonus.MOVEMENT));
+        doubled = MovementAllowance.doubled(units);
         members = units.stream().map(unit -> {
             boolean passenger = sailing ? unit.type() != types.ship() : carry && unit.type() == types.knight();
             var profile = sailing ? MovementProfile.SHIP : profile(types, unit, flight || passenger);
-            return new Traveller(unit, profile, passenger, unit.type().movement() * (doubled ? 2 : 1));
+            return new Traveller(unit, profile, passenger, MovementAllowance.full(unit, doubled));
         }).toList();
         uniform = members.stream().filter(member -> !member.passenger()).map(Traveller::pace).distinct().count() == 1;
     }
@@ -66,6 +67,19 @@ public final class TravelParty {
      * @return расход и остатки или пустой результат при непроходимом рельефе
      */
     public Optional<Step> step(WorldMap map, Cell target, List<Integer> points) {
+        return step(map, target, points, List.of());
+    }
+
+    /**
+     * Рассчитывает шаг с учётом состава стека на привале. В случае остановки до
+     * следующего раунда бонус движения любого остающегося на клетке рыцаря влияет на запас.
+     * @param map общая карта
+     * @param target место прибытия
+     * @param points остатки перед шагом
+     * @param atStop воины на текущей клетке, кроме движущейся группы
+     * @return результат или пустое значение для невозможного шага
+     */
+    public Optional<Step> step(WorldMap map, Cell target, List<Integer> points, List<Unit> atStop) {
         boolean wait = false;
         int cost = 0;
         var costs = new ArrayList<Integer>(members.size());
@@ -82,12 +96,41 @@ public final class TravelParty {
                 cost += value;
             }
         }
+        var available = wait ? refill(atStop) : points;
         var rest = new ArrayList<Integer>(members.size());
         for (int i = 0; i < members.size(); i++) {
-            int before = wait ? members.get(i).maximum() : points.get(i);
+            int before = available.get(i);
+            if (!members.get(i).passenger() && before < costs.get(i)) {
+                return Optional.empty();
+            }
             rest.add(Math.max(0, before - costs.get(i)));
         }
         return Optional.of(new Step(wait, cost, rest));
+    }
+
+    /**
+     * Восстанавливает очки движущейся группы после остановки в общем стеке.
+     * @param atStop остальные воины на клетке
+     * @return полный запас каждого участника
+     */
+    public List<Integer> refill(List<Unit> atStop) {
+        boolean faster = doubled || MovementAllowance.doubled(atStop);
+        return members.stream().map(member -> MovementAllowance.full(member.unit(), faster)).toList();
+    }
+
+    /**
+     * Общий остаток независимо движущихся участников; пассажиры не задерживают отряд.
+     * @param points остатки в порядке участников
+     * @return наименьший запас движущегося самостоятельно
+     */
+    public int available(List<Integer> points) {
+        int result = Integer.MAX_VALUE;
+        for (int i = 0; i < members.size(); i++) {
+            if (!members.get(i).passenger()) {
+                result = Math.min(result, points.get(i));
+            }
+        }
+        return result;
     }
 
     /**

@@ -30,11 +30,13 @@ record Company(Cell origin, List<Unit> units, Optional<MoveOrder> order, Set<Uni
     }
 
     int points() {
-        return units.stream().mapToInt(Unit::remainingMovement).min().orElseThrow();
+        var party = new TravelParty(UnitCatalog.V1, units);
+        return party.available(party.initial());
     }
 
     int pace() {
-        return units.stream().mapToInt(unit -> unit.type().movement()).min().orElseThrow();
+        var party = new TravelParty(UnitCatalog.V1, units);
+        return party.available(party.refill(List.of()));
     }
 
     boolean follows(Cell target) {

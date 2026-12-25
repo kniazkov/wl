@@ -13,10 +13,12 @@ record Passages(Position position, Defense defense, Set<Cell> reserved) {
         var view = position.view;
         var march = position.routes.march(group.origin(), view.observer(), group.profile(),
                 group.units().size(), group.points());
+        var exact = new FinalRoutes(position);
         for (var cell : view.enemyStackCells()) {
             if (view.map().hasGround(cell)) {
                 for (var path : march.through(cell)) {
-                    if (path.detour() > group.points() && position.opposingCastle(path.castle().cell())) {
+                    if (path.detour() > group.points() && position.opposingCastle(path.castle().cell())
+                            && !exact.ready(group, path.castle().cell())) {
                         consider(group, position.target(cell), path, plans);
                     }
                 }

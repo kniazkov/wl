@@ -1,8 +1,7 @@
-package com.kniazkov.war.engine.movement;
+package com.kniazkov.war.rules.movement;
 
 import com.kniazkov.war.core.command.OrderGoal;
 import com.kniazkov.war.core.map.Cell;
-import com.kniazkov.war.rules.movement.TravelParty;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -15,8 +14,8 @@ import java.util.Set;
 
 /** Поиск пути с отдельными остатками очков смешанного отряда на каждой развилке. */
 public final class RouteSearch {
-    private final Detachment group;
-    private final Board board;
+    private final RouteGroup group;
+    private final RouteBoard board;
     private final Cell target;
     private final TravelParty party;
     private final Set<Cell> previous;
@@ -33,13 +32,13 @@ public final class RouteSearch {
      * @param kind назначение последнего шага
      * @param previous остаток старого маршрута при обходе препятствия
      */
-    public RouteSearch(Detachment group, Cell target, OrderGoal.Kind kind, List<Cell> previous) {
+    public RouteSearch(RouteGroup group, Cell target, OrderGoal.Kind kind, List<Cell> previous) {
         this.group = group;
         board = group.board();
         this.target = target;
         this.kind = kind;
         this.previous = new HashSet<>(previous);
-        party = new TravelParty(board.world().rules().units(), group.units());
+        party = new TravelParty(board.catalog(), group.units());
         approach = kind == OrderGoal.Kind.APPROACH || board.hostile(target, group.side()) || board.guarded(target);
         queue = new PriorityQueue<>(Comparator.comparingInt(this::metric)
                 .thenComparingInt(Path::cost).thenComparingLong(Path::serial));
@@ -77,12 +76,12 @@ public final class RouteSearch {
         for (var cell : board.neighbors(path.cell())) {
             var next = board.site(cell);
             if (next.equals(target) && approach) {
-                if (kind != OrderGoal.Kind.APPROACH || board.world().map().hasGround(path.cell())) {
+                if (kind != OrderGoal.Kind.APPROACH || board.map().hasGround(path.cell())) {
                     enqueue(new Path(next, path, path.points(), path.round(), path.cost(),
                             path.benefit(), path.overlap(), serial++));
                 }
             } else if (passable(next) && !path.repeats(next)) {
-                party.step(board.world().map(), next, path.points()).ifPresent(step ->
+                party.step(board.map(), next, path.points(), board.units(path.cell())).ifPresent(step ->
                         enqueue(new Path(next, path, step.remaining(), path.round() + (step.nextRound() ? 1 : 0),
                                 path.cost() + step.cost(), path.benefit() | benefit(next),
                                 path.overlap() + (previous.contains(next) ? 1 : 0), serial++)));
@@ -95,19 +94,18 @@ public final class RouteSearch {
             return !approach;
         }
         return !board.hostile(next, group.side()) && !board.guarded(next)
-                && board.fits(next, group.ids().size()) && board.supports(next, group.units());
+                && board.fits(next, group.units().size()) && board.supports(next, group.units());
     }
 
     private int benefit(Cell cell) {
-        var world = board.world();
-        var object = world.map().objectAt(cell);
+        var object = board.map().objectAt(cell);
         if (object.isEmpty()) {
             return 0;
         }
         return switch (object.orElseThrow().type()) {
             case TEMPLE -> group.units().stream().anyMatch(unit ->
                     unit.strength() < 9 && !unit.temples().contains(cell)) ? 2 : 0;
-            case LIBRARY -> group.knight() && !world.snapshot().libraryAccess().contains(group.side()) ? 1 : 0;
+            case LIBRARY -> group.knight() && !board.library(group.side()) ? 1 : 0;
             default -> 0;
         };
     }

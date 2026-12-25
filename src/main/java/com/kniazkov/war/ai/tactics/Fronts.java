@@ -17,12 +17,14 @@ final class Fronts {
     private static final int ALTERNATIVES = 4;
     private final Position position;
     private final Defense defense;
+    private final FinalRoutes exact;
     private final List<Bid> bids = new ArrayList<>();
     private final Map<Cell, Integer> counts = new HashMap<>();
 
     Fronts(Position position, Defense defense) {
         this.position = position;
         this.defense = defense;
+        exact = new FinalRoutes(position);
     }
 
     Optional<Tactics.Action> choose(List<Proposal> plans) {
@@ -32,16 +34,23 @@ final class Fronts {
         }
         var inertia = new Inertia(position, ranked);
         var candidates = ranked.stream().filter(plan -> !inertia.repeats(plan)).toList();
-        var best = candidates.getFirst();
+        var first = candidates.stream().map(exact::refine).flatMap(Optional::stream).findFirst();
+        return first.flatMap(best -> choose(best, candidates, inertia));
+    }
+
+    private Optional<Tactics.Action> choose(Proposal best, List<Proposal> candidates, Inertia inertia) {
         if (!nearby(best) || candidates.stream().noneMatch(plan -> different(best, plan))) {
-            return Optional.of(Tactics.action(position, inertia.choose(best)));
+            var retained = exact.refine(inertia.choose(best)).orElse(best);
+            return Optional.of(Tactics.action(position, retained));
         }
         for (var plan : candidates) {
             if (nearby(plan) && accepts(plan.target())) {
-                bids.add(bid(plan, position.target(plan.target()), inertia.alternative(plan)));
+                exact.refine(plan).filter(this::nearby).ifPresent(refined ->
+                        bids.add(bid(refined, position.target(refined.target()),
+                                inertia.alternative(plan).flatMap(exact::refine))));
             }
         }
-        return next();
+        return next().or(() -> Optional.of(Tactics.action(position, best)));
     }
 
     private boolean different(Proposal first, Proposal other) {
@@ -63,7 +72,7 @@ final class Fronts {
     }
 
     void offer(Proposal plan, Objective goal) {
-        bids.add(bid(plan, goal, Optional.empty()));
+        exact.refine(plan).ifPresent(refined -> bids.add(bid(refined, goal, Optional.empty())));
     }
 
     private Bid bid(Proposal plan, Objective goal, Optional<Proposal> previous) {
@@ -77,8 +86,10 @@ final class Fronts {
     }
 
     void gather(Objective goal, Company force, double score, Tactics.Action order) {
-        var reply = forecast(goal, List.of(force), score);
-        bids.add(new Bid(order, force.ids(), defense.interests(goal.cell()), score, reply, Optional.empty()));
+        if (exact.accepts(order)) {
+            var reply = forecast(goal, List.of(force), score);
+            bids.add(new Bid(order, force.ids(), defense.interests(goal.cell()), score, reply, Optional.empty()));
+        }
     }
 
     private Counterplay forecast(Objective goal, List<Company> forces, double score) {

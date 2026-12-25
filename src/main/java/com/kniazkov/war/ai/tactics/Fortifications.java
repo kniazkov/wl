@@ -11,11 +11,13 @@ final class Fortifications {
     private final Position position;
     private final Campaign campaign;
     private final Threats threats;
+    private final FinalRoutes exact;
 
     Fortifications(Position position, Campaign campaign) {
         this.position = position;
         this.campaign = campaign;
         threats = new Threats(position, true);
+        exact = new FinalRoutes(position);
     }
 
     Optional<Tactics.Action> next(List<Proposal> plans) {
@@ -44,7 +46,7 @@ final class Fortifications {
                 double gain = fort.relief(order.group());
                 var help = new Proposal(order.group(), site, gain, 1, order.distance());
                 if (help.profitable() && (choice == null || Proposal.ORDER.compare(help, choice) < 0)) {
-                    choice = help;
+                    choice = exact.refine(help).orElse(choice);
                 }
             }
         }
