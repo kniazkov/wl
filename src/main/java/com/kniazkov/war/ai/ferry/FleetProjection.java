@@ -8,8 +8,6 @@ import com.kniazkov.war.core.view.Inspection;
 import com.kniazkov.war.rules.movement.RouteForecast;
 import com.kniazkov.war.rules.movement.RouteForecast.Action;
 import com.kniazkov.war.rules.movement.RouteForecast.Status;
-import com.kniazkov.war.rules.movement.RouteGroup;
-import com.kniazkov.war.rules.movement.RouteSchedule;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -48,12 +46,7 @@ final class FleetProjection {
     }
 
     RouteForecast route(Set<UnitId> ids, Cell target) {
-        var from = location(ids.stream().min(UnitId::compareTo).orElseThrow());
-        var units = board.units(from).stream().filter(unit -> ids.contains(unit.id())).toList();
-        if (units.size() != ids.size()) {
-            return RouteForecast.unreachable();
-        }
-        return new RouteSchedule(new RouteGroup(board, board.side(), from, units)).forecast(target, List.of());
+        return board.route(ids, target);
     }
 
     static boolean ready(RouteForecast route) {

@@ -6,6 +6,7 @@ import com.kniazkov.war.ai.graph.PositionGraphPass;
 import com.kniazkov.war.ai.knights.KnightExchange;
 import com.kniazkov.war.ai.pass.PassRequest;
 import com.kniazkov.war.ai.tactics.Fleet;
+import com.kniazkov.war.ai.tactics.KnightTransfer;
 import com.kniazkov.war.ai.tactics.Mobilization;
 import com.kniazkov.war.ai.tactics.Tactics;
 import com.kniazkov.war.core.command.CastleCommand;
@@ -31,6 +32,7 @@ import java.util.Set;
 public final class ComputerTurn {
     private final DistanceAtlas atlas;
     private final Fleet fleet;
+    private final KnightTransfer transfer;
     private final KnightExchange exchange = new KnightExchange();
     private final Set<Command> requests = new HashSet<>();
     private final Set<Cell> managed = new HashSet<>();
@@ -46,6 +48,7 @@ public final class ComputerTurn {
     public ComputerTurn(DistanceAtlas atlas) {
         this.atlas = atlas;
         fleet = new Fleet(atlas);
+        transfer = new KnightTransfer(atlas);
     }
 
     /**
@@ -64,7 +67,8 @@ public final class ComputerTurn {
             var view = position.facts();
             survivors(view);
             return exchange.next(view).or(() -> confirm(position))
-                    .or(() -> production(view)).or(() -> fleet.next(view, moved))
+                    .or(() -> production(view)).or(() -> transfer.next(view, transferBusy()))
+                    .or(() -> fleet.next(view, transportBusy()))
                     .or(() -> travel(view))
                     .or(() -> move(position)).orElse(EndTurn.INSTANCE);
         }
@@ -115,6 +119,7 @@ public final class ComputerTurn {
             var order = entry.order();
             var cell = order.destination();
             if (Collections.disjoint(order.members(), moved) && Collections.disjoint(order.members(), fleet.reserved())
+                    && Collections.disjoint(order.members(), transfer.reserved())
                     && order.goal().pursued().isEmpty()
                     && view.map().objectAt(cell).isEmpty() && view.stack(cell).isEmpty()) {
                 moved.addAll(order.members());
@@ -127,10 +132,22 @@ public final class ComputerTurn {
 
     private Optional<Command> move(PositionGraph position) {
         var request = new PassRequest<>(position.key(), position.facts());
-        var busy = new HashSet<>(moved);
+        var busy = transportBusy();
         busy.addAll(fleet.reserved());
         var tactics = new Tactics(atlas, busy, position);
         return request.run(tactics).valueFor(position.key()).orElseThrow().map(this::issue);
+    }
+
+    private Set<UnitId> transferBusy() {
+        var busy = new HashSet<>(moved);
+        busy.addAll(fleet.transportAssignments());
+        return busy;
+    }
+
+    private Set<UnitId> transportBusy() {
+        var busy = new HashSet<>(moved);
+        busy.addAll(transfer.reserved());
+        return busy;
     }
 
     private Command issue(Tactics.Action action) {
