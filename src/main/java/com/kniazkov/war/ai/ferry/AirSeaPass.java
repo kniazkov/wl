@@ -11,4 +11,9 @@ public enum AirSeaPass implements Pass<KnightJourney, KnightPlans> {
     public KnightPlans analyze(KnightJourney query) {
         return new KnightTransport(query, true).analyze();
     }
+
+    /** P07 может начинаться с восстановленным движением всей стороны. */
+    KnightPlans analyze(KnightJourney query, FleetBoard initial) {
+        return new KnightTransport(query, true).analyze(new KnightProjection(query, initial));
+    }
 }

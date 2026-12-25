@@ -77,6 +77,11 @@ final class FleetBoard implements RouteBoard {
         return own.getOrDefault(site(cell), List.of());
     }
 
+    List<Cell> cells() {
+        return own.entrySet().stream().filter(entry -> !entry.getValue().isEmpty())
+                .map(Map.Entry::getKey).sorted(Cell.ROW_ORDER).toList();
+    }
+
     Side side() {
         return view.observer();
     }
