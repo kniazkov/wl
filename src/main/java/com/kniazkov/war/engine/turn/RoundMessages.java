@@ -101,14 +101,14 @@ public record RoundMessages(List<ProductionNotice> production, List<PayrollLoss>
         return new RoundMessages(production.subList(1, production.size()), List.of());
     }
 
-    void validate(TurnState turn, Side human) {
+    void validate(TurnState turn, Optional<Side> human) {
         if (reward.isPresent() != (turn.phase() == TurnPhase.RUINS_REWARD)) {
             throw new IllegalArgumentException("Награда не соответствует этапу");
         }
         validateNotices(turn, human);
     }
 
-    private void validateNotices(TurnState turn, Side human) {
+    private void validateNotices(TurnState turn, Optional<Side> human) {
         boolean hiring = turn.phase() == TurnPhase.RECRUITMENT_DECISION
                 || turn.phase() == TurnPhase.RECRUITMENT_ARRIVALS;
         if (hiring != recruitment.isPresent()) {
@@ -116,7 +116,7 @@ public record RoundMessages(List<ProductionNotice> production, List<PayrollLoss>
         }
         boolean hasNotices = !production.isEmpty();
         if (hasNotices != (turn.phase() == TurnPhase.PRODUCTION_NOTICE)
-                || production.stream().anyMatch(n -> n.request().side() != human)) {
+                || production.stream().anyMatch(n -> human.filter(n.request().side()::equals).isEmpty())) {
             throw new IllegalArgumentException("Очередь сообщений замков не соответствует этапу или игроку");
         }
         if (!validLosses(turn, human)) {
@@ -124,15 +124,16 @@ public record RoundMessages(List<ProductionNotice> production, List<PayrollLoss>
         }
     }
 
-    private boolean validLosses(TurnState turn, Side human) {
+    private boolean validLosses(TurnState turn, Optional<Side> human) {
         return switch (turn.phase()) {
             case DESERTION_NOTICE -> !losses.isEmpty();
-            case PAYROLL -> losses.isEmpty() || turn.side().orElseThrow().compareTo(human) > 0;
+            case PAYROLL -> losses.isEmpty()
+                    || human.filter(side -> turn.side().orElseThrow().compareTo(side) > 0).isPresent();
             default -> losses.isEmpty();
         };
     }
 
-    void validateContents(WorldState world, Side human) {
+    void validateContents(WorldState world, Optional<Side> human) {
         reward.ifPresent(message -> {
             if (!world.ruins().taken().contains(message.site())
                     || !world.ruins().at(message.site()).reward().equals(message.reward())) {
@@ -140,7 +141,7 @@ public record RoundMessages(List<ProductionNotice> production, List<PayrollLoss>
             }
         });
         if (!production.isEmpty()) {
-            validateCastles(world, human);
+            validateCastles(world, human.orElseThrow());
         }
         var lost = new HashSet<UnitId>();
         for (PayrollLoss loss : losses) {

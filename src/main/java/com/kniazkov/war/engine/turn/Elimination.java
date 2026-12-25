@@ -112,7 +112,7 @@ public final class Elimination {
         var dates = new EnumMap<>(snapshot.recruitment());
         dates.remove(lost);
         var pending = game.pickups().afterSites(world, sites).afterEvent(world, lastCastle(lost)).forActive(owners);
-        var next = lost == snapshot.human()
+        var next = snapshot.isHuman(lost)
                 ? TurnState.forSide(game.turn().round(), TurnPhase.OBSERVATION_DECISION, victor) : game.turn();
         return game.transition(world, next, RoundMessages.EMPTY, snapshot.random(), dates, pending);
     }

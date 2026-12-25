@@ -8,7 +8,7 @@ import java.io.IOException;
 /** Связывает позицию с единственным неизменяемым файлом её партии. */
 record PositionCodec(long number, MapData data, int stamp) {
     byte[] encode(PositionHeader header, String version, GameSnapshot game) throws IOException {
-        return BinaryFile.POSITION.encode(number, data.rules(), version, out -> {
+        return BinaryFile.POSITION.encode(number, data.rules(), version, header.format(), out -> {
             header.write(out);
             new WorldCodec(data).write(out, game.world());
             new RoundCodec(data).write(out, game);

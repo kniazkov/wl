@@ -117,7 +117,7 @@ public final class Recruitment {
             hired = hired.troops().add(types.get(index), side, plan.destinations().get(index)).state();
         }
         var pending = snapshot.pendingPickups().afterEvent(hired, plan.destinations().getFirst());
-        boolean human = side == snapshot.human();
+        boolean human = snapshot.isHuman(side);
         var next = human ? TurnState.forSide(turn.round(), TurnPhase.RECRUITMENT_ARRIVALS, side) : following();
         var messages = human ? snapshot.messages() : RoundMessages.EMPTY;
         return game.transition(hired, next, messages, snapshot.random(), snapshot.recruitment(), pending);
@@ -140,7 +140,7 @@ public final class Recruitment {
      * @throws IllegalStateException если нет сообщения о прибытии
      */
     public GameState closeArrivals() {
-        game.require(TurnPhase.RECRUITMENT_ARRIVALS, snapshot.human());
+        game.require(TurnPhase.RECRUITMENT_ARRIVALS, snapshot.human().orElseThrow());
         return advance(game.world());
     }
 
@@ -150,7 +150,7 @@ public final class Recruitment {
 
     private TurnState following() {
         var checked = TurnState.forSide(turn.round(), TurnPhase.RECRUITMENT, turn.side().orElseThrow());
-        return new TurnOrder(snapshot.world(), snapshot.human()).next(checked, TurnPhase.ORDERS);
+        return snapshot.order().next(checked, TurnPhase.ORDERS);
     }
 
     private record Check(RecruitmentState state, Optional<RecruitmentPlan> plan) {

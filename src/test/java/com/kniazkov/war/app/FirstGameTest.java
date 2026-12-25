@@ -58,7 +58,7 @@ final class FirstGameTest {
             try (var queue = games.open(number, SaveFailure::exit)) {
                 assertEquals(TurnPhase.ORDERS, queue.current().game().turn().phase());
                 assertEquals(Side.RED, queue.current().game().turn().side().orElseThrow());
-                assertEquals(Side.BLUE, queue.current().game().snapshot().human());
+                assertEquals(Side.BLUE, queue.current().game().snapshot().human().orElseThrow());
             }
             EventQueue.invokeAndWait(() -> {
                 var panel = new GamePanel();

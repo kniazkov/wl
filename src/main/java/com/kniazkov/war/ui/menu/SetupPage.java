@@ -52,11 +52,12 @@ public final class SetupPage implements Page {
         sliders(layout);
         density(layout);
         players(layout);
-        String why = game.needsHuman() ? sheet.text("humanNeeded") : "";
-        if (game.needsOpponent()) {
-            why += "  " + sheet.text("opponentNeeded");
+        String hint = game.canStart() ? "" : sheet.text("playersNeeded");
+        if (game.spectating()) {
+            hint = sheet.text("allComputers");
         }
-        layout.footer(cancel, "start", () -> start.accept(game.snapshot()), game.canStart(), why.trim());
+        layout.footer(cancel, game.spectating() ? "observe" : "start", () -> start.accept(game.snapshot()),
+                game.canStart(), hint);
     }
 
     private void sizes(Layout layout) {

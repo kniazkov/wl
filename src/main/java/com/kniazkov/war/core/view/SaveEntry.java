@@ -39,13 +39,13 @@ public record SaveEntry(long number, Status status, Optional<String> application
      * Данные для продолжения, время переводится в местный часовой пояс при показе.
      * @param sequence номер сохранения с единицы
      * @param saved время записи
-     * @param human цвет человека
+     * @param human цвет человека, пусто в партии одних компьютеров
      * @param size сторона квадратной карты
      * @param round номер раунда
      * @param stage этап партии
      * @param active цвет текущего хода только на этапе хода
      */
-    public record Details(long sequence, Instant saved, Side human, int size, int round,
+    public record Details(long sequence, Instant saved, Optional<Side> human, int size, int round,
                           Stage stage, Optional<Side> active) {
         /** Проверяет наличие цвета только для хода. */
         public Details {

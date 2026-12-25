@@ -4,7 +4,7 @@ import com.kniazkov.war.core.view.PlayerPosition;
 import java.util.concurrent.Executor;
 import java.util.function.Consumer;
 
-/** Источник подтверждённых позиций одной стороны для человека или ИИ. */
+/** Источник подтверждённых позиций для игрового окна или одной стороны. */
 @FunctionalInterface
 public interface PositionSource {
     /**

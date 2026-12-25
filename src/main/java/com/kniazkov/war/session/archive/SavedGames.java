@@ -51,7 +51,7 @@ public final class SavedGames {
         }
         long number = files.nextNumber();
         var data = MapData.from(initial.world());
-        byte[] map = BinaryFile.MAP.encode(number, data.rules(), version, out -> MapCodec.write(out, data));
+        byte[] map = BinaryFile.MAP.encode(number, data.rules(), version, 1, out -> MapCodec.write(out, data));
         var codec = new PositionCodec(number, data, BinaryFile.stamp(map));
         var header = PositionHeader.of(1, clock.instant(), codec.stamp(), data.map().size(), initial.snapshot());
         files.create(number, map, codec.encode(header, version, initial.snapshot()));
@@ -71,7 +71,7 @@ public final class SavedGames {
         Objects.requireNonNull(failure, "failure");
         byte[] position = files.readPosition(number, BinaryFile.POSITION.limit());
         return BinaryFile.POSITION.decode(number, position, (in, rules, application, format) -> {
-            var header = PositionHeader.read(in);
+            var header = PositionHeader.read(in, format);
             if (header.turn().phase() == TurnPhase.CLOSED) {
                 throw new IOException("Партия завершена");
             }
@@ -107,7 +107,7 @@ public final class SavedGames {
         try {
             byte[] position = files.readPosition(number, BinaryFile.POSITION.limit());
             return BinaryFile.POSITION.decode(number, position, (in, rules, application, format) -> {
-                var header = PositionHeader.read(in);
+                var header = PositionHeader.read(in, format);
                 if (header.turn().phase() == TurnPhase.CLOSED) {
                     return Optional.empty();
                 }

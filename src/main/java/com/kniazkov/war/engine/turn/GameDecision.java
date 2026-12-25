@@ -1,5 +1,6 @@
 package com.kniazkov.war.engine.turn;
 
+import com.kniazkov.war.core.command.Command;
 import com.kniazkov.war.core.command.GameCommand;
 import com.kniazkov.war.core.event.RejectionReason;
 import com.kniazkov.war.core.side.Side;
@@ -19,7 +20,7 @@ public enum GameDecision {
      * @return результат и позиция для сеанса
      */
     public CommandExecution execute(GameState game, Side side, GameCommand command) {
-        if (side != game.snapshot().human()) {
+        if (!game.snapshot().isHuman(side)) {
             return CommandExecution.rejected(game, RejectionReason.WRONG_SIDE);
         }
         if (!available(game, command)) {
@@ -34,6 +35,22 @@ public enum GameDecision {
             case OBSERVE -> game.elimination().observe();
             case FINISH -> game.elimination().finish();
         });
+    }
+
+    /**
+     * Зритель партии ИИ вправе только завершить просмотр.
+     * @param game подтверждённая позиция
+     * @param command действие из игрового окна
+     * @return завершение партии либо отказ
+     */
+    public CommandExecution spectator(GameState game, Command command) {
+        if (game.snapshot().human().isPresent() || command != GameCommand.FINISH) {
+            return CommandExecution.rejected(game, RejectionReason.WRONG_SIDE);
+        }
+        if (!game.snapshot().observing()) {
+            return CommandExecution.rejected(game, RejectionReason.WRONG_PHASE);
+        }
+        return CommandExecution.applied(game.elimination().finish());
     }
 
     private boolean available(GameState game, GameCommand command) {

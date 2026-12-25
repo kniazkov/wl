@@ -86,7 +86,7 @@ public final class ProductionChanges {
                             Optional<ProductionOrder> requested) implements ProductionChange {
         @Override
         public boolean requiresConfirmation() {
-            return owner == source.snapshot().human() && lostRounds() > 0;
+            return source.snapshot().isHuman(owner) && lostRounds() > 0;
         }
     }
 }

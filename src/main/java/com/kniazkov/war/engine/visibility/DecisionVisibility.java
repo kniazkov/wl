@@ -18,7 +18,7 @@ public enum DecisionVisibility {
      * @return одно открытое окно или пустой результат, если оно не относится к получателю
      */
     public Optional<PendingDecision> forPlayer(GameState game, Side observer) {
-        if (game.snapshot().human() == observer) {
+        if (game.snapshot().isHuman(observer)) {
             var message = message(game);
             if (message.isPresent()) {
                 return message;

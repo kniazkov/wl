@@ -21,6 +21,7 @@ import com.kniazkov.war.engine.turn.PendingPickups;
 import com.kniazkov.war.engine.turn.RoundMessages;
 import java.io.IOException;
 import java.util.Comparator;
+import java.util.Optional;
 import java.util.OptionalInt;
 
 /** Место продолжения раунда. Награду для незакрытого окна находим по клетке в исходной карте. */
@@ -71,7 +72,8 @@ record RoundCodec(MapData data) {
                 stage -> writeStage(out, stage)));
     }
 
-    GameSnapshot read(SaveInput in, WorldSnapshot world, TurnState turn, Side human, int format) throws IOException {
+    GameSnapshot read(SaveInput in, WorldSnapshot world, TurnState turn, Optional<Side> human, int format)
+            throws IOException {
         var random = new GameRandom(in.readLong(), in.readLong(), in.readLong());
         var recruitment = in.sides(() -> {
             int last = in.readInt();

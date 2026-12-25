@@ -1409,7 +1409,7 @@ long gold = paid.economy().of(Side.RED).gold();
 без цвета. На остальных этапах цвет обязателен. Например, `PAYROLL` с синим цветом означает, что налоги синих ещё предстоит собрать.
 
 [GameSnapshot](../../src/main/java/com/kniazkov/war/engine/turn/GameSnapshot.java) объединяет `WorldSnapshot`
-и `TurnState`. В нём также храним цвет человека, [оставшиеся сообщения](../../src/main/java/com/kniazkov/war/engine/turn/RoundMessages.java),
+и `TurnState`. В нём также храним цвет человека (если он участвует), [оставшиеся сообщения](../../src/main/java/com/kniazkov/war/engine/turn/RoundMessages.java),
 [состояния генераторов](#случайные-числа-партии-и-прогнозов), [сроки найма](#наём-рыцарей),
 [очереди подбора бонусов](#очередь-подбора-бонусов) и [захваченный замок](#производство-после-захвата)
 до закрытия окна управления.

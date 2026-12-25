@@ -47,14 +47,13 @@ final class Match implements AutoCloseable {
         this.menu = menu;
         this.error = error;
         var state = MapLoader.state(queue.current());
-        var human = state.player().key().observer();
         var map = state.player().inspection().map();
         atlas = CompletableFuture.supplyAsync(() -> new DistanceAtlas(map, 16));
         page = new MapPage(number, state, this::submit, () -> suspend(pause), panel::refresh, this::finish);
-        input = new PlayerInput(queue.commands(human), EventQueue::invokeLater, page);
+        input = new PlayerInput(queue.screenCommands(), EventQueue::invokeLater, page);
         shown = state.player().key().revision();
         announced = shown;
-        input.connect(queue.positions(human), position -> {
+        input.connect(queue.screenPositions(), position -> {
             announced = position.key().revision();
             showConfirmed();
         });
@@ -98,7 +97,7 @@ final class Match implements AutoCloseable {
         suspend(() -> {
             paused = false;
             var current = queue.current();
-            submit(new CommandRequest(current.key(current.game().snapshot().human()), GameCommand.FINISH));
+            submit(new CommandRequest(current.screen().key(), GameCommand.FINISH));
         });
     }
 
@@ -114,7 +113,7 @@ final class Match implements AutoCloseable {
         }
         var current = queue.current();
         var game = current.game();
-        var player = current.forPlayer(game.snapshot().human());
+        var player = current.screen();
         if (game.turn().phase() == TurnPhase.CLOSED) {
             menu.run();
         } else if (player.canIssueOrders() || player.pendingDecision().isPresent()) {
@@ -158,7 +157,7 @@ final class Match implements AutoCloseable {
             return;
         }
         var position = current.forPlayer(computer);
-        if (interactive(position) && !interactive(current.forPlayer(game.snapshot().human()))) {
+        if (interactive(position) && !interactive(current.screen())) {
             plan = new Plan(position.key(), decide(position));
         }
     }

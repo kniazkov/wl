@@ -21,6 +21,7 @@ final class Playback {
     private final Map<Cell, StackMarker> pieces = new HashMap<>();
     private final ArrayDeque<MoveEvent> events = new ArrayDeque<>();
     private final FrameTimer timer = new FrameTimer(this::tick);
+    private final boolean spectator;
     private final Camera camera;
     private final Runnable refresh;
     private Runnable repaint;
@@ -30,8 +31,11 @@ final class Playback {
     private int index;
     private DuelSequence battle;
     private Popup pause;
+    private boolean held;
+    private Runnable waiting;
 
-    Playback(Camera camera, Runnable refresh) {
+    Playback(Camera camera, Runnable refresh, boolean spectator) {
+        this.spectator = spectator;
         this.refresh = refresh;
         this.camera = camera;
     }
@@ -52,7 +56,7 @@ final class Playback {
             case Fight fight -> {
                 refresh.run();
                 camera.move(fight.target());
-                battle = new DuelSequence(fight, before.observer(), speed);
+                battle = new DuelSequence(fight, !spectator && before.observer() == fight.side(), speed);
             }
         }
         schedule();
@@ -61,6 +65,9 @@ final class Playback {
     private void schedule() {
         repaint.run();
         timer.start(battle == null ? DELAY.get(speed) : battle.delay());
+        if (held) {
+            timer.pause();
+        }
     }
 
     private void tick() {
@@ -99,7 +106,45 @@ final class Playback {
         return done != null;
     }
 
+    boolean held() {
+        return held;
+    }
+
+    /** Пауза между кадрами или до следующей команды, если текущая ещё записывается. */
+    void toggle() {
+        if (!spectator || pause != null) {
+            return;
+        }
+        held = !held;
+        if (held && playing()) {
+            timer.pause();
+        } else if (!held && playing()) {
+            timer.resume();
+        } else if (!held) {
+            release();
+        }
+        refresh.run();
+    }
+
+    void ready(Runnable complete) {
+        if (held) {
+            waiting = complete;
+        } else {
+            complete.run();
+        }
+    }
+
+    private void release() {
+        if (waiting != null) {
+            var next = waiting;
+            waiting = null;
+            next.run();
+        }
+    }
+
     void skip() {
+        held = false;
+        release();
         if (playing()) {
             timer.cancel();
             battle = null;
@@ -118,7 +163,7 @@ final class Playback {
     }
 
     boolean opposing() {
-        return events.peekFirst() instanceof Walk walk && walk.side() != before.observer();
+        return events.peekFirst() instanceof Walk walk && (spectator || walk.side() != before.observer());
     }
 
     void column(Sheet sheet, Rectangle bar) {
@@ -129,6 +174,10 @@ final class Playback {
     List<Cell> remaining() {
         return events.peekFirst() instanceof Walk walk && !opposing()
                 ? walk.steps().subList(index, walk.steps().size()) : List.of();
+    }
+
+    boolean controlsVisible() {
+        return spectator && pause == null;
     }
 
     boolean fighting() {
@@ -142,10 +191,14 @@ final class Playback {
         if (pause != null) {
             pause.back();
         } else {
-            timer.pause();
+            if (!held) {
+                timer.pause();
+            }
             pause = new Popup.Question("finish", sheet -> sheet.text("stopQuestion"), "finish", stop, "return", () -> {
                 pause = null;
-                timer.resume();
+                if (!held) {
+                    timer.resume();
+                }
                 refresh.run();
             });
             refresh.run();
@@ -166,7 +219,7 @@ final class Playback {
     }
 
     private void clicked(DuelSequence current, boolean result) {
-        if (battle != current || pause != null || result != current.finished()) {
+        if (held || battle != current || pause != null || result != current.finished()) {
             return;
         }
         if (result) {

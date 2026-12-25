@@ -133,6 +133,8 @@ public final class GamePanel extends JPanel {
             case KeyEvent.VK_ENTER, KeyEvent.VK_SPACE -> {
                 if (focus >= 0 && focus < buttons.size()) {
                     buttons.get(focus).click().run();
+                } else if (event.getKeyCode() == KeyEvent.VK_SPACE) {
+                    page.key(KeyEvent.VK_SPACE);
                 }
             }
             default -> page.key(event.getKeyCode());

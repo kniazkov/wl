@@ -39,7 +39,7 @@ record TurnContinuation(TurnState turn, PendingPickups pickups, Optional<Cell> c
     }
 
     private static Optional<Cell> captured(GameSnapshot previous, WorldState world, Side side) {
-        if (side != previous.human() || previous.turn().side().orElseThrow() != side) {
+        if (!previous.isHuman(side) || previous.turn().side().orElseThrow() != side) {
             return Optional.empty();
         }
         var before = previous.world().deployment().castlesInCaptureOrder(side);

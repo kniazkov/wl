@@ -6,9 +6,12 @@ import com.kniazkov.war.core.side.Owner;
 import com.kniazkov.war.core.view.Inspection;
 import com.kniazkov.war.core.view.StackMarker;
 import com.kniazkov.war.ui.desk.Ink;
+import com.kniazkov.war.ui.desk.Sheet;
+import com.kniazkov.war.ui.desk.Sheet.Style;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics2D;
+import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.geom.Path2D;
 import java.awt.image.BufferedImage;
@@ -40,6 +43,18 @@ final class Overview {
         colorMap = background(false, roads);
         grayMap = background(true, roads);
         select(Mode.OWNERS);
+    }
+
+    void sidebar(Sheet sheet, Camera camera, int x, boolean spectator) {
+        draw(sheet.pen(), camera, x, 16);
+        sheet.drag(new Rectangle(x, 16, MINI, MINI), p -> camera.navigate(p.x - x, p.y - 16));
+        for (var mode : Overview.Mode.values()) {
+            int left = x + mode.ordinal() % 2 * 131;
+            int y = 282 + mode.ordinal() / 2 * 36;
+            String label = spectator && mode == Mode.OWN ? "activeTroops" : "mode." + mode;
+            sheet.button(new Rectangle(left, y, 125, 31), sheet.text(label), Style.of(mode() == mode),
+                    () -> select(mode));
+        }
     }
 
     void update(Inspection position) {

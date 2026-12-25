@@ -97,9 +97,12 @@ public final class SavesPage implements Page {
         }
         var detail = entry.details().orElseThrow();
         Ink.label(g, TIME.format(detail.saved()), x + 110, y + 30, 16, color);
-        g.setColor(Ink.flag(detail.human()));
-        g.fillOval(x + 340, y + 15, 20, 20);
-        Ink.label(g, sheet.text("side." + detail.human()), x + 370, y + 30, 16, color);
+        detail.human().ifPresent(side -> {
+            g.setColor(Ink.flag(side));
+            g.fillOval(x + 340, y + 15, 20, 20);
+        });
+        String role = detail.human().map(side -> sheet.text("side." + side)).orElseGet(() -> sheet.text("aiOnly"));
+        Ink.label(g, role, x + 370, y + 30, 16, color);
         Ink.label(g, detail.size() + " × " + detail.size(), x + 555, y + 30, 16, color);
         Ink.label(g, String.valueOf(detail.round()), x + 700, y + 30, 16, color);
         String stage = detail.active().map(side -> sheet.text("side." + side))

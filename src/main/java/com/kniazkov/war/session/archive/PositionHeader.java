@@ -10,11 +10,14 @@ import java.time.Instant;
 import java.util.Optional;
 
 /** Поля позиции, доступные до восстановления войск. В меню передаём только сводку. */
-record PositionHeader(long sequence, Instant saved, int mapStamp, int size, Side human,
+record PositionHeader(long sequence, Instant saved, int mapStamp, int size, Optional<Side> human,
                       TurnState turn, boolean observing) {
     PositionHeader {
         if (sequence < 1 || size != 64 && size != 128 && size != 256) {
             throw new IllegalArgumentException("Неверный номер записи или размер карты");
+        }
+        if (human.isEmpty() && !observing && turn.phase() != TurnPhase.CLOSED) {
+            throw new IllegalArgumentException("Партия без человека должна открываться в режиме наблюдения");
         }
     }
 
@@ -22,24 +25,33 @@ record PositionHeader(long sequence, Instant saved, int mapStamp, int size, Side
         return new PositionHeader(sequence, saved, stamp, size, game.human(), game.turn(), game.observing());
     }
 
+    /** Партии с человеком оставляем читаемыми для сборки с форматом 3. */
+    int format() {
+        return human.isPresent() ? 3 : 4;
+    }
+
     void write(SaveOutput out) throws IOException {
         out.writeLong(sequence);
         out.writeLong(saved.toEpochMilli());
         out.writeInt(mapStamp);
         out.writeInt(size);
-        out.code(human);
+        if (human.isPresent()) {
+            out.code(human.orElseThrow());
+        } else {
+            out.optional(human, out::code);
+        }
         out.writeInt(turn.round());
         out.code(turn.phase());
         out.optional(turn.side(), out::code);
         out.writeBoolean(observing);
     }
 
-    static PositionHeader read(SaveInput in) throws IOException {
+    static PositionHeader read(SaveInput in, int format) throws IOException {
         long sequence = in.readLong();
         var saved = Instant.ofEpochMilli(in.readLong());
         int stamp = in.readInt();
         int size = in.readInt();
-        var human = in.code(Side.class);
+        var human = format < 4 ? Optional.of(in.code(Side.class)) : in.optional(() -> in.code(Side.class));
         var turn = new TurnState(in.readInt(), in.code(TurnPhase.class), in.optional(() -> in.code(Side.class)));
         return new PositionHeader(sequence, saved, stamp, size, human, turn, in.flag());
     }
