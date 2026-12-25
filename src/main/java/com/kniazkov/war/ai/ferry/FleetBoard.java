@@ -11,6 +11,9 @@ import com.kniazkov.war.core.view.Inspection;
 import com.kniazkov.war.core.view.RuinsInspectionView;
 import com.kniazkov.war.rules.movement.MovementAllowance;
 import com.kniazkov.war.rules.movement.RouteBoard;
+import com.kniazkov.war.rules.movement.RouteForecast;
+import com.kniazkov.war.rules.movement.RouteGroup;
+import com.kniazkov.war.rules.movement.RouteSchedule;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -86,6 +89,20 @@ final class FleetBoard implements RouteBoard {
     Unit unit(UnitId id) {
         return units(location(id).orElseThrow()).stream().filter(unit -> unit.id().equals(id))
                 .findFirst().orElseThrow();
+    }
+
+    /** И P04, и P05/P06 уточняют состав перед каждым шагом общей процедурой P03. */
+    RouteForecast route(Set<UnitId> ids, Cell target) {
+        var from = location(ids.stream().min(UnitId::compareTo).orElseThrow());
+        if (from.isEmpty()) {
+            return RouteForecast.unreachable();
+        }
+        var units = units(from.orElseThrow()).stream().filter(unit -> ids.contains(unit.id())).toList();
+        if (units.size() != ids.size()) {
+            return RouteForecast.unreachable();
+        }
+        return new RouteSchedule(new RouteGroup(this, side(), from.orElseThrow(), units))
+                .forecast(target, List.of());
     }
 
     void move(Cell from, Cell to, Set<UnitId> ids, Map<UnitId, Integer> remaining) {

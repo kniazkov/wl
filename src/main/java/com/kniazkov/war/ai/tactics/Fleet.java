@@ -31,6 +31,7 @@ public final class Fleet {
     private final Set<Command> attempted = new HashSet<>();
     private final Set<FerryStep> ferryAttempts = new HashSet<>();
     private final Set<UnitId> idle = new HashSet<>();
+    private final Set<UnitId> assigned = new HashSet<>();
     private final Set<UnitId> landed = new HashSet<>();
     private final Set<UnitId> reserved = new HashSet<>();
     private final Map<Set<UnitId>, Set<UnitId>> commitments = new HashMap<>();
@@ -64,14 +65,16 @@ public final class Fleet {
         excluded.addAll(landed);
         excluded.addAll(reserved);
         excluded.addAll(new Defense(position).reserve());
-        return choose(position, ships, excluded);
+        return choose(position, ships, excluded, used);
     }
 
-    private Optional<Command> choose(Position position, List<Vessel> ships, Set<UnitId> excluded) {
+    private Optional<Command> choose(Position position, List<Vessel> ships, Set<UnitId> excluded,
+                                     Set<UnitId> used) {
         for (var ship : ships) {
-            if (!idle.contains(ship.ship().id()) && !committed(ship)) {
-                var command = plan(position, ship, excluded);
+            if (!idle.contains(ship.ship().id()) && !committed(ship) && available(ship, used)) {
+                var command = plan(position, ship, excluded, used);
                 if (command.isPresent() && attempted.add(command.orElseThrow())) {
+                    assign(ship, command.orElseThrow());
                     return command;
                 }
                 if (command.isPresent()) {
@@ -81,6 +84,28 @@ public final class Fleet {
             }
         }
         return Optional.empty();
+    }
+
+    private static boolean available(Vessel ship, Set<UnitId> used) {
+        return !used.contains(ship.ship().id()) && ship.cargo().stream().noneMatch(used::contains);
+    }
+
+    private void assign(Vessel ship, Command command) {
+        assigned.add(ship.ship().id());
+        assigned.addAll(ship.cargo());
+        if (command instanceof FieldCommand.MoveTo move) {
+            assigned.addAll(move.units());
+        }
+    }
+
+    /** {@return занятый рейсами транспорт и участники, которых нельзя отдать P05/P06} */
+    public Set<UnitId> transportAssignments() {
+        var result = new HashSet<>(assigned);
+        commitments.forEach((cargo, ships) -> {
+            result.addAll(cargo);
+            result.addAll(ships);
+        });
+        return Set.copyOf(result);
     }
 
     /** {@return участники перевозок, которым пока нельзя давать отдельные сухопутные приказы} */
@@ -108,7 +133,7 @@ public final class Fleet {
                 .anyMatch(ids -> ids.contains(ship.ship().id()));
     }
 
-    private Optional<Command> plan(Position position, Vessel ship, Set<UnitId> excluded) {
+    private Optional<Command> plan(Position position, Vessel ship, Set<UnitId> excluded, Set<UnitId> used) {
         var routes = atlas.ferry(position.view, ship.cell(), ship.passengers().size());
         var pending = approach(position.view, ship);
         if (pending.isPresent()) {
@@ -124,7 +149,7 @@ public final class Fleet {
         var mission = new Expedition(position, atlas.coasts(), routes);
         if (!ship.passengers().isEmpty()) {
             return mission.destination(ship).or(() -> refuge(position, routes))
-                    .flatMap(path -> deliver(position.view, ship, path));
+                    .flatMap(path -> deliver(position.view, ship, path, used));
         }
         return mission.pickup(excluded).flatMap(pickup -> {
             reserved.addAll(pickup.force().ids());
@@ -168,9 +193,9 @@ public final class Fleet {
         return Optional.of(new FieldCommand.MoveTo(group.ids(), ship.cell()));
     }
 
-    private Optional<Command> deliver(Inspection view, Vessel ship, Crossing path) {
+    private Optional<Command> deliver(Inspection view, Vessel ship, Crossing path, Set<UnitId> used) {
         var cargo = ship.cargo();
-        var excluded = new HashSet<UnitId>();
+        var excluded = new HashSet<>(used);
         commitments.forEach((members, vessels) -> {
             if (!members.equals(cargo)) {
                 excluded.addAll(vessels);
