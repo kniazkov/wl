@@ -3,13 +3,11 @@ package com.kniazkov.war.ai.tactics;
 import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.stack.UnitStack;
 import com.kniazkov.war.core.unit.Unit;
-import com.kniazkov.war.core.unit.UnitId;
 import com.kniazkov.war.rules.combat.BattleEstimate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 
 /** Подбор части свободного отряда для усиления передовой группы к следующему штурму. */
 final class Rally {
@@ -32,7 +30,7 @@ final class Rally {
         if (!receives(base, room)) {
             return;
         }
-        if (garrison && position.mobilizing) {
+        if (garrison && canAssemble()) {
             castles.add(base);
         }
         for (var source : sources) {
@@ -47,6 +45,11 @@ final class Rally {
                 }
             }
         }
+    }
+
+    private boolean canAssemble() {
+        // Ближайшая крепость может быть за пределами восьми клеток контакта с последним замком.
+        return position.mobilizing || target.victory() > 0 && position.view.ownCastleCells().size() > 1;
     }
 
     private boolean receives(Company base, int room) {
@@ -93,7 +96,7 @@ final class Rally {
         }
         double gain = target.gain(battle, 0, waves) / plan.turns();
         if (gain > 0 && strikes(combined)) {
-            plans.add(new Transfer(plan.first(), combined.origin(), combined.ids(), gain));
+            plans.add(new Transfer(plan.first(), combined, gain));
         }
     }
 
@@ -109,17 +112,19 @@ final class Rally {
         return paths.stream().anyMatch(path -> path.cell().equals(goal));
     }
 
-    Optional<Tactics.Action> preferred(double immediate) {
+    void offer(Fronts fronts, double immediate) {
         if (plans.isEmpty() && immediate == 0) {
             for (var base : castles) {
                 new Assembly(position, base, sources).plan().ifPresent(plan -> consider(plan, 0));
             }
         }
-        return plans.stream().filter(plan -> plan.gain() > immediate).max(Comparator.comparingDouble(Transfer::gain))
-                .map(transfer -> new Tactics.Action(transfer.support().command(transfer.site()), transfer.members(),
-                        Optional.empty()));
+        plans.stream().filter(plan -> plan.gain() > immediate).max(Comparator.comparingDouble(Transfer::gain))
+                .ifPresent(transfer -> fronts.gather(target, transfer.force(), transfer.gain(), transfer.order()));
     }
 
-    private record Transfer(Company support, Cell site, Set<UnitId> members, double gain) {
+    private record Transfer(Company support, Company force, double gain) {
+        Tactics.Action order() {
+            return new Tactics.Action(support.command(force.origin()), force.ids(), Optional.empty());
+        }
     }
 }

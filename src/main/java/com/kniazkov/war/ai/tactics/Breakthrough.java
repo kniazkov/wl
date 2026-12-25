@@ -74,24 +74,22 @@ final class Breakthrough {
     Optional<Tactics.Action> next() {
         var order = Comparator.comparingInt(campaign::age).reversed().thenComparing(Cell.ROW_ORDER);
         var sites = fronts.keySet().stream().filter(campaign::overdue).sorted(order).toList();
+        var plans = new Fronts(position, defense);
         for (var site : sites) {
-            var result = advance(site, true);
-            if (result.isPresent()) {
-                return result;
-            }
+            advance(plans, site, true);
         }
         if (fronts.size() == 1 && position.view.ownCastleCells().size() > 1) {
             var site = fronts.keySet().iterator().next();
             if (!campaign.overdue(site)) {
-                return advance(site, false);
+                advance(plans, site, false);
             }
         }
-        return Optional.empty();
+        return plans.next();
     }
 
-    private Optional<Tactics.Action> advance(Cell site, boolean attack) {
+    private void advance(Fronts plans, Cell site, boolean attack) {
         if (reserved.contains(site)) {
-            return Optional.empty();
+            return;
         }
         var target = value(position, position.target(site), fronts.size());
         var assault = new Assault(target, defense, reserved);
@@ -111,9 +109,8 @@ final class Breakthrough {
             assault.series(Optional.empty()).ifPresent(choices::add);
         }
         var best = choices.stream().filter(Proposal::profitable).min(Proposal.ORDER);
-        var transfer = rally.preferred(best.map(Proposal::score).orElse(0.0));
-        return transfer.or(() -> best.map(plan -> new Tactics.Action(plan.group().command(site),
-                plan.group().ids(), Optional.of(site))));
+        rally.offer(plans, best.map(Proposal::score).orElse(0.0));
+        best.ifPresent(plan -> plans.offer(plan, target));
     }
 
     private record Approach(Company group, int distance) {

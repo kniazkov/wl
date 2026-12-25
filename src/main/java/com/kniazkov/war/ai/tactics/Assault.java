@@ -75,7 +75,7 @@ final class Assault {
         if (group.follows(target.cell())) {
             score *= 1.1;
         }
-        return new Proposal(group, target.cell(), chance == 0 ? 0 : score, chance, lead.distance());
+        return new Proposal(group, target.cell(), chance == 0 ? 0 : score, chance, lead.distance(), waves);
     }
 
     private record Approach(Company group, int distance) {

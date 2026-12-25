@@ -20,6 +20,7 @@ final class Defense {
     private static final double MAX_RISK = 0.05;
     private final Position position;
     private final boolean blocked;
+    private final Threats threats;
     private final Map<Cell, List<Raid>> attacks = new HashMap<>();
 
     Defense(Position position) {
@@ -27,7 +28,7 @@ final class Defense {
         var towns = position.view.ownCastleCells();
         blocked = towns.size() > 1 && position.view.gold() == 0
                 && position.town(towns.getFirst()).productionBlocked();
-        var threats = new Threats(position, false);
+        threats = new Threats(position, false);
         for (var site : towns) {
             var town = position.town(site);
             for (var strike : threats.at(site)) {
@@ -114,6 +115,26 @@ final class Defense {
             best = Math.max(best, before - remaining);
         }
         return best;
+    }
+
+    List<Threats.Support> reserves(Cell site) {
+        return threats.reserves(site);
+    }
+
+    /** Не складываем две оценки за предотвращение одного и того же удара. */
+    Set<Cell> interests(Cell site) {
+        var related = new HashSet<Cell>();
+        related.add(site);
+        for (var entry : attacks.entrySet()) {
+            for (var raid : entry.getValue()) {
+                if (entry.getKey().equals(site)) {
+                    related.add(raid.origin());
+                } else if (raid.origin().equals(site)) {
+                    related.add(entry.getKey());
+                }
+            }
+        }
+        return Set.copyOf(related);
     }
 
     private record Raid(Cell origin, BattleLine attack, double risk) {

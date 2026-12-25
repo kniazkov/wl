@@ -17,6 +17,7 @@ final class Threats {
     private final Position position;
     private final boolean forecast;
     private final Map<Cell, List<Strike>> targets = new LinkedHashMap<>();
+    private final Map<Cell, List<Support>> reserves = new LinkedHashMap<>();
 
     Threats(Position position, boolean forecast) {
         this.position = position;
@@ -58,8 +59,23 @@ final class Threats {
                 var strike = new Strike(enemy.cell(), owner, moves, BattleLine.visible(units, 0),
                         units.stream().mapToInt(UnitType::strength).sum());
                 targets.computeIfAbsent(arrival.cell(), key -> new ArrayList<>()).add(strike);
+            } else if (canReturn(enemy, arrival.cell())) {
+                var support = new Support(enemy.cell(), units);
+                reserves.computeIfAbsent(arrival.cell(), key -> new ArrayList<>()).add(support);
             }
         }
+    }
+
+    private boolean canReturn(Objective enemy, Cell town) {
+        return !forecast && position.opposingCastle(town) && position.target(town).owner() == enemy.owner()
+                && !position.opposingCastle(enemy.cell()) && position.view.map().hasGround(enemy.cell());
+    }
+
+    List<Support> reserves(Cell town) {
+        return reserves.getOrDefault(town, List.of());
+    }
+
+    record Support(Cell origin, List<UnitType> units) {
     }
 
     private MovementProfile profile(List<UnitType> units) {

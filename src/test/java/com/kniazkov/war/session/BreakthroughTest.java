@@ -107,6 +107,25 @@ final class BreakthroughTest {
     }
 
     @Test
+    void canGatherOutsideTheContactRadiusWhenTheLastCastleBlocksBothDetachments() {
+        var base = new Cell(16, 28);
+        var map = Orders.map().place(new MapObject(MapObject.Type.CASTLE, base));
+        var towns = new HashMap<>(Orders.castles());
+        towns.put(base, towns.get(Orders.HOME));
+        var world = new WorldState(map.build(), towns);
+        world = add(world, Side.BLUE, ENEMY, TYPES.heavyInfantry(), 8);
+        world = add(world, Side.RED, base, TYPES.giant(), 4);
+        world = add(world, Side.RED, Orders.HOME, TYPES.giant(), 4);
+        var game = Orders.start(world);
+        assertTrue(view(game).sieges().isEmpty());
+        var move = assertInstanceOf(FieldCommand.MoveTo.class, action(game, Set.of()).orElseThrow().command());
+        assertEquals(base, move.target());
+        assertEquals(4, move.units().size());
+        var after = Orders.apply(game, move);
+        assertEquals(base, view(after).inspection().ownOrders().getFirst().order().destination());
+    }
+
+    @Test
     void twoRemainingEnemyCastlesAreNotValuedAsAnImmediateVictory() {
         var other = new Cell(61, 58);
         var map = Orders.map().place(new MapObject(MapObject.Type.CASTLE, other));
