@@ -14,11 +14,26 @@ import com.kniazkov.war.core.view.library.RuinsEntry;
 import com.kniazkov.war.rules.combat.Duel;
 import java.util.List;
 
-/** Прогноз одной попытки. Вероятности и ожидаемые награды уже учитывают риск проиграть поединок. */
-record RuinsForecast(double victory, double goldChance, double gold, double spoils, double wages) {
+/**
+ * Прогноз одной попытки с учётом риска проиграть поединок.
+ * @param victory вероятность успеха
+ * @param goldChance вероятность получить золото
+ * @param gold ожидаемая сумма золота
+ * @param spoils ожидаемая ценность предметов и пополнения
+ * @param wages ожидаемое жалование новых воинов
+ */
+public record RuinsForecast(double victory, double goldChance, double gold, double spoils, double wages) {
     private static final RuinsForecast ZERO = new RuinsForecast(0, 0, 0, 0, 0);
 
-    static RuinsForecast estimate(Unit knight, List<Unit> group, RuinsInspectionView info, int sites) {
+    /**
+     * Оценивает попытку по сведениям наблюдателя.
+     * @param knight рыцарь, который войдёт в руины
+     * @param group весь отряд, включая рыцаря
+     * @param info доступная запись об этих руинах
+     * @param sites число охраняемых руин
+     * @return шансы и ожидаемая награда
+     */
+    public static RuinsForecast estimate(Unit knight, List<Unit> group, RuinsInspectionView info, int sites) {
         if (info instanceof RuinsInspectionView.Known(var entry)) {
             return known(entry).times(chance(knight, group, entry.guard()));
         }
@@ -66,7 +81,7 @@ record RuinsForecast(double victory, double goldChance, double gold, double spoi
         return new RuinsForecast(1, 1, amount, 0, 0);
     }
 
-    private static RuinsForecast bonus(Bonus item) {
+    static RuinsForecast bonus(Bonus item) {
         return new RuinsForecast(1, 0, 0, 4 + 2 * item.value(), 0);
     }
 

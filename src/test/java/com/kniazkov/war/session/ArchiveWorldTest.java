@@ -1,5 +1,7 @@
 package com.kniazkov.war.session;
 
+import com.kniazkov.war.ai.distance.DistanceAtlas;
+import com.kniazkov.war.ai.turn.ComputerTurn;
 import com.kniazkov.war.core.bonus.Bonus;
 import com.kniazkov.war.core.command.BonusCommand;
 import com.kniazkov.war.core.command.CastleCommand;
@@ -32,6 +34,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -198,6 +201,31 @@ final class ArchiveWorldTest {
         var continued = Orders.apply(loaded, BonusCommand.Answer.TAKE_ALL);
         assertEquals(Orders.apply(waiting, BonusCommand.Answer.TAKE_ALL).snapshot(), continued.snapshot());
         assertEquals(target, continued.world().troops().location(red.id()).orElseThrow());
+    }
+
+    @Test
+    void resumesAComputerExchangeAfterTheFirstDrop() throws IOException {
+        var game = SessionScenario.orders(Side.BLUE);
+        var first = game.world().troops().add(Orders.TYPES.knight(), Side.RED, Orders.FIELD);
+        var second = first.state().troops().add(Orders.TYPES.knight(), Side.RED, Orders.FIELD);
+        var shield = Bonus.INVULNERABILITY;
+        var world = second.state().withBonuses(first.id(), List.of(shield, shield, Bonus.DEFENSE_5))
+                .bags().drop(Side.RED, first.id(), Set.of(2));
+        var open = game.pickups().afterEvent(Side.RED, world, List.of(Orders.FIELD));
+        var ai = new ComputerTurn(new DistanceAtlas(world.map(), 4));
+        var dropped = Orders.apply(open, ai.next(Strait.view(open)));
+        var loaded = roundTrip(dropped);
+        assertEquals(List.of(Bonus.DEFENSE_5, shield), loaded.world().bags().at(Orders.FIELD).orElseThrow().bonuses());
+        var resumed = new ComputerTurn(new DistanceAtlas(loaded.world().map(), 4));
+        for (int step = 0; step < 2; step++) {
+            var next = resumed.next(Strait.view(loaded));
+            assertEquals(ai.next(Strait.view(dropped)), next);
+            loaded = Orders.apply(loaded, next);
+            dropped = Orders.apply(dropped, next);
+        }
+        assertEquals(BonusCommand.Answer.CLOSE, resumed.next(Strait.view(loaded)));
+        assertEquals(dropped.snapshot(), loaded.snapshot());
+        assertEquals(List.of(shield), loaded.world().unit(second.id()).orElseThrow().bonuses());
     }
 
     private GameState roundTrip(GameState game) throws IOException {

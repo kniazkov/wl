@@ -41,7 +41,7 @@ public enum Duel {
 
     int rating(List<Unit> line, OptionalInt walls) {
         int fort = walls.isPresent() ? walls.getAsInt()
-                + line.stream().flatMap(unit -> unit.bonuses().stream()).mapToInt(this::defense).sum() : 0;
+                + line.stream().flatMap(unit -> unit.bonuses().stream()).mapToInt(Bonus::defense).sum() : 0;
         return power(line.getFirst().strength() + command(line), support(line), fort);
     }
 
@@ -101,16 +101,6 @@ public enum Duel {
     }
 
     private int command(List<Unit> line) {
-        return line.stream().flatMap(unit -> unit.bonuses().stream()).mapToInt(bonus -> switch (bonus) {
-            case COMMAND_1, COMMAND_2, COMMAND_3, COMMAND_4 -> bonus.value();
-            default -> 0;
-        }).sum();
-    }
-
-    private int defense(Bonus bonus) {
-        return switch (bonus) {
-            case DEFENSE_1, DEFENSE_2, DEFENSE_3, DEFENSE_4, DEFENSE_5 -> bonus.value();
-            default -> 0;
-        };
+        return line.stream().flatMap(unit -> unit.bonuses().stream()).mapToInt(Bonus::command).sum();
     }
 }

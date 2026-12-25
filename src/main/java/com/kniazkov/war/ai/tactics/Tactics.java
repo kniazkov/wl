@@ -8,6 +8,7 @@ import com.kniazkov.war.core.command.Command;
 import com.kniazkov.war.core.command.FieldCommand;
 import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.unit.UnitId;
+import com.kniazkov.war.core.view.BagInspectionView;
 import com.kniazkov.war.core.view.Inspection;
 import com.kniazkov.war.core.view.OrderView;
 import com.kniazkov.war.core.view.PlayerPosition;
@@ -118,7 +119,9 @@ public final class Tactics implements Pass<Inspection, Optional<Tactics.Action>>
         var group = proposal.group();
         var target = proposal.target();
         var destination = Optional.of(target).filter(cell -> position.target(cell) != null
-                || position.town(cell) == null && position.view.map().objectAt(cell).isPresent());
+                || position.town(cell) == null && position.view.map().objectAt(cell).isPresent()
+                || position.view.bag(cell) == BagInspectionView.HIDDEN
+                && group.units().stream().anyMatch(unit -> unit.type().canCarryBonuses()));
         return new Action(group.command(target), group.ids(), destination);
     }
 
@@ -207,13 +210,13 @@ public final class Tactics implements Pass<Inspection, Optional<Tactics.Action>>
 
         private void friendly(Company group, Arrival route) {
             var cell = route.cell();
+            visits.consider(group, route).ifPresent(plans::add);
             var town = position.town(cell);
             if (town != null) {
                 double gain = defense.reinforcement(group, town);
                 plans.add(new Proposal(group, cell, gain, 1, route.points()));
                 return;
             }
-            visits.consider(group, route).ifPresent(plans::add);
             if (position.town(group.origin()) == null && position.view.map().hasGround(cell)
                     && position.troops(group.origin()).size() == group.units().size()
                     && position.troops(cell).size() >= group.units().size()

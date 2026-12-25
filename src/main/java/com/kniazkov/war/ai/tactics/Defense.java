@@ -101,6 +101,20 @@ final class Defense {
         return before - after;
     }
 
+    /** Ради неизвестного содержимого мешка не оставляем рыцаря под угрозой потери группы. */
+    boolean canCollect(Company group, Cell site) {
+        if (threats.at(site).isEmpty()) {
+            return true;
+        }
+        var defenders = new ArrayList<>(position.troops(site));
+        defenders.addAll(group.units());
+        var town = position.town(site);
+        var walls = town == null ? OptionalInt.empty() : OptionalInt.of(town.fortification());
+        var line = BattleLine.own(defenders, walls);
+        return threats.at(site).stream().allMatch(strike ->
+                BattleEstimate.calculate(List.of(strike.attack()), line).victory().signum() == 0);
+    }
+
     double interception(Cell enemy) {
         double best = 0;
         for (var entry : attacks.entrySet()) {
