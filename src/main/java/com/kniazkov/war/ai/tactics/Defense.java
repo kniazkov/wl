@@ -54,8 +54,14 @@ final class Defense {
             var town = position.town(entry.getKey());
             var guards = new ArrayList<>(position.troops(town.castle()));
             guards.sort(Comparator.comparingInt(Unit::strength));
-            while (!guards.isEmpty() && holds(entry.getValue(), town, guards.subList(1, guards.size()))) {
-                guards.removeFirst();
+            while (!guards.isEmpty()) {
+                if (position.mobilizing && holds(entry.getValue(), town, guards.subList(0, guards.size() - 1))) {
+                    guards.removeLast();
+                } else if (holds(entry.getValue(), town, guards.subList(1, guards.size()))) {
+                    guards.removeFirst();
+                } else {
+                    break;
+                }
             }
             guards.forEach(unit -> ids.add(unit.id()));
         }

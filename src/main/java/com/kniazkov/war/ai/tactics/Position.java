@@ -19,6 +19,7 @@ final class Position {
     private final Map<Cell, Objective> targets;
     private final Map<Cell, OwnCastleView> towns;
     private final Map<Cell, List<Unit>> troops;
+    final boolean mobilizing;
 
     Position(DistanceAtlas atlas, Inspection view) {
         this(atlas, view, Campaign.EMPTY);
@@ -40,6 +41,8 @@ final class Position {
         }
         towns = Map.copyOf(cities);
         troops = Map.copyOf(army);
+        mobilizing = towns.size() > 1 && objects.values().stream()
+                .anyMatch(city -> city.owner() instanceof Side && campaign.overdue(city.cell()));
         evaluateSiege(objects, campaign);
         for (var cell : view.enemyStackCells()) {
             view.stack(cell).ifPresent(stack -> objects.put(cell, Objective.field(stack)));
@@ -48,17 +51,28 @@ final class Position {
     }
 
     private void evaluateSiege(Map<Cell, Objective> castles, Campaign campaign) {
+        castles.replaceAll((site, target) -> {
+            if (campaign.stalled(site) && target.units().stream().anyMatch(type -> type.canCarryBonuses())) {
+                var fort = view.castle(site).orElseThrow().fortification();
+                return target.reinforced(fort + campaign.caution(site));
+            }
+            return target;
+        });
         var enemies = castles.values().stream().filter(city -> city.owner() instanceof Side).toList();
         if (enemies.size() == 1) {
             var last = enemies.getFirst();
             if (campaign.stalled(last.cell())) {
-                double army = troops.values().stream().flatMap(List::stream)
-                        .mapToDouble(unit -> unit.strength() + unit.bonusValue()
-                                + (unit.type().canCarryBonuses() ? 2 : 0)).sum();
-                double holdings = towns.values().stream().mapToDouble(Objective::holding).sum();
-                castles.put(last.cell(), last.decisive(2 * Math.max(50, army + holdings)));
+                castles.put(last.cell(), last.decisive(victory()));
             }
         }
+    }
+
+    double victory() {
+        double army = troops.values().stream().flatMap(List::stream)
+                .mapToDouble(unit -> unit.strength() + unit.bonusValue()
+                        + (unit.type().canCarryBonuses() ? 2 : 0)).sum();
+        double holdings = towns.values().stream().mapToDouble(Objective::holding).sum();
+        return 2 * Math.max(50, army + holdings);
     }
 
     List<Unit> troops(Cell cell) {

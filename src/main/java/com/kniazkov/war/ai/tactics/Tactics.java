@@ -74,7 +74,7 @@ public final class Tactics implements Pass<Inspection, Optional<Tactics.Action>>
         var order = entry.order();
         var target = order.destination();
         var position = new Position(atlas, view, campaign);
-        var objective = position.target(target);
+        var objective = Breakthrough.reassess(position, campaign, target);
         var defense = new Defense(position);
         var companies = new Companies(position, used, defense);
         var lead = Company.of(entry.origin(), companies.assigned(entry), Optional.of(order));
@@ -135,7 +135,7 @@ public final class Tactics implements Pass<Inspection, Optional<Tactics.Action>>
     /**
      * Одно действие выбранного плана.
      * @param command приказ, который пройдёт обычную проверку ядра
-     * @param members фактические участники
+     * @param members бойцы, занятые приказом и подготовкой удара
      * @param destination цель боя или посещения для проверки остатка хода
      */
     public record Action(Command command, Set<UnitId> members, Optional<Cell> destination) {
@@ -150,6 +150,7 @@ public final class Tactics implements Pass<Inspection, Optional<Tactics.Action>>
         private final Defense defense;
         private final Set<Cell> reserved;
         private final Visits visits;
+        private final Breakthrough siege;
         private final Map<Cell, Assault> assaults = new LinkedHashMap<>();
         private final Map<Cell, Muster> musters = new LinkedHashMap<>();
         private final List<Proposal> plans = new ArrayList<>();
@@ -160,11 +161,13 @@ public final class Tactics implements Pass<Inspection, Optional<Tactics.Action>>
             this.defense = defense;
             this.reserved = reserved;
             visits = new Visits(position, defense, reserved);
+            siege = new Breakthrough(position, campaign, defense, reserved);
         }
 
         void offer(Company group) {
             var routes = position.routes.find(group.origin(), position.view.observer(), group.profile(),
                     group.units().size(), group.points(), true);
+            siege.consider(group, routes);
             for (var route : routes) {
                 var cell = route.cell();
                 var target = position.target(cell);
@@ -235,8 +238,9 @@ public final class Tactics implements Pass<Inspection, Optional<Tactics.Action>>
                     musters.get(entry.getKey()).prepare().ifPresent(plans::add);
                 }
             }
-            return plans.stream().filter(Proposal::profitable).min(Proposal.ORDER)
-                    .map(proposal -> action(position, proposal)).or(this::fortify)
+            var normal = plans.stream().filter(Proposal::profitable).min(Proposal.ORDER)
+                    .map(proposal -> action(position, proposal));
+            return normal.or(this::fortify).or(siege::next)
                     .or(() -> meetings.stream().min(Proposal.ORDER).map(proposal -> action(position, proposal)));
         }
     }
