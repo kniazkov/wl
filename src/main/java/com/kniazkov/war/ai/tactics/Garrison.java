@@ -1,6 +1,5 @@
 package com.kniazkov.war.ai.tactics;
 
-import com.kniazkov.war.core.production.ProductionOrder;
 import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.core.stack.UnitStack;
 import com.kniazkov.war.core.unit.Unit;
@@ -11,6 +10,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.OptionalInt;
 
 /** Защитники в замке к возможным срокам удара. Один объект соответствует одному варианту подкрепления. */
@@ -19,22 +19,21 @@ final class Garrison {
     private final Map<Stage, BattleLine> formations = new HashMap<>();
 
     Garrison(Side side, OwnCastleView town, List<Unit> guards) {
+        this(side, guards, town.order().filter(item -> item.type().canJoinGarrison())
+                .map(item -> Training.of(item, Treasury.bonuses(guards))));
+    }
+
+    Garrison(Side side, List<Unit> guards, Optional<Training> schedule) {
         var army = new ArrayList<>(guards);
         stages.add(List.copyOf(army));
-        var order = town.order().filter(item -> item.type().canJoinGarrison());
-        if (order.isEmpty()) {
+        if (schedule.isEmpty()) {
             return;
         }
-        int bonuses = Treasury.bonuses(guards);
-        var current = order.orElseThrow();
+        var training = schedule.orElseThrow();
         for (int delay = 1; delay <= 2 && army.size() < UnitStack.CASTLE_LIMIT; delay++) {
-            if (!current.ready()) {
-                current = current.advance(bonuses);
-            }
-            if (current.ready()) {
+            if (training.count(delay) > training.count(delay - 1)) {
                 // Условный номер нужен только для сортировки прогноза. В реестре партии воин не создаётся.
-                army.add(new Unit(new UnitId(Long.MAX_VALUE - 2 + delay), current.type(), side));
-                current = new ProductionOrder(current.type());
+                army.add(new Unit(new UnitId(Long.MAX_VALUE - 2 + delay), training.type(), side));
             }
             stages.add(List.copyOf(army));
         }

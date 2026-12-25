@@ -1,20 +1,15 @@
 package com.kniazkov.war.ai.turn;
 
 import com.kniazkov.war.ai.distance.Coasts;
-import com.kniazkov.war.core.command.CastleCommand;
 import com.kniazkov.war.core.command.Command;
 import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.map.MapObject;
 import com.kniazkov.war.core.production.ProductionOrder;
 import com.kniazkov.war.core.side.Side;
-import com.kniazkov.war.core.stack.UnitStack;
-import com.kniazkov.war.core.unit.Unit;
 import com.kniazkov.war.core.unit.UnitCatalog;
 import com.kniazkov.war.core.unit.UnitType;
 import com.kniazkov.war.core.view.Inspection;
 import com.kniazkov.war.core.view.OwnCastleView;
-import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -87,61 +82,30 @@ final class Shipyards {
                 !coasts.connected(from, cell) && coasts.serves(sea, cell));
     }
 
-    Optional<Command> next(Set<Cell> managed) {
+    Optional<Command> release() {
         if (shortfall && served.isEmpty() && view.gold() == 0) {
-            var saving = new FleetWages(view, coasts).reduce(SHIP.salary() - available);
-            if (saving.isPresent()) {
-                return saving;
-            }
-        }
-        var ordered = new ArrayList<>(towns);
-        ordered.sort(Comparator.comparing(town -> !building.contains(town.castle())));
-        for (var town : ordered) {
-            if (town.productionBlocked()) {
-                continue;
-            }
-            var desired = choose(town);
-            var active = town.order().map(ProductionOrder::type);
-            if (managed.add(town.castle()) && !desired.equals(active)) {
-                return Optional.of(new CastleCommand.Production(town.castle(), desired, true));
-            }
+            return new FleetWages(view, coasts).reduce(SHIP.salary() - available);
         }
         return Optional.empty();
     }
 
-    private Optional<UnitType> choose(OwnCastleView town) {
-        var cell = town.castle();
-        if (building.contains(cell)) {
-            return Optional.of(SHIP);
-        }
-        boolean local = targets.stream().anyMatch(target -> coasts.connected(cell, target));
-        boolean remote = !localEnemy(cell);
-        boolean transport = served.stream().anyMatch(sea -> coasts.serves(sea, cell));
-        if (remote && full(cell)) {
-            return Optional.empty();
-        }
-        var active = town.order().filter(order -> order.type() != SHIP);
-        var best = active.map(ProductionOrder::type).or(() -> town.products().stream()
-                .filter(UnitType::canJoinGarrison)
-                .filter(type -> local || transport || type.canFly())
-                .max(Comparator.comparingInt(UnitType::strength)));
-        if (best.isPresent()) {
-            int wage = best.orElseThrow().salary();
-            if (wage > available && active.map(ProductionOrder::spentRounds).orElse(0) == 0) {
-                return Optional.empty();
+    Set<Cell> ships() {
+        return Set.copyOf(building);
+    }
+
+    Set<Cell> ports() {
+        var ports = new HashSet<Cell>();
+        for (var town : towns) {
+            var cell = town.castle();
+            if (served.stream().anyMatch(sea -> needed(cell, sea)) && !localEnemy(cell)) {
+                ports.add(cell);
             }
-            available -= wage;
         }
-        return best;
+        return Set.copyOf(ports);
     }
 
     private boolean localEnemy(Cell cell) {
         return targets.stream().anyMatch(other -> coasts.connected(cell, other)
                 && view.ownerAt(other).orElseThrow() instanceof Side);
-    }
-
-    private boolean full(Cell cell) {
-        return view.ownStack(cell).stream().flatMap(stack -> stack.units().stream())
-                .map(Unit::type).filter(type -> !type.canFly()).count() >= UnitStack.FIELD_LIMIT;
     }
 }

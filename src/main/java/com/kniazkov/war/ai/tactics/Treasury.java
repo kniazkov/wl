@@ -1,7 +1,6 @@
 package com.kniazkov.war.ai.tactics;
 
 import com.kniazkov.war.core.bonus.Bonus;
-import com.kniazkov.war.core.production.ProductionOrder;
 import com.kniazkov.war.core.recruitment.KnightOffer;
 import com.kniazkov.war.core.turn.TurnState;
 import com.kniazkov.war.core.unit.Unit;
@@ -19,44 +18,22 @@ final class Treasury {
     }
 
     Treasury(Inspection view) {
-        long balance = 0;
-        for (var site : view.ownStackCells()) {
-            for (var unit : view.ownStack(site).orElseThrow().units()) {
-                balance -= unit.type().salary();
-            }
-        }
-        var wages = new long[HORIZON + 1];
+        var payroll = new Payroll(view, HORIZON);
         for (var site : view.ownCastleCells()) {
             var town = view.ownCastle(site).orElseThrow();
-            balance += town.tax();
             if (town.order().isPresent()) {
                 var guards = view.ownStack(site).map(stack -> stack.units()).orElse(List.of());
-                charge(wages, town.order().orElseThrow(), bonuses(guards));
+                payroll.reserve(Training.of(town.order().orElseThrow(), bonuses(guards)), HORIZON);
             }
         }
-        gold[0] = view.gold();
-        for (int delay = 1; delay <= HORIZON; delay++) {
-            balance -= wages[delay];
-            gold[delay] = gold[delay - 1] + balance;
+        for (int delay = 0; delay <= HORIZON; delay++) {
+            gold[delay] = payroll.after(delay);
         }
     }
 
     static int bonuses(List<Unit> guards) {
         return Math.toIntExact(guards.stream().flatMap(unit -> unit.bonuses().stream())
                 .filter(bonus -> bonus == Bonus.PRODUCTION).count());
-    }
-
-    private void charge(long[] wages, ProductionOrder initial, int bonuses) {
-        var order = initial;
-        for (int delay = 1; delay <= HORIZON; delay++) {
-            if (!order.ready()) {
-                order = order.advance(bonuses);
-            }
-            if (order.ready()) {
-                wages[delay] += order.type().salary();
-                order = new ProductionOrder(order.type());
-            }
-        }
     }
 
     int shortage() {

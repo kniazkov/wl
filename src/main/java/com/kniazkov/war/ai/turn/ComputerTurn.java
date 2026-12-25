@@ -3,6 +3,7 @@ package com.kniazkov.war.ai.turn;
 import com.kniazkov.war.ai.distance.DistanceAtlas;
 import com.kniazkov.war.ai.pass.PassRequest;
 import com.kniazkov.war.ai.tactics.Fleet;
+import com.kniazkov.war.ai.tactics.Mobilization;
 import com.kniazkov.war.ai.tactics.Tactics;
 import com.kniazkov.war.core.command.BonusCommand;
 import com.kniazkov.war.core.command.CastleCommand;
@@ -18,6 +19,7 @@ import com.kniazkov.war.core.view.Inspection;
 import com.kniazkov.war.core.view.PickupView;
 import com.kniazkov.war.core.view.PlayerPosition;
 import com.kniazkov.war.core.view.RecruitmentView;
+import java.util.ArrayDeque;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Optional;
@@ -29,6 +31,7 @@ public final class ComputerTurn {
     private final Fleet fleet;
     private final Set<Command> requests = new HashSet<>();
     private final Set<Cell> managed = new HashSet<>();
+    private final ArrayDeque<Command> changes = new ArrayDeque<>();
     private final Set<UnitId> moved = new HashSet<>();
     private final Set<Long> confirmed = new HashSet<>();
     private Tactics.Action previous;
@@ -84,10 +87,18 @@ public final class ComputerTurn {
     }
 
     private Optional<Command> production(Inspection view) {
-        if (managed.containsAll(view.ownCastleCells())) {
-            return Optional.empty();
+        if (!managed.containsAll(view.ownCastleCells())) {
+            var yards = new Shipyards(atlas.coasts(), view);
+            var plan = new Mobilization(atlas, view);
+            var ports = yards.ports();
+            var release = yards.release().or(() -> plan.recover(moved, ports)).filter(requests::add);
+            if (release.isPresent()) {
+                return release;
+            }
+            changes.addAll(plan.plan(managed, yards.ships(), ports));
+            managed.addAll(view.ownCastleCells());
         }
-        return new Shipyards(atlas.coasts(), view).next(managed).filter(requests::add);
+        return Optional.ofNullable(changes.poll());
     }
 
     private Optional<Command> travel(Inspection view) {

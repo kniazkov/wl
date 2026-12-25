@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.PriorityQueue;
 
 /** Поиск нескольких целей от одного отряда. Использует граф атласа и видимую занятость клеток. */
@@ -72,6 +73,21 @@ public final class TacticalRoutes {
     }
 
     /**
+     * Ищет ближайший доступный для штурма замок, включая нейтральные. Учитывает потери
+     * очков на границах ходов, занятые проходы и цену последней атаки.
+     * @param origin исходная клетка нового воина
+     * @param side сторона воина
+     * @param profile способ движения
+     * @param pace очки движения за один ход
+     * @param turns число ходов с учётом хода выпуска
+     * @return первый достижимый замок и цена штурма или пустой результат
+     */
+    public Optional<Arrival> firstCastle(Cell origin, Side side, MovementProfile profile, int pace, int turns) {
+        var search = new Search(side, profile, 1, pace * turns, false, pace);
+        return search.firstCastle(graph.vertex(origin));
+    }
+
+    /**
      * Достижимая занятая клетка или объект. Состав для посещения проверяет планировщик.
      * @param cell начало объекта или клетка отряда
      * @param points цена входа или подхода с атакой либо обследованием
@@ -97,6 +113,8 @@ public final class TacticalRoutes {
                 Comparator.comparingInt(Step::distance).thenComparingInt(Step::vertex));
         private final List<Arrival> goals = new ArrayList<>();
         private int towns;
+        private boolean nearest;
+        private Arrival first;
         private boolean opponent;
         private int horizon = Integer.MAX_VALUE;
 
@@ -109,11 +127,17 @@ public final class TacticalRoutes {
             this.pace = pace;
         }
 
+        Optional<Arrival> firstCastle(int start) {
+            nearest = true;
+            run(start);
+            return Optional.ofNullable(first);
+        }
+
         List<Arrival> run(int start) {
             Arrays.fill(cost, Integer.MAX_VALUE);
             cost[start] = 0;
             queue.add(new Step(start, 0));
-            while (!queue.isEmpty()) {
+            while (!queue.isEmpty() && first == null) {
                 var current = queue.remove();
                 int vertex = current.vertex();
                 if (current.distance() != cost[vertex]) {
@@ -161,8 +185,11 @@ public final class TacticalRoutes {
             if (pace > 0 && price > pace) {
                 return Integer.MAX_VALUE;
             }
-            if (distance < pace && distance + price > pace) {
-                return pace + price;
+            if (pace > 0) {
+                int remaining = pace - distance % pace;
+                if (remaining < price) {
+                    return distance + remaining + price;
+                }
             }
             return distance + price;
         }
@@ -177,8 +204,14 @@ public final class TacticalRoutes {
             queue.add(new Step(vertex, next));
             if (campaign && visits[vertex] != null) {
                 goals.add(new Arrival(visits[vertex], next));
-            } else if (site != null && next <= points) {
+            } else if (!nearest && site != null && next <= points) {
                 goals.add(new Arrival(site.cell(), next));
+            }
+        }
+
+        private void recordCastle(Site site, int price) {
+            if (site.castle() && price <= points && first == null) {
+                first = new Arrival(site.cell(), price);
             }
         }
 
@@ -187,6 +220,11 @@ public final class TacticalRoutes {
                 return;
             }
             cost[vertex] = price;
+            if (nearest) {
+                // Каждый штурм стоит два очка. Первый сосед цели уже имеет минимальную цену подхода.
+                recordCastle(site, price);
+                return;
+            }
             if (price <= points || campaign && site.castle()) {
                 goals.add(new Arrival(site.cell(), price));
                 if (site.castle()) {

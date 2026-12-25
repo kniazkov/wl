@@ -2,6 +2,8 @@ package com.kniazkov.war.ai.tactics;
 
 import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.side.Side;
+import com.kniazkov.war.core.view.OwnCastleView;
+import com.kniazkov.war.rules.combat.BattleEstimate;
 import com.kniazkov.war.rules.combat.BattleLine;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -14,6 +16,13 @@ import java.util.Map;
 record AttackWindow(int turns, int releases, List<BattleLine> waves) {
     AttackWindow {
         waves = List.copyOf(waves);
+    }
+
+    double risk(OwnCastleView town, Garrison force, int walls) {
+        var line = force.at(releases, walls);
+        var battle = BattleEstimate.calculate(waves, line);
+        double loss = battle.victory().doubleValue() * Objective.transfer(town, walls);
+        return Math.max(0, loss + battle.damage().doubleValue() - battle.loss().doubleValue());
     }
 
     static List<AttackWindow> possible(Side defender, List<Threats.Strike> strikes) {

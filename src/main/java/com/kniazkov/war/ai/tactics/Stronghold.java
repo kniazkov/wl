@@ -4,7 +4,6 @@ import com.kniazkov.war.core.production.Fortification;
 import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.core.unit.Unit;
 import com.kniazkov.war.core.view.OwnCastleView;
-import com.kniazkov.war.rules.combat.BattleEstimate;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -81,10 +80,7 @@ final class Stronghold {
         double worst = 0;
         for (var attack : attacks) {
             int walls = town.fortification() + (attack.turns() == 1 ? now : total);
-            var line = force.at(attack.releases(), walls);
-            var battle = BattleEstimate.calculate(attack.waves(), line);
-            double loss = battle.victory().doubleValue() * Objective.transfer(town, walls);
-            worst = Math.max(worst, loss + battle.damage().doubleValue() - battle.loss().doubleValue());
+            worst = Math.max(worst, attack.risk(town, force, walls));
         }
         return worst;
     }
