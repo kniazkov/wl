@@ -127,7 +127,7 @@ final class Shipyards {
                 .max(Comparator.comparingInt(UnitType::strength)));
         if (best.isPresent()) {
             int wage = best.orElseThrow().salary();
-            if (remote && wage > available && active.map(ProductionOrder::spentRounds).orElse(0) == 0) {
+            if (wage > available && active.map(ProductionOrder::spentRounds).orElse(0) == 0) {
                 return Optional.empty();
             }
             available -= wage;

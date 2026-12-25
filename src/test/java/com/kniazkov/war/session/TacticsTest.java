@@ -108,6 +108,20 @@ final class TacticsTest {
     }
 
     @Test
+    void neverPeelsOffAFlyingWingJustToJoinAnotherFieldGroup() {
+        var world = garrison(Orders.world(), ENEMY, TYPES.dragon(), 16);
+        for (var site : List.of(FIELD, new Cell(13, 10))) {
+            for (int i = 0; i < 3; i++) {
+                world = world.troops().add(TYPES.archer(), Side.RED, site).state();
+            }
+            for (int i = 0; i < 2; i++) {
+                world = world.troops().add(TYPES.pegasus(), Side.RED, site).state();
+            }
+        }
+        assertTrue(plan(Orders.start(world)).isEmpty());
+    }
+
+    @Test
     void considersTwoWavesOnlyIfBothCanReachTheWall() {
         var town = garrison(neutral(), NEAR, TYPES.spearman(), 4);
         var world = garrison(town, ENEMY, TYPES.dragon(), 8);

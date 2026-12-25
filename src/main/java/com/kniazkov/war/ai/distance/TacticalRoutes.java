@@ -19,11 +19,18 @@ public final class TacticalRoutes {
     private final MovementGraph graph;
     private final Site[] sites;
     private final boolean[] guarded;
+    private final Cell[] visits;
 
     TacticalRoutes(MovementGraph graph, Inspection view) {
         this.graph = graph;
         sites = new Site[graph.area()];
         guarded = new boolean[graph.area()];
+        visits = new Cell[graph.area()];
+        for (var type : List.of(MapObject.Type.TEMPLE, MapObject.Type.LIBRARY)) {
+            for (var object : view.map().objects(type)) {
+                visits[graph.vertex(object.origin())] = object.origin();
+            }
+        }
         for (var castle : view.map().objects(MapObject.Type.CASTLE)) {
             var cell = castle.origin();
             sites[graph.vertex(cell)] = new Site(cell, view.ownerAt(cell).orElseThrow(), UnitStack.CASTLE_LIMIT, true);
@@ -44,7 +51,7 @@ public final class TacticalRoutes {
      * @param profile способ движения
      * @param size численность группы
      * @param points доступные очки хода
-     * @param campaign продолжить поиск замков за пределами хода
+     * @param campaign искать также объекты и дальние замки. Для руин нужен рыцарь
      * @return доступные цели с ценой действия
      */
     public List<Arrival> find(Cell origin, Side side, MovementProfile profile, int size, int points, boolean campaign) {
@@ -52,9 +59,9 @@ public final class TacticalRoutes {
     }
 
     /**
-     * Достижимая занятая клетка или замок.
+     * Достижимая занятая клетка или объект. Состав для посещения проверяет планировщик.
      * @param cell начало объекта или клетка отряда
-     * @param points стоимость подхода вместе с атакой либо входа к своим
+     * @param points цена входа или подхода с атакой либо обследованием
      */
     public record Arrival(Cell cell, int points) {
     }
@@ -76,6 +83,8 @@ public final class TacticalRoutes {
                 Comparator.comparingInt(Step::distance).thenComparingInt(Step::vertex));
         private final List<Arrival> goals = new ArrayList<>();
         private int towns;
+        private boolean opponent;
+        private int horizon = Integer.MAX_VALUE;
 
         Search(Side side, MovementProfile profile, int size, int points, boolean campaign) {
             this.side = side;
@@ -95,7 +104,7 @@ public final class TacticalRoutes {
                 if (current.distance() != cost[vertex]) {
                     continue;
                 }
-                if (current.distance() > points && (!campaign || towns >= CASTLES)) {
+                if (finished(current.distance())) {
                     break;
                 }
                 for (int i = 0; i < graph.degree(vertex); i++) {
@@ -105,8 +114,22 @@ public final class TacticalRoutes {
             return List.copyOf(goals);
         }
 
+        private boolean finished(int distance) {
+            if (distance <= points) {
+                return false;
+            }
+            return !campaign || towns >= CASTLES && (opponent || distance > horizon);
+        }
+
         private void visit(int vertex, int distance) {
-            if (cost[vertex] <= distance || guarded[vertex]) {
+            if (cost[vertex] <= distance) {
+                return;
+            }
+            if (guarded[vertex]) {
+                if (campaign) {
+                    cost[vertex] = distance + 2;
+                    goals.add(new Arrival(graph.coordinates(vertex), cost[vertex]));
+                }
                 return;
             }
             var site = sites[vertex];
@@ -127,7 +150,9 @@ public final class TacticalRoutes {
             }
             cost[vertex] = next;
             queue.add(new Step(vertex, next));
-            if (site != null && next <= points) {
+            if (campaign && visits[vertex] != null) {
+                goals.add(new Arrival(visits[vertex], next));
+            } else if (site != null && next <= points) {
                 goals.add(new Arrival(site.cell(), next));
             }
         }
@@ -140,7 +165,12 @@ public final class TacticalRoutes {
             if (price <= points || campaign && site.castle()) {
                 goals.add(new Arrival(site.cell(), price));
                 if (site.castle()) {
+                    opponent |= site.owner() instanceof Side;
                     towns++;
+                    if (towns == CASTLES) {
+                        // Даём шанс найти открытый тыл за поясом нейтральных замков.
+                        horizon = price + 48;
+                    }
                 }
             }
         }

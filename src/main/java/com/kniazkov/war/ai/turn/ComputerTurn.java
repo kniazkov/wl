@@ -72,7 +72,7 @@ public final class ComputerTurn {
                     return Optional.of(FieldCommand.Go.INSTANCE);
                 }
                 moved.addAll(order.members());
-                if (view.castle(order.destination()).isPresent() || order.goal().pursued().isPresent()) {
+                if (view.map().objectAt(order.destination()).isPresent() || order.goal().pursued().isPresent()) {
                     return Optional.of(issue(new Tactics(atlas, moved).confirm(view, entry)));
                 }
                 return Optional.of(FieldCommand.Go.INSTANCE);
@@ -94,7 +94,7 @@ public final class ComputerTurn {
             var cell = order.destination();
             if (Collections.disjoint(order.members(), moved) && Collections.disjoint(order.members(), fleet.reserved())
                     && order.goal().pursued().isEmpty()
-                    && view.castle(cell).isEmpty() && view.ownCastle(cell).isEmpty() && view.stack(cell).isEmpty()) {
+                    && view.map().objectAt(cell).isEmpty() && view.stack(cell).isEmpty()) {
                 moved.addAll(order.members());
                 return Optional.of(new FieldCommand.Continue(order.members().stream().min(UnitId::compareTo)
                         .orElseThrow()));
@@ -119,7 +119,7 @@ public final class ComputerTurn {
     private void survivors(Inspection view) {
         if (previous != null) {
             // Продолжить можно только с фактически занятой цели, включая захват без боя.
-            previous.attack().flatMap(view::ownStack).ifPresent(stack -> {
+            previous.destination().flatMap(view::ownStack).ifPresent(stack -> {
                 for (var unit : stack.units()) {
                     if (previous.members().contains(unit.id()) && unit.remainingMovement() >= 2) {
                         moved.remove(unit.id());
