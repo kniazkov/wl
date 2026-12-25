@@ -124,6 +124,43 @@ final class TacticalRoutesTest {
                 .stream().anyMatch(a -> a.cell().equals(PASS)));
     }
 
+    @Test
+    void openingOneRoadAddsBothAttacksButDoesNotOpenTheOrdinaryRoute() {
+        var world = corridor().troops().add(Orders.TYPES.archer(), Side.BLUE, PASS).state();
+        var paths = routes(world).march(START, Side.RED, MovementProfile.LAND, 3, 20);
+        var choices = paths.through(PASS);
+        assertEquals(1, choices.size());
+        var path = choices.getFirst();
+        assertEquals(12, path.battle());
+        assertEquals(new Arrival(ENEMY, 21), path.castle());
+        assertEquals(Integer.MAX_VALUE, path.detour());
+        assertTrue(paths.through(ENEMY).isEmpty());
+        assertTrue(paths.through(START).isEmpty());
+        assertFalse(paths.goals().stream().anyMatch(a -> a.cell().equals(ENEMY)));
+        assertEquals(choices, paths.through(PASS));
+    }
+
+    @Test
+    void clearingTheFirstGapDoesNotRemoveAnotherArmyOrOverfillFriendlyStacks() {
+        var map = Orders.map();
+        var exit = new Cell(23, 28);
+        for (int y = 0; y < 64; y++) {
+            if (y != PASS.y()) {
+                map.terrain(new Cell(PASS.x(), y), Terrain.MOUNTAINS);
+                map.terrain(new Cell(exit.x(), y), Terrain.MOUNTAINS);
+            }
+        }
+        var world = new WorldState(map.build(), Orders.castles());
+        var guard = world.troops().add(Orders.TYPES.spearman(), Side.BLUE, PASS).state();
+        var blocked = guard.troops().add(Orders.TYPES.archer(), Side.BLUE, exit).state();
+        var paths = routes(blocked).march(START, Side.RED, MovementProfile.LAND, 1, 20);
+        assertTrue(paths.through(PASS).isEmpty());
+        assertTrue(paths.through(exit).isEmpty());
+        var friend = guard.troops().add(Orders.TYPES.archer(), Side.RED, exit).state();
+        assertTrue(routes(friend).march(START, Side.RED, MovementProfile.LAND, 8, 20).through(PASS).isEmpty());
+        assertFalse(routes(friend).march(START, Side.RED, MovementProfile.LAND, 7, 20).through(PASS).isEmpty());
+    }
+
     private WorldState corridor() {
         var map = Orders.map();
         for (int y = 0; y < 64; y++) {

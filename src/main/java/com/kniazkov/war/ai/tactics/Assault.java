@@ -66,13 +66,15 @@ final class Assault {
         var group = lead.group();
         boolean now = lead.distance() <= group.points();
         double gain = target.gain(battle, now ? relief : 0, attack);
-        // Чем дольше поход, тем реже за то же время можно повторить сравнимый захват.
-        double delay = Math.max(0, lead.distance() - group.points()) / (double) group.pace();
-        double score = gain / (1 + delay);
-        if (!now && reserved) {
-            score *= 0.5;
-        }
+        double score = discounted(group, lead.distance(), gain, reserved);
         return new Proposal(group, target.cell(), chance == 0 ? 0 : score, chance, lead.distance(), waves);
+    }
+
+    static double discounted(Company group, int distance, double gain, boolean reserved) {
+        // Чем дольше поход, тем реже за то же время можно повторить сравнимый захват.
+        double delay = Math.max(0, distance - group.points()) / (double) group.pace();
+        double score = gain / (1 + delay);
+        return delay > 0 && reserved ? score * 0.5 : score;
     }
 
     private record Approach(Company group, int distance) {

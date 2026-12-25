@@ -35,6 +35,20 @@ public final class BattleLine {
         return new BattleLine(powers, line.stream().map(BattleLine::cost).toList());
     }
 
+    /**
+     * Соединяет две последовательные обороны для прогноза похода с промежуточным боем.
+     * Рейтинги рассчитаны отдельно. Гарнизон не поддерживает полевой заслон.
+     * @param next противник, которого встретят уцелевшие после первого боя
+     * @return защитники в порядке встреч
+     */
+    public BattleLine followedBy(BattleLine next) {
+        var ratings = new ArrayList<>(powers);
+        ratings.addAll(next.powers);
+        var prices = new ArrayList<>(costs);
+        prices.addAll(next.costs);
+        return new BattleLine(ratings, prices);
+    }
+
     private static int cost(Unit unit) {
         if (unit.bonuses().contains(Bonus.INVULNERABILITY)) {
             return Bonus.INVULNERABILITY.value();
