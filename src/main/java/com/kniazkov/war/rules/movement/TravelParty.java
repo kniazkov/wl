@@ -34,13 +34,7 @@ public final class TravelParty {
     }
 
     private static MovementProfile profile(UnitCatalog types, Unit unit, boolean flight) {
-        if (flight || unit.type().canFly()) {
-            return MovementProfile.FLIGHT;
-        }
-        if (unit.type() == types.archer()) {
-            return MovementProfile.ARCHER;
-        }
-        return unit.type() == types.orc() ? MovementProfile.ORC : MovementProfile.LAND;
+        return flight ? MovementProfile.FLIGHT : MovementProfile.of(types, unit.type());
     }
 
     /** {@return совпадают ли расходы и запасы у самостоятельно движущихся воинов} */

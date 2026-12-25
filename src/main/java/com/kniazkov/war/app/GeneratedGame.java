@@ -6,6 +6,7 @@ import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.engine.state.WorldState;
 import com.kniazkov.war.engine.state.castle.CastleState;
 import com.kniazkov.war.engine.turn.GameState;
+import com.kniazkov.war.generation.balance.BalanceResult;
 import com.kniazkov.war.generation.content.ContentResult;
 import java.util.HashMap;
 import java.util.List;
@@ -14,6 +15,16 @@ import java.util.Set;
 /** Связывает один выбранный вариант генератора с ядром. Ничего не записывает на диск. */
 public final class GeneratedGame {
     private GeneratedGame() {
+    }
+
+    /**
+     * Создаёт начальную позицию победившего варианта без повторного розыгрыша.
+     * @param selected расстановка и назначенные цвета
+     * @param seed независимое начальное значение случайных событий партии
+     * @return позиция до первого сбора налогов
+     */
+    public static GameState start(BalanceResult.Selected selected, long seed) {
+        return start(selected.content(), selected.variant(), selected.colors(), seed);
     }
 
     /**

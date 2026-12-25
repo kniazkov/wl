@@ -3,6 +3,8 @@ package com.kniazkov.war.rules.movement;
 import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.map.Terrain;
 import com.kniazkov.war.core.map.WorldMap;
+import com.kniazkov.war.core.unit.UnitCatalog;
+import com.kniazkov.war.core.unit.UnitType;
 import java.util.OptionalInt;
 
 /**
@@ -20,6 +22,25 @@ public enum MovementProfile {
     FLIGHT,
     /** Плавание по воде, в том числе под мостами. */
     SHIP;
+
+    /**
+     * Выбирает собственный способ движения воина без бонусов и перевозки.
+     * @param types каталог правил
+     * @param type тип воина
+     * @return профиль для одиночного движения
+     */
+    public static MovementProfile of(UnitCatalog types, UnitType type) {
+        if (type == types.ship()) {
+            return SHIP;
+        }
+        if (type.canFly()) {
+            return FLIGHT;
+        }
+        if (type == types.archer()) {
+            return ARCHER;
+        }
+        return type == types.orc() ? ORC : LAND;
+    }
 
     /**
      * Вычисляет цену входа на свободную клетку. Замок считается своим, руины взятыми.
