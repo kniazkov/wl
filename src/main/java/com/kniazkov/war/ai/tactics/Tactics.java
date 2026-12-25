@@ -47,7 +47,7 @@ public final class Tactics implements Pass<Inspection, Optional<Tactics.Action>>
     }
 
     /**
-     * Повторно проверяет бой после подхода. Учитывает только ещё доступные следующие волны.
+     * Проверяет бой или обследование после подхода. В штурме участвуют только доступные волны.
      * @param view обновлённая позиция
      * @param entry ожидающий подтверждения приказ
      * @return подтверждение или отмена
@@ -57,13 +57,17 @@ public final class Tactics implements Pass<Inspection, Optional<Tactics.Action>>
         var target = order.destination();
         var position = new Position(atlas, view);
         var objective = position.target(target);
-        if (objective != null) {
-            var defense = new Defense(position);
-            var companies = new Companies(position, used, defense);
-            var lead = Company.of(entry.origin(), companies.assigned(entry), Optional.of(order));
-            if (companies.canDepart(lead) && profitable(position, defense, objective, lead, companies)) {
-                return new Action(FieldCommand.Go.INSTANCE, order.members(), Optional.of(target));
-            }
+        var defense = new Defense(position);
+        var companies = new Companies(position, used, defense);
+        var lead = Company.of(entry.origin(), companies.assigned(entry), Optional.of(order));
+        if (!companies.canDepart(lead)) {
+            return cancel(entry);
+        }
+        boolean proceed = objective != null ? profitable(position, defense, objective, lead, companies)
+                : new Visits(position, defense, Set.of()).consider(lead, new Arrival(target, 2))
+                        .filter(Proposal::profitable).isPresent();
+        if (proceed) {
+            return new Action(FieldCommand.Go.INSTANCE, order.members(), Optional.of(target));
         }
         return cancel(entry);
     }
@@ -95,8 +99,9 @@ public final class Tactics implements Pass<Inspection, Optional<Tactics.Action>>
     private Action action(Position position, Proposal proposal) {
         var group = proposal.group();
         var target = proposal.target();
-        var attack = Optional.of(target).filter(cell -> position.target(cell) != null);
-        return new Action(group.command(target), group.ids(), attack);
+        var destination = Optional.of(target).filter(cell -> position.target(cell) != null
+                || position.town(cell) == null && position.view.map().objectAt(cell).isPresent());
+        return new Action(group.command(target), group.ids(), destination);
     }
 
     private Optional<Action> cancel(Inspection view) {
@@ -113,9 +118,9 @@ public final class Tactics implements Pass<Inspection, Optional<Tactics.Action>>
      * Одно действие выбранного плана.
      * @param command приказ, который пройдёт обычную проверку ядра
      * @param members фактические участники
-     * @param attack цель атаки для проверки выживших
+     * @param destination цель боя или посещения для проверки остатка хода
      */
-    public record Action(Command command, Set<UnitId> members, Optional<Cell> attack) {
+    public record Action(Command command, Set<UnitId> members, Optional<Cell> destination) {
         /** Фиксирует состав до отправки приказа. */
         public Action {
             members = Set.copyOf(members);
@@ -126,6 +131,7 @@ public final class Tactics implements Pass<Inspection, Optional<Tactics.Action>>
         private final Position position;
         private final Defense defense;
         private final Set<Cell> reserved;
+        private final Visits visits;
         private final Map<Cell, Assault> assaults = new LinkedHashMap<>();
         private final List<Proposal> plans = new ArrayList<>();
         private final List<Proposal> meetings = new ArrayList<>();
@@ -134,6 +140,7 @@ public final class Tactics implements Pass<Inspection, Optional<Tactics.Action>>
             this.position = position;
             this.defense = defense;
             this.reserved = reserved;
+            visits = new Visits(position, defense, reserved);
         }
 
         void offer(Company group) {
@@ -157,8 +164,13 @@ public final class Tactics implements Pass<Inspection, Optional<Tactics.Action>>
             if (town != null) {
                 double gain = defense.reinforcement(group, town);
                 plans.add(new Proposal(group, cell, gain, 1, route.points()));
-            } else if (position.town(group.origin()) == null && position.view.map().hasGround(cell)
-                    && position.troops(cell).size() >= group.units().size()) {
+                return;
+            }
+            visits.consider(group, route).ifPresent(plans::add);
+            if (position.town(group.origin()) == null && position.view.map().hasGround(cell)
+                    && position.troops(group.origin()).size() == group.units().size()
+                    && position.troops(cell).size() >= group.units().size()
+                    && position.troops(cell).stream().allMatch(unit -> unit.type().canJoinGarrison())) {
                 meetings.add(new Proposal(group, cell, 1, 1, route.points()));
             }
         }

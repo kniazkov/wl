@@ -60,6 +60,22 @@ final class ShipyardsTest {
     }
 
     @Test
+    void stopsAnUnaffordableRepeatEvenOnTheMainland() {
+        var world = Orders.world().castles().order(Side.RED, HOME, TYPES.catapult());
+        var game = Orders.start(world);
+        world = world.economy().spend(Side.RED, 250);
+        for (int i = 0; i < 4; i++) {
+            world = world.troops().add(TYPES.catapult(), Side.RED, HOME).state();
+        }
+        assertEquals(3, world.economy().current(Side.RED).balance());
+        var poor = game.pickups().afterEvent(Side.RED, world, List.of());
+        var stop = computer(poor).next(view(poor));
+        assertEquals(new Production(HOME, Optional.empty(), true), stop);
+        var stopped = Orders.apply(poor, stop);
+        assertTrue(view(stopped).inspection().ownCastle(HOME).orElseThrow().order().isEmpty());
+    }
+
+    @Test
     void makesRoomForTheFirstShipInAFrozenBudget() {
         var frozen = frozen();
         var observer = view(frozen).inspection();
@@ -79,6 +95,28 @@ final class ShipyardsTest {
         var ship = assertInstanceOf(Production.class, ai.next(view(game)));
         assertEquals(Optional.of(TYPES.ship()), ship.product());
         Orders.apply(game, ship);
+    }
+
+    @Test
+    void releasesIdleFieldTroopsOnOneIslandButRetainsTheLandingForce() {
+        var game = scattered(1);
+        var ai = computer(game);
+        var first = assertInstanceOf(FieldCommand.Dismiss.class, ai.next(view(game)));
+        var after = Orders.apply(game, first);
+        var second = assertInstanceOf(FieldCommand.Dismiss.class, ai.next(view(after)));
+        var free = Orders.apply(after, second);
+        assertEquals(8, first.units().size() + second.units().size());
+        assertEquals(1, view(free).inspection().ownStack(HOME).orElseThrow().units().size());
+        assertEquals(40, free.world().economy().current(Side.RED).balance());
+        var ship = assertInstanceOf(Production.class, ai.next(view(free)));
+        assertEquals(Optional.of(TYPES.ship()), ship.product());
+        Orders.apply(free, ship);
+    }
+
+    @Test
+    void neverSacrificesTheLandingForceForTheLastFiveCoins() {
+        var game = scattered(2);
+        assertFalse(computer(game).next(view(game)) instanceof FieldCommand.Dismiss);
     }
 
     @Test
@@ -113,15 +151,31 @@ final class ShipyardsTest {
         assertEquals(Orders.to(Strait.BEACH, ship.id(), force.id()), resumed.next(view(loaded)));
     }
 
-    private GameState frozen() {
+    private GameState scattered(int garrison) {
+        var initial = island();
+        var game = Orders.start(initial);
+        var world = initial.withCastleOwner(new Cell(1, 10), Side.RED).economy().spend(Side.RED, 250);
+        for (int i = 0; i < 16; i++) {
+            var site = i < 7 ? new Cell(1, 5) : new Cell(1, 7);
+            world = world.troops().add(TYPES.wolf(), Side.RED, i >= 16 - garrison ? HOME : site).state();
+        }
+        return Orders.apply(game.pickups().afterEvent(Side.RED, world, List.of()), Close.INSTANCE);
+    }
+
+    private WorldState island() {
         var other = new Cell(1, 10);
         var enemy = new Cell(45, 3);
         var map = Strait.channel(5, 12, 4).place(new MapObject(MapObject.Type.CASTLE, HOME))
                 .place(new MapObject(MapObject.Type.CASTLE, enemy)).place(new MapObject(MapObject.Type.CASTLE, other));
         var yard = new CastleSpec(40, List.of(TYPES.archer(), TYPES.ship()));
         var second = new CastleSpec(40, List.of(TYPES.archer()));
-        var initial = new WorldState(map.build(), Map.of(HOME, CastleState.starting(yard, Side.RED),
+        return new WorldState(map.build(), Map.of(HOME, CastleState.starting(yard, Side.RED),
                 enemy, Orders.castles().get(Orders.ENEMY), other, CastleState.neutral(second, 1)));
+    }
+
+    private GameState frozen() {
+        var other = new Cell(1, 10);
+        var initial = island();
         var game = Orders.start(initial);
         var world = initial.withCastleOwner(other, Side.RED).economy().spend(Side.RED, 250);
         for (int i = 0; i < 41; i++) {

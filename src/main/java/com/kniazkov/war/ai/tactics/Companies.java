@@ -59,7 +59,8 @@ final class Companies {
                 .filter(unit -> unit.type().canJoinGarrison() && unit.remainingMovement() > 0)
                 .filter(unit -> !assigned.contains(unit.id()))
                 .sorted(Comparator.comparingInt(Unit::strength).reversed()).toList();
-        if (troops.size() == 1 && position.town(cell) != null && position.troops(cell).size() == 1) {
+        if (troops.size() == 1 && position.town(cell) != null && position.troops(cell).size() == 1
+                && !troops.getFirst().type().canCarryBonuses()) {
             return;
         }
         for (int i = 0; i < troops.size(); i += 8) {

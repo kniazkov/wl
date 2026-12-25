@@ -54,12 +54,30 @@ public enum Duel {
      * @return победа над стражем без встречного броска
      */
     public boolean explores(Unit knight, List<Unit> group, int guard, RandomGenerator random) {
-        int support = group.stream().mapToInt(Unit::strength).sum() - knight.strength();
-        return score(knight, support, command(List.of(knight)), 0, random) > guard * SCALE;
+        return exploration(knight, group) + random.nextInt(5) * SCALE > guard * SCALE;
     }
 
-    private int score(Unit unit, int support, int command, int defense, RandomGenerator random) {
-        return power(unit.strength() + command, support, defense) + random.nextInt(5) * SCALE;
+    /**
+     * Перебирает пять возможных бросков рыцаря без расходования случайных чисел.
+     * @param knight последний рыцарь в порядке стека
+     * @param group весь выделенный отряд
+     * @param guard базовая сила защитника
+     * @return число побед из пяти
+     */
+    public int successfulRolls(Unit knight, List<Unit> group, int guard) {
+        int base = exploration(knight, group);
+        int wins = 0;
+        for (int roll = 0; roll < 5; roll++) {
+            if (base + roll * SCALE > guard * SCALE) {
+                wins++;
+            }
+        }
+        return wins;
+    }
+
+    private int exploration(Unit knight, List<Unit> group) {
+        int support = group.stream().mapToInt(Unit::strength).sum() - knight.strength();
+        return power(knight.strength() + command(List.of(knight)), support, 0);
     }
 
     static int power(int strength, int support, int defense) {

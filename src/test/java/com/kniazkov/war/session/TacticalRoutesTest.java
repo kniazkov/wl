@@ -10,8 +10,10 @@ import com.kniazkov.war.core.ruins.GoldReward;
 import com.kniazkov.war.core.setup.ruins.RuinsSpec;
 import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.engine.state.WorldState;
+import com.kniazkov.war.engine.state.castle.CastleState;
 import com.kniazkov.war.engine.visibility.PositionInspection;
 import com.kniazkov.war.rules.movement.MovementProfile;
+import java.util.HashMap;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
@@ -61,6 +63,20 @@ final class TacticalRoutesTest {
     }
 
     @Test
+    void searchesBeyondEightNeutralsForAnOpposingCastle() {
+        var map = Orders.map();
+        var towns = new HashMap<>(Orders.castles());
+        for (int i = 0; i < 8; i++) {
+            var site = new Cell(5 + (i % 4) * 3, 21 + i / 4 * 3);
+            map.place(new MapObject(MapObject.Type.CASTLE, site));
+            towns.put(site, CastleState.neutral(towns.get(ENEMY).spec(), 3));
+        }
+        var paths = routes(new WorldState(map.build(), towns));
+        var campaign = paths.find(START, Side.RED, MovementProfile.LAND, 1, 12, true);
+        assertTrue(campaign.stream().anyMatch(goal -> goal.cell().equals(ENEMY)));
+    }
+
+    @Test
     void clearingRuinsOpensThePassOnlyInTheNewPosition() {
         var map = Orders.map().place(new MapObject(MapObject.Type.RUINS, PASS));
         for (int y = 0; y < 64; y++) {
@@ -77,6 +93,9 @@ final class TacticalRoutesTest {
         assertTrue(reachable.stream().anyMatch(a -> a.cell().equals(ENEMY)));
         var blocked = closed.find(START, Side.RED, MovementProfile.LAND, 1, 20, true);
         assertFalse(blocked.stream().anyMatch(a -> a.cell().equals(ENEMY)));
+        assertTrue(blocked.contains(new Arrival(PASS, 22)));
+        assertFalse(open.find(START, Side.RED, MovementProfile.LAND, 1, 20, true)
+                .stream().anyMatch(a -> a.cell().equals(PASS)));
     }
 
     private WorldState corridor() {
