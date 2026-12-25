@@ -2,11 +2,15 @@ package com.kniazkov.war.app;
 
 import com.kniazkov.war.ai.distance.DistanceAtlas;
 import com.kniazkov.war.ai.turn.ComputerTurn;
+import com.kniazkov.war.core.command.GameCommand;
 import com.kniazkov.war.core.command.request.CommandRequest;
 import com.kniazkov.war.core.event.CommandResult;
+import com.kniazkov.war.core.event.MoveEvent;
 import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.core.turn.TurnPhase;
 import com.kniazkov.war.core.view.PlayerPosition;
+import com.kniazkov.war.core.view.PositionKey;
+import com.kniazkov.war.session.position.SessionPosition;
 import com.kniazkov.war.session.queue.CommandQueue;
 import com.kniazkov.war.ui.desk.GamePanel;
 import com.kniazkov.war.ui.input.PlayerInput;
@@ -31,6 +35,7 @@ final class Match implements AutoCloseable {
     private Side computer;
     private final CompletableFuture<DistanceAtlas> atlas;
     private CompletableFuture<ComputerTurn> turn;
+    private Plan plan;
     private boolean busy;
     private boolean paused = true;
     private Runnable deferred;
@@ -76,6 +81,9 @@ final class Match implements AutoCloseable {
     }
 
     private void finish() {
+        if (queue.current().game().turn().phase().terminal() || page.pauseBattle(this::stopWatching)) {
+            return;
+        }
         suspend(() -> {
             paused = false;
             if (queue.current().game().turn().phase().terminal()) {
@@ -83,6 +91,14 @@ final class Match implements AutoCloseable {
             } else {
                 page.confirmFinish(this::step);
             }
+        });
+    }
+
+    private void stopWatching() {
+        suspend(() -> {
+            paused = false;
+            var current = queue.current();
+            submit(new CommandRequest(current.key(current.game().snapshot().human()), GameCommand.FINISH));
         });
     }
 
@@ -124,9 +140,30 @@ final class Match implements AutoCloseable {
             computer = side;
             turn = atlas.thenApply(ComputerTurn::new);
         }
-        var result = turn.thenApplyAsync(ai -> ai.next(position))
-                .thenCompose(command -> queue.commands(side).submit(new CommandRequest(position.key(), command)));
+        var request = plan != null && plan.key().equals(position.key()) ? plan.request() : decide(position);
+        plan = null;
+        var result = request.thenCompose(queue.commands(side)::submit);
         waitFor(result, !position.canIssueOrders());
+    }
+
+    private CompletableFuture<CommandRequest> decide(PlayerPosition position) {
+        return turn.thenApplyAsync(ai -> new CommandRequest(position.key(), ai.next(position)));
+    }
+
+    private void anticipate(SessionPosition current) {
+        var events = current.events();
+        var game = current.game();
+        if (computer == null || events.isEmpty() || !(events.getLast() instanceof MoveEvent.Fight fight)
+                || fight.side() != computer || game.turn().side().orElse(null) != computer) {
+            return;
+        }
+        var position = current.forPlayer(computer);
+        if (interactive(position) && !interactive(current.forPlayer(game.snapshot().human()))) {
+            plan = new Plan(position.key(), decide(position));
+        }
+    }
+
+    private record Plan(PositionKey key, CompletableFuture<CommandRequest> request) {
     }
 
     private void waitFor(CompletionStage<CommandResult> result, boolean required) {
@@ -153,6 +190,9 @@ final class Match implements AutoCloseable {
             complete();
         } else {
             shown = announced;
+            if (!paused) {
+                anticipate(current);
+            }
             page.present(MapLoader.state(current), paused ? List.of() : current.events(),
                     panel::repaint, this::complete);
         }

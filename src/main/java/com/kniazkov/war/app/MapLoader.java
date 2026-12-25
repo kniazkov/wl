@@ -3,6 +3,8 @@ package com.kniazkov.war.app;
 import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.turn.TurnPhase;
 import com.kniazkov.war.core.view.CastleProductionView;
+import com.kniazkov.war.engine.movement.Detachment;
+import com.kniazkov.war.engine.movement.Itinerary;
 import com.kniazkov.war.session.archive.SavedGames;
 import com.kniazkov.war.session.position.SessionPosition;
 import com.kniazkov.war.session.queue.CommandQueue;
@@ -45,7 +47,9 @@ final class MapLoader implements AutoCloseable {
             }
         }
         return new MapState(player, economy.of(human).gold(), economy.forecast(human, player.round()),
-                castles, game.turn().side(), game.snapshot().observing());
+                castles, game.turn().side(), game.snapshot().observing(),
+                ids -> Detachment.select(game.world(), human, ids)
+                        .map(Itinerary::new).filter(Itinerary::canAct).isPresent());
     }
 
     @Override

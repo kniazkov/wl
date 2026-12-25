@@ -6,7 +6,6 @@ import com.kniazkov.war.core.event.MoveEvent;
 import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.core.turn.TurnPhase;
-import com.kniazkov.war.engine.movement.Board;
 import com.kniazkov.war.engine.movement.Detachment;
 import com.kniazkov.war.engine.movement.Itinerary;
 import com.kniazkov.war.engine.movement.MoveQueue;
@@ -143,20 +142,7 @@ final class Movement {
         if (boarding) {
             return transfer(target, false);
         }
-        return fight(target);
-    }
-
-    private Result fight(Cell target) {
-        var next = Encounter.resolve(game, group, target);
-        var after = new Board(next.world());
-        boolean ruins = group.board().guarded(target);
-        boolean success = ruins ? !after.guarded(target) : after.units(target).stream()
-                .anyMatch(unit -> unit.owner() == side);
-        int attackers = (int) group.ids().stream().filter(id -> next.world().unit(id).isEmpty()).count();
-        int defenders = (int) group.board().units(target).stream()
-                .filter(unit -> next.world().unit(unit.id()).isEmpty()).count();
-        events.add(new MoveEvent.Fight(side, target, ruins, success, attackers, defenders));
-        return new Result(next, true);
+        return new Result(Encounter.resolve(game, group, target, events), true);
     }
 
     private void record(List<Cell> steps) {

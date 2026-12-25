@@ -198,6 +198,35 @@ final class OrdersPageTest {
         });
     }
 
+    @Test
+    void twoClicksOnEmptySpaceShowThenCloseTheResultAndKeepTheSurvivor() throws Exception {
+        var before = scenario(1).game();
+        var target = new Cell(9, 3);
+        var red = before.world().troops().add(UnitCatalog.V1.dragon(), Side.RED, new Cell(8, 3));
+        var blue = red.state().troops().add(UnitCatalog.V1.spearman(), Side.BLUE, target);
+        var start = new SessionPosition(before.pickups().afterEvent(Side.RED, blue.state(), List.of()));
+        EventQueue.invokeAndWait(() -> {
+            var page = open(start);
+            click(306, 126);
+            click(342, 126);
+            var result = CommandExecutor.INSTANCE.execute(start.game(), Side.RED, sent.getFirst().command());
+            var next = start.next(result.state(), result.events());
+            var closed = new ArrayList<Boolean>();
+            page.present(MapLoader.state(next), result.events(), panel::repaint, () -> closed.add(true));
+            click(1090, 566);
+            page.back();
+            click(360, 110);
+            assertTrue(closed.isEmpty());
+            assertEquals(1, sent.size());
+            click(360, 110);
+            assertEquals(List.of(true), closed);
+            assertEquals(1, sent.size());
+            click(378, 126);
+            assertEquals(new CommandRequest(next.key(Side.RED),
+                    new FieldCommand.MoveTo(Set.of(red.id()), new Cell(10, 3))), sent.getLast());
+        });
+    }
+
     private void click(int x, int y) {
         mouse(x, y, MouseEvent.BUTTON1);
     }

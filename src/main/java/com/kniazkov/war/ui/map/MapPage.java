@@ -53,7 +53,7 @@ public final class MapPage implements Page, CommandControls {
         int size = view.map().size();
         var home = view.startingCastle().orElse(new Cell(size / 2, size / 2));
         camera = new Camera(size, home);
-        playback = new Playback(camera);
+        playback = new Playback(camera, refresh);
         squad = new Squad(home);
         world = new Landscape(view);
         mini = new Overview(view);
@@ -71,18 +71,17 @@ public final class MapPage implements Page, CommandControls {
      * @param done можно переходить к следующему действию
      */
     public void present(MapState next, List<MoveEvent> events, Runnable paint, Runnable done) {
-        if (next.player().round() != state.player().round()) {
-            playback.clearReport();
-        }
         if (events.isEmpty()) {
             update(next);
             done.run();
         } else {
-            if (events.stream().anyMatch(event -> event instanceof MoveEvent.Fight)) {
-                squad.clear();
-            }
             orders.block(true);
-            playback.begin(state.player().inspection(), events, paint, () -> {
+            var before = state.player().inspection();
+            temporary = null;
+            playback.begin(before, events, paint, () -> {
+                if (events.getLast() instanceof MoveEvent.Fight fight) {
+                    squad.after(fight, before, next);
+                }
                 update(next);
                 orders.block(false);
                 done.run();
@@ -93,6 +92,15 @@ public final class MapPage implements Page, CommandControls {
     /** Заканчивает текущий показ перед открытием меню или выходом. */
     public void skip() {
         playback.skip();
+    }
+
+    /**
+     * Останавливает показ на время подтверждения выхода зрителя.
+     * @param stop действие при подтверждении
+     * @return открыт ли сейчас бой
+     */
+    public boolean pauseBattle(Runnable stop) {
+        return playback.pauseBattle(stop);
     }
 
     private void update(MapState next) {
@@ -136,10 +144,7 @@ public final class MapPage implements Page, CommandControls {
             routes.trail(sheet.pen(), area, camera, playback.remaining());
         } else {
             routes.draw(sheet.pen(), area, camera, squad.orders(view));
-            sheet.tap(area, p -> {
-                playback.clearReport();
-                camera.cell(p).map(this::origin).ifPresent(orders::click);
-            });
+            sheet.tap(area, p -> camera.cell(p).map(this::origin).ifPresent(orders::click));
         }
         var details = new MapDetails(view);
         var bar = new Rectangle(0, height, width, 96);
@@ -158,7 +163,7 @@ public final class MapPage implements Page, CommandControls {
         sidebar(sheet, width + 16);
         buttons.draw(sheet, state, playback);
         inspection(sheet, width, height, details);
-        playback.report(sheet);
+        playback.overlay(sheet);
         if (!playback.playing()) {
             orders.overlay(sheet);
         }
@@ -217,7 +222,7 @@ public final class MapPage implements Page, CommandControls {
         if (temporary == null && (playback.playing() || !orders.back())) {
             if (state.observing()) {
                 finish.run();
-            } else {
+            } else if (!playback.fighting()) {
                 menu.run();
             }
         }
@@ -225,7 +230,7 @@ public final class MapPage implements Page, CommandControls {
 
     @Override
     public void key(int code) {
-        if (temporary != null || orders.modal()) {
+        if (temporary != null || orders.modal() || playback.fighting()) {
             return;
         }
         switch (code) {

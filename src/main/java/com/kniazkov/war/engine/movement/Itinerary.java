@@ -22,6 +22,33 @@ public final class Itinerary {
         board = group.board();
     }
 
+    /** {@return доступно ли действие всей группе без ожидания нового раунда} */
+    public boolean canAct() {
+        for (var cell : board.neighbors(group.origin())) {
+            var target = board.site(cell);
+            var goal = goal(target);
+            if (goal.isPresent() && affordable(target, goal.orElseThrow().kind())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean affordable(Cell target, Kind kind) {
+        var world = board.world();
+        if (board.hostile(target, group.side())) {
+            return group.ready() && group.mayLeave(!world.map().waterway(target));
+        }
+        if (!group.mayLeave(false) || !board.fits(target, group.ids().size())) {
+            return false;
+        }
+        if (board.guarded(target) || kind != Kind.TRAVEL) {
+            return group.ready();
+        }
+        var party = new TravelParty(world.rules().units(), group.units());
+        return party.step(world.map(), target, party.initial()).filter(step -> !step.nextRound()).isPresent();
+    }
+
     /**
      * Определяет смысл щелчка по указанной клетке.
      * @param target место назначения

@@ -7,14 +7,12 @@ import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.map.MapObject;
 import com.kniazkov.war.core.view.Inspection;
 import com.kniazkov.war.core.view.StackMarker;
-import com.kniazkov.war.ui.desk.Ink;
 import com.kniazkov.war.ui.desk.Sheet;
 import java.awt.Rectangle;
 import java.util.ArrayDeque;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import javax.swing.Timer;
 
 /** Покадровый показ уже записанной команды. Таймер не обращается к правилам или генератору случайных чисел. */
 final class Playback {
@@ -22,24 +20,25 @@ final class Playback {
     private static final List<Integer> DELAY = List.of(667, 333, 167, 83, 42);
     private final Map<Cell, StackMarker> pieces = new HashMap<>();
     private final ArrayDeque<MoveEvent> events = new ArrayDeque<>();
-    private final Timer timer = new Timer(0, event -> tick());
+    private final FrameTimer timer = new FrameTimer(this::tick);
     private final Camera camera;
+    private final Runnable refresh;
     private Runnable repaint;
     private Inspection before;
     private Runnable done;
     private int speed = 1;
     private int index;
-    private Fight report;
+    private DuelSequence battle;
+    private Popup pause;
 
-    Playback(Camera camera) {
+    Playback(Camera camera, Runnable refresh) {
+        this.refresh = refresh;
         this.camera = camera;
-        timer.setRepeats(false);
     }
 
     void begin(Inspection view, List<MoveEvent> actions, Runnable paint, Runnable complete) {
         repaint = paint;
         before = view;
-        report = null;
         done = complete;
         events.addAll(actions);
         view.stackMarkers().forEach(marker -> pieces.put(marker.origin(), marker));
@@ -51,8 +50,9 @@ final class Playback {
         switch (events.getFirst()) {
             case Walk walk -> camera.move(walk.origin());
             case Fight fight -> {
+                refresh.run();
                 camera.move(fight.target());
-                report = fight;
+                battle = new DuelSequence(fight, before.observer(), speed);
             }
         }
         schedule();
@@ -60,12 +60,14 @@ final class Playback {
 
     private void schedule() {
         repaint.run();
-        timer.setInitialDelay(DELAY.get(speed) * (report == null ? 1 : 5));
-        timer.restart();
+        timer.start(battle == null ? DELAY.get(speed) : battle.delay());
     }
 
     private void tick() {
-        if (events.getFirst() instanceof Walk walk && index < walk.steps().size()) {
+        if (battle != null && !battle.finished()) {
+            battle.advance();
+            schedule();
+        } else if (events.getFirst() instanceof Walk walk && index < walk.steps().size()) {
             var from = index == 0 ? walk.origin() : walk.steps().get(index - 1);
             var to = walk.steps().get(index++);
             adjust(walk, from, -walk.units().size());
@@ -73,6 +75,7 @@ final class Playback {
             camera.move(to);
             schedule();
         } else {
+            battle = null;
             events.removeFirst();
             if (events.isEmpty()) {
                 skip();
@@ -98,7 +101,9 @@ final class Playback {
 
     void skip() {
         if (playing()) {
-            timer.stop();
+            timer.cancel();
+            battle = null;
+            pause = null;
             var complete = done;
             done = null;
             pieces.clear();
@@ -126,22 +131,49 @@ final class Playback {
                 ? walk.steps().subList(index, walk.steps().size()) : List.of();
     }
 
-    void clearReport() {
-        report = null;
+    boolean fighting() {
+        return battle != null;
     }
 
-    void report(Sheet sheet) {
-        if (report != null) {
-            var box = new Rectangle((sheet.width() - 858) / 2, 54, 570, 40);
-            sheet.pen().setColor(Ink.NIGHT);
-            sheet.pen().fillRoundRect(box.x, box.y, box.width, box.height, 12, 12);
-            String name = sheet.text("side." + report.side());
-            String result = sheet.text(report.success() ? "won" : "repelled", name);
-            String losses = sheet.text("losses", report.attackers(), report.defenders());
-            if (report.ruins()) {
-                losses = sheet.text(report.success() ? "empty" : "guarded");
+    boolean pauseBattle(Runnable stop) {
+        if (battle == null) {
+            return false;
+        }
+        if (pause != null) {
+            pause.back();
+        } else {
+            timer.pause();
+            pause = new Popup.Question("finish", sheet -> sheet.text("stopQuestion"), "finish", stop, "return", () -> {
+                pause = null;
+                timer.resume();
+                refresh.run();
+            });
+            refresh.run();
+        }
+        return true;
+    }
+
+    void overlay(Sheet sheet) {
+        if (battle != null) {
+            var current = battle;
+            var box = new BattleWindow(current).draw(sheet, pause == null);
+            boolean result = current.finished();
+            sheet.tap(box, point -> clicked(current, result));
+            if (pause != null) {
+                pause.draw(sheet);
             }
-            Popup.line(sheet, result + "    ·    " + losses, box, 5);
+        }
+    }
+
+    private void clicked(DuelSequence current, boolean result) {
+        if (battle != current || pause != null || result != current.finished()) {
+            return;
+        }
+        if (result) {
+            tick();
+        } else {
+            current.result();
+            schedule();
         }
     }
 
