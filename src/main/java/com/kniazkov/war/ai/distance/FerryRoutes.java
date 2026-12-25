@@ -2,9 +2,11 @@ package com.kniazkov.war.ai.distance;
 
 import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.map.MapObject;
+import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.core.stack.UnitStack;
 import com.kniazkov.war.core.view.Inspection;
 import com.kniazkov.war.rules.movement.MovementProfile;
+import com.kniazkov.war.rules.movement.RouteBoard;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.Optional;
@@ -27,6 +29,20 @@ public final class FerryRoutes {
             .thenComparingInt(Path::vertex).thenComparingInt(Path::berth));
 
     FerryRoutes(MovementGraph graph, Inspection view, Cell ship, int passengers) {
+        this(graph, passengers);
+        occupancy(view);
+        sail(graph.vertex(ship));
+        walk();
+    }
+
+    FerryRoutes(MovementGraph graph, RouteBoard board, Side side, Cell ship, int passengers) {
+        this(graph, passengers);
+        occupancy(board, side);
+        sail(graph.vertex(ship));
+        walk();
+    }
+
+    private FerryRoutes(MovementGraph graph, int passengers) {
         this.graph = graph;
         this.passengers = passengers;
         room = new int[graph.area()];
@@ -36,9 +52,6 @@ public final class FerryRoutes {
         previous = new int[graph.area()];
         seats = new int[graph.area()];
         best = new Path[graph.area()];
-        occupancy(view);
-        sail(graph.vertex(ship));
-        walk();
     }
 
     private void occupancy(Inspection view) {
@@ -56,6 +69,17 @@ public final class FerryRoutes {
         }
         for (var site : view.guardedRuinsCells()) {
             room[graph.vertex(site)] = -1;
+        }
+    }
+
+    /** После виртуальной посадки и выходов собственные стеки уже не там, где были на исходном снимке. */
+    private void occupancy(RouteBoard board, Side side) {
+        for (int vertex = 0; vertex < graph.area(); vertex++) {
+            var cell = graph.coordinates(vertex);
+            if (graph.vertex(cell) == vertex) {
+                int limit = board.castle(cell) ? UnitStack.CASTLE_LIMIT : UnitStack.FIELD_LIMIT;
+                room[vertex] = board.hostile(cell, side) || board.guarded(cell) ? -1 : limit - board.occupied(cell);
+            }
         }
     }
 

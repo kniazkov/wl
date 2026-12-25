@@ -19,7 +19,11 @@ final class KnightProjection {
     int round;
 
     KnightProjection(KnightJourney query) {
-        board = new FleetBoard(query.view());
+        this(query, new FleetBoard(query.view()));
+    }
+
+    KnightProjection(KnightJourney query, FleetBoard initial) {
+        board = initial.copy();
         knight = query.knight();
         carriers.add(query.carrier());
     }

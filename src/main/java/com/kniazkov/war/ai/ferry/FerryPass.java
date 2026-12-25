@@ -21,7 +21,11 @@ public enum FerryPass implements Pass<FerryQuery, FerryPlans> {
 
     @Override
     public FerryPlans analyze(FerryQuery query) {
-        var start = new FleetProjection(query.view(), query.carrier());
+        return analyze(query, new FleetProjection(query.view(), query.carrier()));
+    }
+
+    /** Расчёт рейса P07 после уже спрогнозированной посадки. */
+    FerryPlans analyze(FerryQuery query, FleetProjection start) {
         if (!valid(query, start)) {
             return FerryPlans.empty();
         }
@@ -42,7 +46,7 @@ public enum FerryPass implements Pass<FerryQuery, FerryPlans> {
         var path = new ArrayList<Cell>();
         path.add(from);
         path.addAll(route.path());
-        var spare = available(query);
+        var spare = available(query, start.board);
         if (spare.isEmpty()) {
             return new FerryPlans(baseline, Optional.empty(), Optional.empty());
         }
@@ -71,11 +75,11 @@ public enum FerryPass implements Pass<FerryQuery, FerryPlans> {
                 && query.cargo().size() < UnitStack.FIELD_LIMIT;
     }
 
-    private static List<UnitId> available(FerryQuery query) {
+    private static List<UnitId> available(FerryQuery query, FleetBoard board) {
         var result = new ArrayList<UnitId>();
         var view = query.view();
-        for (var cell : view.ownStackCells()) {
-            var stack = view.ownStack(cell).orElseThrow().units();
+        for (var cell : board.cells()) {
+            var stack = board.units(cell);
             if (view.map().waterway(cell) && stack.stream().noneMatch(unit -> unit.type().canJoinGarrison())
                     && !boarding(view, cell)) {
                 stack.stream().map(Unit::id).filter(id -> !query.excluded().contains(id))

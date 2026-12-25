@@ -3,8 +3,10 @@ package com.kniazkov.war.ai.distance;
 import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.map.MapObject;
 import com.kniazkov.war.core.map.WorldMap;
+import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.core.view.Inspection;
 import com.kniazkov.war.rules.movement.MovementProfile;
+import com.kniazkov.war.rules.movement.RouteBoard;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -100,6 +102,18 @@ public final class DistanceAtlas {
      */
     public FerryRoutes ferry(Inspection view, Cell ship, int passengers) {
         return new FerryRoutes(graph, view, ship, passengers);
+    }
+
+    /**
+     * Строит подходы и берега на проекции уже выполненных собственных перемещений.
+     * @param board факты карты и фактические стеки рассматриваемого варианта
+     * @param side действующая сторона
+     * @param ship место корабля на проекции
+     * @param passengers число выбранных пассажиров
+     * @return предварительные доступные переходы, подлежащие уточнению P03/P04
+     */
+    public FerryRoutes ferry(RouteBoard board, Side side, Cell ship, int passengers) {
+        return new FerryRoutes(graph, board, side, ship, passengers);
     }
 
     private NearestField lookup(List<Cell> targetIds, MovementProfile profile) {

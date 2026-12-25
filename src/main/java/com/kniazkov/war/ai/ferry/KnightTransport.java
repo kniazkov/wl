@@ -23,7 +23,10 @@ final class KnightTransport {
     }
 
     KnightPlans analyze() {
-        var initial = new KnightProjection(query);
+        return analyze(new KnightProjection(query));
+    }
+
+    KnightPlans analyze(KnightProjection initial) {
         if (!valid(initial)) {
             return KnightPlans.empty();
         }

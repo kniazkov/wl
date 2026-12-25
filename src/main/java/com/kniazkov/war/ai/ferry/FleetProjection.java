@@ -22,8 +22,13 @@ final class FleetProjection {
     int round;
 
     FleetProjection(Inspection view, UnitId carrier) {
-        board = new FleetBoard(view);
+        this(new FleetBoard(view), carrier, 0);
+    }
+
+    FleetProjection(FleetBoard initial, UnitId carrier, int initialRound) {
+        board = initial.copy();
         ships.add(carrier);
+        round = initialRound;
     }
 
     private FleetProjection(FleetProjection source) {
