@@ -55,6 +55,7 @@
 [игровое окно, приказы и передача хода](docs/architecture/desktop.md),
 [тактические решения компьютера](docs/architecture/tactics.md),
 [история осад и подготовка штурма](docs/architecture/sieges.md),
+[сроки походов и проверка повторных разворотов](docs/architecture/marches.md),
 [выбор заказов и прогноз жалования](docs/architecture/mobilization.md),
 [укрепление замков и общий бюджет обороны](docs/architecture/fortifications.md),
 [выбор храма, библиотеки или руин](docs/architecture/quests.md),

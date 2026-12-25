@@ -15,6 +15,7 @@ import java.util.Map;
 /** Один снимок доступных наблюдателю сил. Содержимое чужих стеков ограничено типами. */
 final class Position {
     final Inspection view;
+    final Campaign campaign;
     final TacticalRoutes routes;
     private final Map<Cell, Objective> targets;
     private final Map<Cell, Integer> walls = new LinkedHashMap<>();
@@ -27,6 +28,7 @@ final class Position {
     }
 
     Position(DistanceAtlas atlas, Inspection view, Campaign campaign) {
+        this.campaign = campaign;
         this.view = view;
         routes = atlas.routes(view);
         var cities = new LinkedHashMap<Cell, OwnCastleView>();

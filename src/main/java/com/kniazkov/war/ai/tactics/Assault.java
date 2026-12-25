@@ -72,9 +72,6 @@ final class Assault {
         if (!now && reserved) {
             score *= 0.5;
         }
-        if (group.follows(target.cell())) {
-            score *= 1.1;
-        }
         return new Proposal(group, target.cell(), chance == 0 ? 0 : score, chance, lead.distance(), waves);
     }
 

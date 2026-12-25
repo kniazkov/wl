@@ -58,15 +58,19 @@ final class GameSessionTest {
         var blue = first.forPlayer(Side.BLUE);
         var empty = red.pendingDecision();
         var sites = red.sieges();
+        var marches = red.marches();
         assertThrows(NullPointerException.class,
-                () -> new PlayerPosition(null, red.inspection(), 1, true, empty, sites));
-        assertThrows(NullPointerException.class, () -> new PlayerPosition(red.key(), null, 1, true, empty, sites));
+                () -> new PlayerPosition(null, red.inspection(), 1, true, empty, sites, marches));
         assertThrows(NullPointerException.class,
-                () -> new PlayerPosition(red.key(), red.inspection(), 1, true, null, sites));
+                () -> new PlayerPosition(red.key(), null, 1, true, empty, sites, marches));
         assertThrows(NullPointerException.class,
-                () -> new PlayerPosition(red.key(), red.inspection(), 1, true, empty, null));
+                () -> new PlayerPosition(red.key(), red.inspection(), 1, true, null, sites, marches));
+        assertThrows(NullPointerException.class,
+                () -> new PlayerPosition(red.key(), red.inspection(), 1, true, empty, null, marches));
+        assertThrows(NullPointerException.class,
+                () -> new PlayerPosition(red.key(), red.inspection(), 1, true, empty, sites, null));
         assertThrows(IllegalArgumentException.class,
-                () -> new PlayerPosition(red.key(), blue.inspection(), 1, true, empty, sites));
+                () -> new PlayerPosition(red.key(), blue.inspection(), 1, true, empty, sites, marches));
     }
 
     @Test
@@ -74,7 +78,8 @@ final class GameSessionTest {
         var red = first.forPlayer(Side.RED);
         for (int round : List.of(0, -1)) {
             assertThrows(IllegalArgumentException.class,
-                    () -> new PlayerPosition(red.key(), red.inspection(), round, true, Optional.empty(), red.sieges()));
+                    () -> new PlayerPosition(red.key(), red.inspection(), round, true,
+                            Optional.empty(), red.sieges(), red.marches()));
         }
     }
 

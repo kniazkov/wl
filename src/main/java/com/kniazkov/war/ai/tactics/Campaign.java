@@ -1,22 +1,29 @@
 package com.kniazkov.war.ai.tactics;
 
 import com.kniazkov.war.core.map.Cell;
+import com.kniazkov.war.core.view.MarchStage;
 import com.kniazkov.war.core.view.PlayerPosition;
 import com.kniazkov.war.core.view.Siege;
 import java.util.Map;
 
 /** Срок начала подготовки удара и прогноз выплат по общим для стороны заказам. */
-record Campaign(Map<Cell, Siege> sites, int round, Treasury treasury) {
+record Campaign(Map<Cell, Siege> sites, int round, Treasury treasury, Map<Long, MarchStage> marches) {
     static final Campaign EMPTY = new Campaign(Map.of(), 0, Treasury.EMPTY);
     private static final int PATIENCE = 3;
     private static final int MAX_REPULSES = 5;
 
+    Campaign(Map<Cell, Siege> sites, int round, Treasury treasury) {
+        this(sites, round, treasury, Map.of());
+    }
+
     Campaign {
+        marches = Map.copyOf(marches);
         sites = Map.copyOf(sites);
     }
 
     static Campaign of(PlayerPosition player) {
-        return new Campaign(player.sieges(), player.round(), new Treasury(player.inspection()));
+        return new Campaign(player.sieges(), player.round(), new Treasury(player.inspection()),
+                player.marches());
     }
 
     boolean active(Cell site) {
