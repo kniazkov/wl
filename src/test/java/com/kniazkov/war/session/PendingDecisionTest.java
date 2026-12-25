@@ -55,7 +55,7 @@ final class PendingDecisionTest {
         assertThrows(IllegalArgumentException.class, () -> new PlayerPosition(red.key(), red.inspection(),
                 TurnView.of(TurnState.forSide(red.round(), TurnPhase.ORDERS, Side.RED), red.key()),
                 red.pendingDecision(),
-                red.sieges(), red.marches()));
+                red.sieges(), red.marches(), red.observations()));
     }
 
     @Test

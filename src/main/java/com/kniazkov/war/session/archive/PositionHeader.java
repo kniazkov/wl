@@ -25,9 +25,9 @@ record PositionHeader(long sequence, Instant saved, int mapStamp, int size, Opti
         return new PositionHeader(sequence, saved, stamp, size, game.human(), game.turn(), game.observing());
     }
 
-    /** Партии с человеком оставляем читаемыми для сборки с форматом 3. */
+    /** Формат 5 добавляет историю видимых действий к обоим режимам партии. */
     int format() {
-        return human.isPresent() ? 3 : 4;
+        return 5;
     }
 
     void write(SaveOutput out) throws IOException {
@@ -35,11 +35,7 @@ record PositionHeader(long sequence, Instant saved, int mapStamp, int size, Opti
         out.writeLong(saved.toEpochMilli());
         out.writeInt(mapStamp);
         out.writeInt(size);
-        if (human.isPresent()) {
-            out.code(human.orElseThrow());
-        } else {
-            out.optional(human, out::code);
-        }
+        out.optional(human, out::code);
         out.writeInt(turn.round());
         out.code(turn.phase());
         out.optional(turn.side(), out::code);

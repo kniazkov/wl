@@ -13,6 +13,9 @@ import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.core.turn.TurnPhase;
 import com.kniazkov.war.core.unit.UnitId;
 import com.kniazkov.war.core.view.SaveEntry;
+import com.kniazkov.war.core.view.habit.HabitAction;
+import com.kniazkov.war.core.view.habit.HabitContext;
+import com.kniazkov.war.core.view.habit.Observation;
 import com.kniazkov.war.engine.turn.GameSnapshot;
 import com.kniazkov.war.session.archive.SavedGames;
 import com.kniazkov.war.session.queue.CommandQueue;
@@ -124,6 +127,10 @@ final class SavedGamesTest {
             }
             try (var loaded = games.open(number, SaveFailure::exit)) {
                 assertEquals(expected, loaded.current().game().snapshot());
+                var event = new Observation(Side.RED, HabitAction.ATTACK, HabitContext.FIELD, 1);
+                assertEquals(1, loaded.current().forPlayer(Side.BLUE).observations().get(event));
+                assertTrue(loaded.current().forPlayer(Side.RED).observations().isEmpty());
+                assertTrue(loaded.current().events().isEmpty());
                 assertEquals(2, games.list().getFirst().details().orElseThrow().sequence());
             }
         }

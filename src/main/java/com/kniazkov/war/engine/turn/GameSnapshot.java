@@ -24,12 +24,13 @@ import java.util.Optional;
  * @param pendingPickups места подбора в порядке ожидания для каждой стороны
  * @param marches начатые переходы к объектам по действующим приказам
  * @param fronts история противостояний по наблюдениям каждой стороны
+ * @param habits история открытых решений соперников по наблюдателям
  * @param pendingCastle верхняя левая клетка захваченного замка до закрытия окна управления
  */
 public record GameSnapshot(WorldSnapshot world, TurnState turn, Optional<Side> human, RoundMessages messages,
                            GameRandom random, Map<Side, RecruitmentState> recruitment,
                            PendingPickups pendingPickups, Optional<Cell> pendingCastle, FrontHistory fronts,
-                           MarchHistory marches) {
+                           MarchHistory marches, HabitHistory habits) {
     /**
      * Создаёт позицию без ожидающих предложений подбора.
      * @param world позиция после всех завершённых действий
@@ -42,7 +43,7 @@ public record GameSnapshot(WorldSnapshot world, TurnState turn, Optional<Side> h
     public GameSnapshot(WorldSnapshot world, TurnState turn, Side human, RoundMessages messages,
                         GameRandom random, Map<Side, RecruitmentState> recruitment) {
         this(world, turn, Optional.of(human), messages, random, recruitment, PendingPickups.EMPTY,
-                Optional.empty(), FrontHistory.EMPTY, MarchHistory.EMPTY);
+                Optional.empty(), FrontHistory.EMPTY, MarchHistory.EMPTY, HabitHistory.EMPTY);
     }
 
     /**
@@ -62,6 +63,7 @@ public record GameSnapshot(WorldSnapshot world, TurnState turn, Optional<Side> h
         messages.validate(turn, human);
         fronts.validate(world.deployment(), turn);
         marches.validate(world, turn);
+        habits.validate(turn.round(), world);
         pendingPickups.validate(turn, world.deployment().castleOwners());
         validateCastle(world, turn, human, pendingCastle);
         if (turn.phase().terminal()) {
@@ -81,7 +83,7 @@ public record GameSnapshot(WorldSnapshot world, TurnState turn, Optional<Side> h
         TurnState first = new TurnOrder(world.snapshot(), human).first(1, TurnPhase.PAYROLL);
         var dates = GameRandom.initial(seed).forRecruitment(source -> Recruitment.initial(world, source));
         return new GameSnapshot(world.snapshot(), first, human, RoundMessages.EMPTY, dates.random(), dates.value(),
-                PendingPickups.EMPTY, Optional.empty(), FrontHistory.EMPTY, MarchHistory.EMPTY);
+                PendingPickups.EMPTY, Optional.empty(), FrontHistory.EMPTY, MarchHistory.EMPTY, HabitHistory.EMPTY);
     }
 
     /**
@@ -101,12 +103,13 @@ public record GameSnapshot(WorldSnapshot world, TurnState turn, Optional<Side> h
                        Map<Side, RecruitmentState> offers, PendingPickups pending) {
         var step = TurnContinuation.prepare(this, updated, next, pending);
         return new GameSnapshot(updated.snapshot(), step.turn(), human, notices, draw, offers,
-                step.pickups(), step.castle(), fronts.next(this, updated, next), marches.next(this, updated, next));
+                step.pickups(), step.castle(), fronts.next(this, updated, next), marches.next(this, updated, next),
+                habits.retain(updated.snapshot()));
     }
 
-    GameSnapshot withFronts(FrontHistory history) {
+    GameSnapshot withHistory(FrontHistory history, HabitHistory observed) {
         return new GameSnapshot(world, turn, human, messages, random, recruitment, pendingPickups, pendingCastle,
-                history, marches);
+                history, marches, observed);
     }
 
     private static void validateCastle(WorldSnapshot world, TurnState turn, Optional<Side> human,

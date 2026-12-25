@@ -217,8 +217,8 @@ public final class GameState {
         return transition(world, snapshot.order().next(turn(), following), RoundMessages.EMPTY);
     }
 
-    GameState withFronts(FrontHistory fronts) {
-        return new GameState(world, snapshot.withFronts(fronts));
+    GameState withHistory(FrontHistory fronts, HabitHistory habits) {
+        return new GameState(world, snapshot.withHistory(fronts, habits));
     }
 
     GameState transition(WorldState updated, TurnState next, RoundMessages messages) {

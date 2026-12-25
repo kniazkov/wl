@@ -118,6 +118,7 @@ final class Movement {
         var location = step.troops().location(group.units().getFirst().id()).orElseThrow();
         var next = location.equals(group.origin()) ? game.transition(step, game.turn(), RoundMessages.EMPTY)
                 : game.pickups().afterEvent(side, step, List.of(location));
+        next = ObservedDecisions.journey(game, next, group, order.sequence(), journey.steps());
         var active = step.snapshot().orders().number(side, order.sequence());
         if (active.isPresent() && next.turn().phase() == TurnPhase.ORDERS
                 && special(target) && group.board().adjacent(location, target)) {
@@ -181,7 +182,8 @@ final class Movement {
         if (!landing && voyage.isPresent()) {
             arrival = new March(arrival).board(voyage.orElseThrow(), group.ids());
         }
-        return new Result(game.pickups().afterEvent(side, arrival, List.of(target)), false);
+        var next = game.pickups().afterEvent(side, arrival, List.of(target));
+        return new Result(ObservedDecisions.transfer(game, next, side, order.sequence()), false);
     }
 
     private Result cancel() {

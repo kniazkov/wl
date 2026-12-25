@@ -8,6 +8,7 @@ import com.kniazkov.war.core.view.PlayerPosition;
 import com.kniazkov.war.core.view.PositionKey;
 import com.kniazkov.war.core.view.Siege;
 import com.kniazkov.war.core.view.TurnView;
+import com.kniazkov.war.core.view.habit.Observation;
 import java.util.Map;
 import java.util.Optional;
 
@@ -23,6 +24,7 @@ public final class PositionGraph {
     private final Optional<PendingDecision> pendingDecision;
     private final Map<Cell, Siege> sieges;
     private final Map<Long, MarchStage> marches;
+    private final Map<Observation, Integer> observations;
 
     /**
      * Отделяет факты позиции от исходного осмотра, не создавая новую позицию сеанса.
@@ -35,6 +37,7 @@ public final class PositionGraph {
         pendingDecision = position.pendingDecision();
         sieges = Map.copyOf(position.sieges());
         marches = Map.copyOf(position.marches());
+        observations = Map.copyOf(position.observations());
     }
 
     /** {@return ключ исходной позиции, для которой собраны факты} */
@@ -70,6 +73,11 @@ public final class PositionGraph {
     /** {@return сохранённые наблюдения у чужих замков} */
     public Map<Cell, Siege> sieges() {
         return sieges;
+    }
+
+    /** {@return сохранённые наблюдения только этой стороны за соперниками} */
+    public Map<Observation, Integer> observations() {
+        return observations;
     }
 
     /** {@return сохранённые незаконченные переходы стороны} */

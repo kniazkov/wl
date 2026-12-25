@@ -100,15 +100,15 @@ final class ArchiveFailureTest {
             var map = files.readMap(number, 100000);
             var data = files.readPosition(number, 100000);
             assertEquals(1, ByteBuffer.wrap(map).getInt(4));
-            assertEquals(3, ByteBuffer.wrap(data).getInt(4));
+            assertEquals(5, ByteBuffer.wrap(data).getInt(4));
             assertEquals(0, ByteBuffer.wrap(data).getInt(data.length - 8));
-            // В v2 ещё нет походов, в v1 нет также и осад. Оба списка в этой позиции пусты.
-            for (int version = 1; version <= 2; version++) {
-                var old = Arrays.copyOf(data, data.length - (3 - version) * Integer.BYTES);
-                ByteBuffer.wrap(old).putInt(4, version);
+            // v4 не содержит историю привычек, а v3 и старше кодируют цвет без признака Optional.
+            for (int version = 1; version <= 4; version++) {
+                var old = previousFormat(data, version);
                 files.update(number, checksum(old));
                 try (var queue = games.open(number, SaveFailure::exit)) {
                     assertEquals(initial.snapshot(), queue.current().game().snapshot());
+                    assertTrue(queue.current().forPlayer(Side.RED).observations().isEmpty());
                 }
                 assertArrayEquals(old, files.readPosition(number, 100000));
             }
@@ -126,8 +126,8 @@ final class ArchiveFailureTest {
             long number = games.create(game);
             var data = files.readPosition(number, 100000);
             var record = ByteBuffer.wrap(data);
-            assertEquals(1, record.getInt(data.length - 16));
-            record.putInt(data.length - 16, 2);
+            assertEquals(1, record.getInt(data.length - 24));
+            record.putInt(data.length - 24, 2);
             files.update(number, checksum(data));
             assertThrows(IOException.class, () -> games.open(number, SaveFailure::exit));
         }
@@ -146,7 +146,10 @@ final class ArchiveFailureTest {
                 assertEquals(Strait.view(game).marches(), queue.current().forPlayer(Side.RED).marches());
             }
             // Последняя запись содержит номер, начало, срок, число переходов и две пары координат.
-            int order = data.length - 28;
+            // Один видимый поход красных даёт синим одну запись в новом хвосте формата 5.
+            int order = data.length - 28 - 4 - 2 - Side.RED.name().length() - 4 - Long.BYTES
+                    - 4 - 2 - Side.BLUE.name().length() - 4
+                    - 2 - Side.RED.name().length() - 2 - "MARCH".length() - 2 - "TRAVEL".length() - 8;
             var record = ByteBuffer.wrap(data);
             assertEquals(1, record.getLong(order));
             assertEquals(6, record.getInt(order + 12));
@@ -171,7 +174,7 @@ final class ArchiveFailureTest {
             byte[] longer = Arrays.copyOf(body, body.length + 1);
             files.update(number, checksum(longer));
             assertThrows(IOException.class, () -> games.open(number, SaveFailure::exit));
-            ByteBuffer.wrap(body).putInt(body.length - 14, Integer.MAX_VALUE);
+            ByteBuffer.wrap(body).putInt(body.length - 8, Integer.MAX_VALUE);
             files.update(number, checksum(body));
             assertThrows(IOException.class, () -> games.open(number, SaveFailure::exit));
         }
@@ -201,6 +204,18 @@ final class ArchiveFailureTest {
                 assertEquals(initial.snapshot(), neighbor.current().game().snapshot());
             }
         }
+    }
+
+    private static byte[] previousFormat(byte[] data, int version) {
+        var old = Arrays.copyOf(data, data.length - 2 * Integer.BYTES);
+        if (version < 4) {
+            int flag = 46 + Short.toUnsignedInt(ByteBuffer.wrap(old).getShort(20));
+            assertEquals(1, old[flag]);
+            System.arraycopy(old, flag + 1, old, flag, old.length - flag - 1);
+            old = Arrays.copyOf(old, old.length - 1 - (3 - version) * Integer.BYTES);
+        }
+        ByteBuffer.wrap(old).putInt(4, version);
+        return old;
     }
 
     private static byte[] changeVersion(Path path, int offset) throws IOException {

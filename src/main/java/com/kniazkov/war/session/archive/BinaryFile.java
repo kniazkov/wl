@@ -11,7 +11,7 @@ import java.util.zip.CheckedOutputStream;
 /** Заголовок и проверка целостности. Файлы имеют разные сигнатуры и пределы размера. */
 enum BinaryFile {
     MAP(0x574C4D50, 1, 8 * 1024 * 1024),
-    POSITION(0x574C5053, 4, 64 * 1024 * 1024);
+    POSITION(0x574C5053, 5, 64 * 1024 * 1024);
 
     private final int latest;
     private final int magic;
