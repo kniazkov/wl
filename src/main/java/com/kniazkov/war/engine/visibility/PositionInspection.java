@@ -105,7 +105,7 @@ public final class PositionInspection implements Inspection {
                 return Optional.empty();
             }
             var spec = castle.spec();
-            return Optional.of(new OwnCastleView(origin, spec.tax(), castle.fortification(),
+            return Optional.of(new OwnCastleView(origin, spec.tax(), castle.walls(),
                     spec.products(), castle.order(), world.economy().of(observer).productionBlocked()));
         });
     }

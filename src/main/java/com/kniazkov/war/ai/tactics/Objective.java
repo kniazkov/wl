@@ -11,13 +11,13 @@ import com.kniazkov.war.rules.combat.BattleLine;
 import java.util.List;
 
 /** Видимая цель и изменение стоимости владений при её захвате. */
-record Objective(Cell cell, Owner owner, List<UnitType> units, BattleLine defense, double gain) {
+record Objective(Cell cell, Owner owner, List<UnitType> units, BattleLine defense, double gain, double victory) {
     Objective {
         units = List.copyOf(units);
     }
 
     static Objective field(StackInspectionView stack) {
-        return new Objective(stack.cell(), stack.owner(), stack.types(), BattleLine.visible(stack.types(), 0), 0);
+        return new Objective(stack.cell(), stack.owner(), stack.types(), BattleLine.visible(stack.types(), 0), 0, 0);
     }
 
     static Objective castle(CastleInspectionView town) {
@@ -25,17 +25,36 @@ record Objective(Cell cell, Owner owner, List<UnitType> units, BattleLine defens
         double value = value(town.knownTax().orElse(35), town.fortification(), town.products());
         double acquired = value - (town.fortification() == 0 ? 0 : 0.5);
         double loss = town.owner() == Owner.NEUTRAL ? 0 : value;
-        return new Objective(town.castle(), town.owner(), town.garrison(), line, acquired + loss);
+        return new Objective(town.castle(), town.owner(), town.garrison(), line, acquired + loss, 0);
     }
 
-    double gain(BattleEstimate battle, double relief) {
-        double value = battle.victory().doubleValue() * (gain + relief) - battle.loss().doubleValue();
+    Objective decisive(double outcome) {
+        return new Objective(cell, owner, units, defense, gain, outcome);
+    }
+
+    double gain(BattleEstimate battle, double relief, List<BattleLine> waves) {
+        double chance = battle.victory().doubleValue();
+        if (victory > 0) {
+            // При взятии последнего замка партия окончена. Материальные потери важны только при неудаче.
+            double damage = battle.damage().doubleValue() - chance * defense.value();
+            int loss = waves.stream().mapToInt(BattleLine::value).sum();
+            return chance * victory + damage - (1 - chance) * loss;
+        }
+        double value = chance * (gain + relief) - battle.loss().doubleValue();
         return owner == Owner.NEUTRAL ? value : value + battle.damage().doubleValue();
     }
 
+    static double holding(OwnCastleView town) {
+        return value(town.tax(), town.fortification(), town.products());
+    }
+
     static double transfer(OwnCastleView town) {
-        double value = value(town.tax(), town.fortification(), town.products());
-        return 2 * value - (town.fortification() == 0 ? 0 : 0.5);
+        return transfer(town, town.fortification());
+    }
+
+    static double transfer(OwnCastleView town, int walls) {
+        double value = value(town.tax(), walls, town.products());
+        return 2 * value - (walls == 0 ? 0 : 0.5);
     }
 
     private static double value(int tax, int walls, List<UnitType> products) {

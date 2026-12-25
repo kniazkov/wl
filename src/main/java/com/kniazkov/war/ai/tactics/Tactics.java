@@ -53,7 +53,7 @@ public final class Tactics implements Pass<Inspection, Optional<Tactics.Action>>
 
     @Override
     public Optional<Action> analyze(Inspection view) {
-        var position = new Position(atlas, view);
+        var position = new Position(atlas, view, campaign);
         var defense = new Defense(position);
         var companies = new Companies(position, used, defense);
         var choices = new Options(position, defense, reserved(view));
@@ -61,7 +61,7 @@ public final class Tactics implements Pass<Inspection, Optional<Tactics.Action>>
             choices.offer(group);
         }
         choices.committed(companies);
-        return choices.best().map(proposal -> action(position, proposal)).or(() -> cancel(view));
+        return choices.best().or(() -> cancel(view));
     }
 
     /**
@@ -73,7 +73,7 @@ public final class Tactics implements Pass<Inspection, Optional<Tactics.Action>>
     public Action confirm(Inspection view, OrderView entry) {
         var order = entry.order();
         var target = order.destination();
-        var position = new Position(atlas, view);
+        var position = new Position(atlas, view, campaign);
         var objective = position.target(target);
         var defense = new Defense(position);
         var companies = new Companies(position, used, defense);
@@ -219,7 +219,14 @@ public final class Tactics implements Pass<Inspection, Optional<Tactics.Action>>
             }
         }
 
-        Optional<Proposal> best() {
+        private Optional<Action> fortify() {
+            if (campaign.round() == 0) {
+                return Optional.empty();
+            }
+            return new Fortifications(position, campaign).next(plans);
+        }
+
+        Optional<Action> best() {
             for (var entry : assaults.entrySet()) {
                 var series = entry.getValue().series(Optional.empty()).filter(Proposal::profitable);
                 if (series.isPresent()) {
@@ -229,7 +236,8 @@ public final class Tactics implements Pass<Inspection, Optional<Tactics.Action>>
                 }
             }
             return plans.stream().filter(Proposal::profitable).min(Proposal.ORDER)
-                    .or(() -> meetings.stream().min(Proposal.ORDER));
+                    .map(proposal -> action(position, proposal)).or(this::fortify)
+                    .or(() -> meetings.stream().min(Proposal.ORDER).map(proposal -> action(position, proposal)));
         }
     }
 }

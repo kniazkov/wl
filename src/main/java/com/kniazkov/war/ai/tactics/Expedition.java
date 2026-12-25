@@ -116,8 +116,9 @@ final class Expedition {
     }
 
     private double gain(Company force, Objective town) {
-        var fight = BattleEstimate.calculate(List.of(force.attack()), town.defense());
-        return fight.victory().signum() == 0 ? 0 : town.gain(fight, 0);
+        var waves = List.of(force.attack());
+        var fight = BattleEstimate.calculate(waves, town.defense());
+        return fight.victory().signum() == 0 ? 0 : town.gain(fight, 0, waves);
     }
 
     record Pickup(Company force, Crossing path) {

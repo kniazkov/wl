@@ -55,6 +55,11 @@ public final class BattleLine {
         return new BattleLine(powers, costs);
     }
 
+    /** {@return суммарная цена выбытия всех участников строя} */
+    public int value() {
+        return costs.stream().mapToInt(Integer::intValue).sum();
+    }
+
     List<Integer> powers() {
         return powers;
     }

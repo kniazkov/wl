@@ -65,7 +65,7 @@ final class Assault {
         double chance = battle.victory().doubleValue();
         var group = lead.group();
         boolean now = lead.distance() <= group.points();
-        double gain = target.gain(battle, now ? relief : 0);
+        double gain = target.gain(battle, now ? relief : 0, attack);
         // Чем дольше поход, тем реже за то же время можно повторить сравнимый захват.
         double delay = Math.max(0, lead.distance() - group.points()) / (double) group.pace();
         double score = gain / (1 + delay);

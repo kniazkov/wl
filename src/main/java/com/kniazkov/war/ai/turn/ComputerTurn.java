@@ -51,7 +51,7 @@ public final class ComputerTurn {
         if (position.canIssueOrders()) {
             var view = position.inspection();
             survivors(view);
-            return confirm(view).or(() -> production(view)).or(() -> fleet.next(view, moved))
+            return confirm(position).or(() -> production(view)).or(() -> fleet.next(view, moved))
                     .or(() -> travel(view))
                     .or(() -> move(position)).orElse(EndTurn.INSTANCE);
         }
@@ -64,7 +64,8 @@ public final class ComputerTurn {
         };
     }
 
-    private Optional<Command> confirm(Inspection view) {
+    private Optional<Command> confirm(PlayerPosition position) {
+        var view = position.inspection();
         for (var entry : view.ownOrders()) {
             var order = entry.order();
             if (order.goal().awaiting() && confirmed.add(order.sequence())) {
@@ -73,7 +74,8 @@ public final class ComputerTurn {
                 }
                 moved.addAll(order.members());
                 if (view.map().objectAt(order.destination()).isPresent() || order.goal().pursued().isPresent()) {
-                    return Optional.of(issue(new Tactics(atlas, moved).confirm(view, entry)));
+                    var tactics = new Tactics(atlas, moved, position);
+                    return Optional.of(issue(tactics.confirm(view, entry)));
                 }
                 return Optional.of(FieldCommand.Go.INSTANCE);
             }

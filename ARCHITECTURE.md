@@ -55,6 +55,7 @@
 [игровое окно, приказы и передача хода](docs/architecture/desktop.md),
 [тактические решения компьютера](docs/architecture/tactics.md),
 [история осад и подготовка штурма](docs/architecture/sieges.md),
+[укрепление замков и общий бюджет обороны](docs/architecture/fortifications.md),
 [выбор храма, библиотеки или руин](docs/architecture/quests.md),
 [перевозка войск и содержание флота](docs/architecture/fleet.md)
 и [защита от повторного ввода](#защита-от-повторного-ввода).

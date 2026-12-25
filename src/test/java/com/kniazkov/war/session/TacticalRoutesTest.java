@@ -39,6 +39,17 @@ final class TacticalRoutesTest {
     }
 
     @Test
+    void doesNotCarryOneUnusedPointOverToTheNextAssault() {
+        var routes = routes(corridor());
+        var late = new Cell(8, 28);
+        var next = routes.twoTurns(late, Side.RED, MovementProfile.LAND, 1, 20);
+        assertTrue(next.contains(new Arrival(ENEMY, 22)));
+        assertFalse(next.contains(new Arrival(ENEMY, 21)));
+        var exact = routes.twoTurns(START, Side.RED, MovementProfile.LAND, 1, 10);
+        assertTrue(exact.contains(new Arrival(ENEMY, 20)));
+    }
+
+    @Test
     void cannotMarchThroughEnemyEvenWhenLookingSeveralRoundsAhead() {
         var ambush = corridor().troops().add(Orders.TYPES.archer(), Side.BLUE, PASS);
         var routes = routes(ambush.state());

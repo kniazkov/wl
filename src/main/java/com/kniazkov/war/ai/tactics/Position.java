@@ -21,6 +21,10 @@ final class Position {
     private final Map<Cell, List<Unit>> troops;
 
     Position(DistanceAtlas atlas, Inspection view) {
+        this(atlas, view, Campaign.EMPTY);
+    }
+
+    Position(DistanceAtlas atlas, Inspection view, Campaign campaign) {
         this.view = view;
         routes = atlas.routes(view);
         var cities = new LinkedHashMap<Cell, OwnCastleView>();
@@ -30,16 +34,31 @@ final class Position {
             view.ownCastle(site).ifPresent(town -> cities.put(site, town));
             view.castle(site).ifPresent(town -> objects.put(site, Objective.castle(town)));
         }
-        for (var cell : view.enemyStackCells()) {
-            view.stack(cell).ifPresent(stack -> objects.put(cell, Objective.field(stack)));
-        }
         var army = new LinkedHashMap<Cell, List<Unit>>();
         for (var cell : view.ownStackCells()) {
             army.put(cell, view.ownStack(cell).orElseThrow().units());
         }
         towns = Map.copyOf(cities);
-        targets = Map.copyOf(objects);
         troops = Map.copyOf(army);
+        evaluateSiege(objects, campaign);
+        for (var cell : view.enemyStackCells()) {
+            view.stack(cell).ifPresent(stack -> objects.put(cell, Objective.field(stack)));
+        }
+        targets = Map.copyOf(objects);
+    }
+
+    private void evaluateSiege(Map<Cell, Objective> castles, Campaign campaign) {
+        var enemies = castles.values().stream().filter(city -> city.owner() instanceof Side).toList();
+        if (enemies.size() == 1) {
+            var last = enemies.getFirst();
+            if (campaign.stalled(last.cell())) {
+                double army = troops.values().stream().flatMap(List::stream)
+                        .mapToDouble(unit -> unit.strength() + unit.bonusValue()
+                                + (unit.type().canCarryBonuses() ? 2 : 0)).sum();
+                double holdings = towns.values().stream().mapToDouble(Objective::holding).sum();
+                castles.put(last.cell(), last.decisive(2 * Math.max(50, army + holdings)));
+            }
+        }
     }
 
     List<Unit> troops(Cell cell) {
