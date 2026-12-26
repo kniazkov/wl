@@ -50,7 +50,8 @@ record KnightDirect(Cell target) {
                 return false;
             }
             if (FleetProjection.ready(forecast)) {
-                return state.move(carrier, group, goal, false, true);
+                // Тот же состав, цель и проекция: между поиском и этим действием нет мутации.
+                return state.applyReady(carrier, group, goal, false, true, forecast);
             }
             if (!partial(state, carrier, group, forecast.stops().getFirst().cell())) {
                 return false;
