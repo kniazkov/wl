@@ -5,12 +5,21 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Распределение исходов штурма или полевого боя на суше при заданных силах.
+ * Свёртка распределения исходов штурма или полевого боя к средним потерям.
  * @param victory вероятность выбытия всей защиты
  * @param loss ожидаемая цена потерь в атаке
  * @param damage ожидаемая цена потерь в обороне
  */
 public record BattleEstimate(BigDecimal victory, BigDecimal loss, BigDecimal damage) {
+    /**
+     * Возвращает точные состояния продолжения одного законного боя, без использования источника случайности.
+     * @param scenario известная позиция и конкретная атака
+     * @return вероятности всех различных исходов с конкретными воинами
+     */
+    public static BattleDistribution distribute(BattleScenario scenario) {
+        return new BattleSearch(scenario).calculate();
+    }
+
     /**
      * Перебирает все 25 пар бросков в каждом достижимом поединке.
      * Каждая новая волна встречает только сохранившихся защитников. После победы следующих атак нет.

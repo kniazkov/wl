@@ -7,6 +7,7 @@ import com.kniazkov.war.engine.movement.Board;
 import com.kniazkov.war.engine.movement.Detachment;
 import com.kniazkov.war.engine.state.March;
 import com.kniazkov.war.engine.state.WorldState;
+import com.kniazkov.war.rules.combat.RetreatSite;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -50,15 +51,7 @@ final class Occupation {
     private WorldState retreat(WorldState world, UnitId id) {
         var board = new Board(world);
         var knight = world.unit(id).orElseThrow();
-        var defender = (Side) knight.owner();
-        for (var cell : board.neighbors(site)) {
-            if (board.hostile(cell, defender) || board.guarded(cell) || !board.fits(cell, 1)) {
-                continue;
-            }
-            if (board.supports(cell, List.of(knight))) {
-                return world.troops().place(id, cell);
-            }
-        }
-        return new March(world).lose(id, site);
+        var retreat = RetreatSite.choose(board, site, knight);
+        return retreat.map(cell -> world.troops().place(id, cell)).orElseGet(() -> new March(world).lose(id, site));
     }
 }

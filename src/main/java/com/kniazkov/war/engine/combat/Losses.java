@@ -1,12 +1,11 @@
 package com.kniazkov.war.engine.combat;
 
-import com.kniazkov.war.core.bonus.Bonus;
 import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.unit.Unit;
 import com.kniazkov.war.engine.movement.Board;
 import com.kniazkov.war.engine.state.WorldState;
 import com.kniazkov.war.rules.movement.StackSupport;
-import java.util.ArrayList;
+import com.kniazkov.war.rules.combat.CombatProtection;
 import java.util.List;
 
 /** Гибель, расход «Неуязвимости» и немедленная проверка опоры. */
@@ -15,12 +14,10 @@ final class Losses {
     }
 
     static WorldState defeat(WorldState world, Unit unit, Cell battle) {
-        if (!world.map().hasGround(battle) || !unit.bonuses().contains(Bonus.INVULNERABILITY)) {
+        if (!CombatProtection.saves(unit, world.map().hasGround(battle))) {
             return world.troops().removeCasualty(unit.id(), battle);
         }
-        var rest = new ArrayList<>(unit.bonuses());
-        rest.remove(Bonus.INVULNERABILITY);
-        return world.withBonuses(unit.id(), rest);
+        return world.withBonuses(unit.id(), CombatProtection.consume(unit).bonuses());
     }
 
     static WorldState check(WorldState world, Cell site) {
