@@ -56,11 +56,7 @@ final class StrikeProposal {
     }
 
     private static String reference(FighterRef ref) {
-        return switch (ref) {
-            case FighterRef.Own own -> "own:" + own.id().value();
-            case FighterRef.Visible visible -> "visible:" + cell(visible.cell()) + ":" + visible.slot()
-                    + ":" + visible.type().code();
-        };
+        return ref.canonicalKey();
     }
 
     private static String cell(Cell cell) {

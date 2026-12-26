@@ -2,6 +2,7 @@ package com.kniazkov.war.ai.projection;
 
 import com.kniazkov.war.ai.strength.FighterRef;
 import com.kniazkov.war.core.map.Cell;
+import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.core.unit.UnitId;
 import com.kniazkov.war.rules.stack.StackOrder;
 import java.util.ArrayList;
@@ -53,7 +54,7 @@ public final class PresumedRoster {
         }
     }
 
-    /** {@return все локальные идентичности, включая выбывших участников исходной модели} */
+    /** {@return все локальные идентичности, включая выбывших участников и приобретённых бойцов} */
     public Map<UnitId, FighterRef> identities() {
         return identities;
     }
@@ -108,7 +109,7 @@ public final class PresumedRoster {
         return stacks.getOrDefault(cell, List.of());
     }
 
-    PresumedRoster advance(ProjectionDelta delta) {
+    PresumedRoster advance(ProjectionDelta delta, Side actor) {
         var touched = touched(delta);
         var next = new HashMap<Cell, List<PresumedFighter>>();
         stacks.forEach((cell, group) -> next.put(cell, new ArrayList<>(group.stream()
@@ -118,7 +119,10 @@ public final class PresumedRoster {
             var changed = fighter.placed(item.cell(), item.unit());
             next.computeIfAbsent(item.cell(), ignored -> new ArrayList<>()).add(changed);
         }
-        return new PresumedRoster(identities, next);
+        if (delta.recruited().isEmpty()) {
+            return new PresumedRoster(identities, next);
+        }
+        return new RecruitAllocator(identities, next, actor).add(delta.recruited());
     }
 
     private HashSet<UnitId> touched(ProjectionDelta delta) {

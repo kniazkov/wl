@@ -49,6 +49,9 @@ public record ActionContext(PresumedPosition position, BranchBudget budget, Set<
         if (!next.roster().identities().entrySet().containsAll(position.roster().identities().entrySet())) {
             return false;
         }
+        if (!newIdentities(next)) {
+            return false;
+        }
         for (var ref : position.roster().identities().values()) {
             var before = position.roster().fighter(ref);
             var after = next.roster().fighter(ref);
@@ -60,6 +63,14 @@ public record ActionContext(PresumedPosition position, BranchBudget budget, Set<
             }
         }
         return true;
+    }
+
+    private boolean newIdentities(PresumedPosition next) {
+        var old = position.roster().identities();
+        return next.roster().identities().entrySet().stream().filter(entry -> !old.containsKey(entry.getKey()))
+                .allMatch(entry -> entry.getValue() instanceof FighterRef.Recruited recruit
+                        && next.roster().fighter(recruit).map(fighter -> fighter.model().owner() == position.actor()
+                        && fighter.model().type() == recruit.type()).orElse(true));
     }
 
     private static boolean sameFighter(PresumedFighter before, PresumedFighter after) {

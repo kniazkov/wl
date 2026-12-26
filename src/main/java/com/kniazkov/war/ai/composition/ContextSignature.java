@@ -26,9 +26,14 @@ final class ContextSignature {
                 .map(position.castles()::get).map(ContextSignature::castle).collect(Collectors.joining("|"));
         var reserved = context.reserved().stream().sorted(FighterRef.ORDER).map(ContextSignature::reference)
                 .collect(Collectors.joining(";"));
+        var recruited = position.roster().identities().values().stream()
+                .filter(FighterRef.Recruited.class::isInstance).sorted(FighterRef.ORDER)
+                .map(ContextSignature::reference).collect(Collectors.joining(";"));
+        // История локальных пополнений нужна даже после гибели: тот же слот
+        // нельзя выдать повторно. Номера адаптера не входят в физическое условие.
         return hash(stacks + "#" + towns + "#" + cells(position.sites().bags()) + "#"
                 + cells(position.sites().guarded()) + "#" + position.sites().readers().stream().sorted().toList()
-                + "#" + context.budget() + "#" + reserved);
+                + "#" + context.budget() + "#" + reserved + (recruited.isEmpty() ? "" : "#" + recruited));
     }
 
     static String plan(ResponsePlan plan) {
@@ -54,11 +59,7 @@ final class ContextSignature {
     }
 
     private static String reference(FighterRef ref) {
-        return switch (ref) {
-            case FighterRef.Own own -> "own:" + own.id().value();
-            case FighterRef.Visible seen -> "visible:" + cell(seen.cell()) + ":" + seen.slot()
-                    + ":" + seen.type().code();
-        };
+        return ref.canonicalKey();
     }
 
     private static String cells(Set<Cell> sites) {

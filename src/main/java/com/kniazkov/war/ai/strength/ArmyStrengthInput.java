@@ -2,7 +2,6 @@ package com.kniazkov.war.ai.strength;
 
 import com.kniazkov.war.ai.graph.PositionGraph;
 import com.kniazkov.war.core.side.Side;
-import com.kniazkov.war.core.unit.UnitId;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Set;
@@ -24,16 +23,16 @@ public record ArmyStrengthInput(Set<Side> sides, List<FighterTiming> fighters, d
         if (!Double.isFinite(halfLife) || halfLife <= 0) {
             throw new IllegalArgumentException("Период полуспада должен быть положительным и конечным");
         }
-        var owners = new HashMap<UnitId, Side>();
+        var owners = new HashMap<FighterRef, Side>();
         for (var fighter : fighters) {
             if (!sides.contains(fighter.owner())
                     || !sides.containsAll(fighter.targets().stream().map(TargetTiming::owner).toList())) {
                 throw new IllegalArgumentException("Неизвестная сторона в сроках штурма");
             }
-            if (fighter.fighter() instanceof FighterRef.Own own) {
-                var previous = owners.putIfAbsent(own.id(), fighter.owner());
+            if (!(fighter.fighter() instanceof FighterRef.Visible)) {
+                var previous = owners.putIfAbsent(fighter.fighter(), fighter.owner());
                 if (previous != null && previous != fighter.owner()) {
-                    throw new IllegalArgumentException("Один собственный номер принадлежит разным сторонам");
+                    throw new IllegalArgumentException("Одна стабильная ссылка принадлежит разным сторонам");
                 }
             }
         }

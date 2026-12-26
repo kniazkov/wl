@@ -160,7 +160,18 @@ public record PresumedPosition(Side observer, Side actor, int round, WorldMap ma
             var town = Optional.ofNullable(towns.get(cell)).orElseThrow();
             towns.put(cell, town.changed(change));
         });
-        return new PresumedPosition(observer, actor, round, map, towns, roster.advance(delta), sites.after(delta));
+        validateRecruitSources(delta);
+        return new PresumedPosition(observer, actor, round, map, towns, roster.advance(delta, actor),
+                sites.after(delta));
+    }
+
+    private void validateRecruitSources(ProjectionDelta delta) {
+        for (var recruit : delta.recruited()) {
+            var source = recruit.reference().source();
+            if (!map.contains(source) || !site(source).equals(source)) {
+                throw new IllegalArgumentException("Неканонический источник условного пополнения");
+            }
+        }
     }
 
     /**
