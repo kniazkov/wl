@@ -30,6 +30,23 @@ public record PeacefulAction(OffensiveGroup group, Cell target, Set<PeacefulReas
         threats = threats.stream().distinct().sorted(ThreatCandidate.ORDER).toList();
     }
 
+    /**
+     * Целевое посещение особого места. Физическое действие остаётся обычным перемещением:
+     * те же путь, эффекты входа, привычка и ключ, даже если цель предложена другим навыком.
+     * @param group исходный состав
+     * @param target место назначения
+     * @param type вид особого объекта
+     * @return проверяемое предложение посещения
+     */
+    public static PeacefulAction visit(OffensiveGroup group, Cell target, MapObject.Type type) {
+        var reason = switch (type) {
+            case TEMPLE -> PeacefulReason.TEMPLE;
+            case LIBRARY -> PeacefulReason.LIBRARY;
+            default -> throw new IllegalArgumentException("Нужно проходимое особое место");
+        };
+        return new PeacefulAction(group, target, Set.of(reason), List.of());
+    }
+
     @Override
     public ActionEvaluation evaluate(ActionContext context) {
         return detailed(context).action();
@@ -72,7 +89,8 @@ public record PeacefulAction(OffensiveGroup group, Cell target, Set<PeacefulReas
 
     private boolean permitted(PresumedPosition position) {
         return position.map().contains(target) && position.site(target).equals(target)
-                && position.map().objectAt(target).filter(item -> item.type() != MapObject.Type.CASTLE).isEmpty();
+                && position.map().objectAt(target).filter(item -> item.type() != MapObject.Type.CASTLE
+                && item.type() != MapObject.Type.TEMPLE && item.type() != MapObject.Type.LIBRARY).isEmpty();
     }
 
     private static PeacefulEvaluation rejected(PeacefulEvaluation.Status status, ActionStatus action) {

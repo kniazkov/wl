@@ -7,6 +7,7 @@ import com.kniazkov.war.ai.defense.ThreatQuery;
 import com.kniazkov.war.ai.defense.ThreatResult;
 import com.kniazkov.war.ai.defense.TurnMoment;
 import com.kniazkov.war.ai.move.PresumedMove;
+import com.kniazkov.war.ai.projection.PresumedFighter;
 import com.kniazkov.war.ai.projection.PresumedPosition;
 import com.kniazkov.war.ai.response.HabitPattern;
 import com.kniazkov.war.ai.response.ResponseProposal;
@@ -15,6 +16,7 @@ import com.kniazkov.war.core.view.habit.HabitAction;
 import com.kniazkov.war.core.view.habit.HabitContext;
 import com.kniazkov.war.rules.movement.ObservedRetreat;
 import com.kniazkov.war.rules.movement.RouteForecast.Action;
+import com.kniazkov.war.rules.sites.SiteArrival;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
@@ -64,12 +66,31 @@ final class PeacefulMetadata {
         var target = action.target();
         return switch (reason) {
             case MARCH -> true;
+            case TEMPLE -> temple(target);
+            case LIBRARY -> library(target);
             case ADVANCE -> advances();
             case REINFORCE -> position.ownerAt(target).orElse(null) == position.actor();
             case DEFEND -> threatened(target) || position.map().hasBridge(target)
                     || PeacefulSites.narrow(position, target);
             case RETREAT -> threatened(action.group().origin()) && !threatened(target);
         };
+    }
+
+    private boolean library(Cell target) {
+        var units = move.position().roster().stack(target).stream().map(PresumedFighter::model).toList();
+        return !position.knownLibrary().orElse(false) && move.position().knownLibrary().orElse(false)
+                && SiteArrival.at(position.map(), target).reader(units).filter(position.actor()::equals).isPresent();
+    }
+
+    private boolean temple(Cell target) {
+        if (SiteArrival.at(position.map(), target).temple().isEmpty()) {
+            return false;
+        }
+        // Эффект уже применён при replay. Сравниваем лишь условную историю посещений;
+        // отсутствие известной прежней истории не означает гарантии усиления в партии.
+        return move.position().roster().stack(target).stream().anyMatch(fighter ->
+                fighter.model().temples().contains(target) && position.roster().fighter(fighter.reference())
+                        .filter(before -> !before.model().temples().contains(target)).isPresent());
     }
 
     private boolean advances() {
