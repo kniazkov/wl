@@ -20,13 +20,10 @@ import com.kniazkov.war.core.view.StackMarker;
 import com.kniazkov.war.core.view.library.LibraryView;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 
 /** Узкий адаптер маршрутов P03–P07, не источник частных сведений отвечающей стороны. */
-record PresumedInspection(PresumedPosition position) implements Inspection {
-    @Override
-    public Side observer() {
-        return position.actor();
-    }
+record PresumedInspection(PresumedPosition position, Side observer) implements Inspection {
 
     @Override
     public long gold() {
@@ -88,7 +85,7 @@ record PresumedInspection(PresumedPosition position) implements Inspection {
     @Override
     public Optional<OwnUnitView> ownUnit(UnitId id) {
         return position.roster().fighter(id).filter(fighter -> fighter.model().owner() == observer())
-                .map(fighter -> new OwnUnitView(fighter.model(), fighter.cell(), Optional.empty()));
+                .map(fighter -> new OwnUnitView(routeUnit(fighter), fighter.cell(), Optional.empty()));
     }
 
     @Override
@@ -121,7 +118,9 @@ record PresumedInspection(PresumedPosition position) implements Inspection {
             return Optional.empty();
         }
         return Optional.of(new CastleInspectionView(origin, town.owner(), town.walls(),
-                units(origin).stream().map(Unit::type).toList(), town.products(), town.tax(), Optional.empty()));
+                units(origin).stream().map(Unit::type).toList(), town.products(),
+                observer == position.actor() ? town.tax()
+                        : OptionalInt.empty(), Optional.empty()));
     }
 
     @Override
@@ -143,7 +142,7 @@ record PresumedInspection(PresumedPosition position) implements Inspection {
 
     @Override
     public boolean libraryAccess() {
-        return position.knownLibrary().orElse(false);
+        return position.sites().readers().contains(observer);
     }
 
     @Override
@@ -164,7 +163,14 @@ record PresumedInspection(PresumedPosition position) implements Inspection {
     }
 
     private List<Unit> units(Cell cell) {
-        return position.roster().stack(position.site(cell)).stream().map(PresumedFighter::model).toList();
+        return position.roster().stack(position.site(cell)).stream().map(this::routeUnit).toList();
+    }
+
+    private Unit routeUnit(PresumedFighter fighter) {
+        var unit = fighter.model();
+        // Для иного цвета известны лишь тип и место в условной расстановке.
+        // Даже известный исходному наблюдателю личный бонус не переносится сюда.
+        return observer == position.actor() ? unit : new Unit(unit.id(), unit.type(), unit.owner());
     }
 
     private boolean owned(Cell cell) {
