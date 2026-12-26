@@ -87,7 +87,7 @@ final class PeacefulSites {
         for (int y = 0; y < map.size(); y++) {
             for (int x = 0; x < map.size(); x++) {
                 var cell = new Cell(x, y);
-                if (available(cell) && (map.hasBridge(cell) || narrow(cell))) {
+                if (available(cell) && (map.hasBridge(cell) || narrow(position, cell))) {
                     result.add(cell);
                 }
             }
@@ -95,7 +95,7 @@ final class PeacefulSites {
         return Set.copyOf(result);
     }
 
-    private boolean narrow(Cell cell) {
+    static boolean narrow(PresumedPosition position, Cell cell) {
         var map = position.map();
         // Это лишь кандидат для будущей проверки прикрытия и обхода P49.
         return map.hasGround(cell) && Arrays.stream(Direction.values()).map(cell::step)
