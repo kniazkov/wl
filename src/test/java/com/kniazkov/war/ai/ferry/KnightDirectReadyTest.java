@@ -118,6 +118,9 @@ final class KnightDirectReadyTest {
         var members = Set.of(knight.id(), flyer.id());
         var memo = new FleetBoard(view, true);
         var raw = new FleetBoard(view);
+        var geometry = memo.canonicalGeometry().orElseThrow();
+        assertSame(geometry, raw.canonicalGeometry().orElseThrow());
+        assertSame(geometry, memo.copy().canonicalGeometry().orElseThrow());
         for (var target : List.of(NEAR, FAR, ENEMY, RUIN)) {
             var route = memo.route(members, target);
             assertEquals(raw.route(members, target), route);

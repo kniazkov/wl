@@ -2,6 +2,7 @@ package com.kniazkov.war.rules.movement;
 
 import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.map.Direction;
+import com.kniazkov.war.core.map.IndexedGeometry;
 import com.kniazkov.war.core.map.MapObject;
 import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.core.stack.UnitStack;
@@ -10,6 +11,7 @@ import com.kniazkov.war.core.unit.UnitCatalog;
 import com.kniazkov.war.core.map.WorldMap;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Общие сведения для расчёта пути и исполнения. Для ИИ предоставляются только открытые факты.
@@ -20,6 +22,15 @@ public interface RouteBoard {
 
     /** {@return каталог войск действующих правил} */
     UnitCatalog catalog();
+
+    /**
+     * Предоставляет индекс, только если вид карты использует его точную канонизацию и границы замка.
+     * По умолчанию сохраняется общий расчёт через site и castle.
+     * @return неизменяемый индекс именно этой карты или пустой результат
+     */
+    default Optional<IndexedGeometry> canonicalGeometry() {
+        return Optional.empty();
+    }
 
     /**
      * Проверяет, доступен ли стороне справочник.
