@@ -111,7 +111,18 @@ public record PresumedPosition(Side observer, Side actor, int round, WorldMap ma
      * @return отдельное представление для маршрутных проходов
      */
     public Inspection inspection() {
-        return new PresumedInspection(this);
+        return inspection(actor);
+    }
+
+    /**
+     * Узкая маршрутная перспектива произвольного цвета в той же условной расстановке.
+     * Для другого цвета используются полные базовые очки и публичные типы,
+     * а не фактические остатки и личные свойства исходного наблюдателя.
+     * @param side цвет расчёта
+     * @return маршрутное представление этой ветви
+     */
+    public Inspection inspection(Side side) {
+        return new PresumedInspection(this, Objects.requireNonNull(side, "side"));
     }
 
     /** {@return полная условная расстановка для общих правил маршрута и одного боя P10} */
