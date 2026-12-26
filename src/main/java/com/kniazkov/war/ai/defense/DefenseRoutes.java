@@ -58,7 +58,7 @@ final class DefenseRoutes {
                 Optional.of(path));
     }
 
-    private static Candidate rejected(Reserve reserve, AttackDeadline deadline, Reinforcement.Status status) {
+    static Candidate rejected(Reserve reserve, AttackDeadline deadline, Reinforcement.Status status) {
         return new Candidate(new Reinforcement(reserve, deadline, -1, Optional.empty(), List.of(), status),
                 Optional.empty());
     }
@@ -67,6 +67,19 @@ final class DefenseRoutes {
         return ArrivalReplay.at(forces.view, clock.moment(), paths, clock.lastRound(deadline.attack()),
                         Set.of(deadline.castle()))
                 .map(composition -> new Garrison(deadline, forces.defenders(composition.get(deadline.castle()))));
+    }
+
+    Optional<DefenseVariant> variant(List<AttackDeadline> attacks, List<Reinforcement> choices,
+                                     List<ArrivalPlan> paths) {
+        var garrisons = new ArrayList<Garrison>();
+        for (var deadline : attacks) {
+            var garrison = garrison(deadline, paths);
+            if (garrison.isEmpty()) {
+                return Optional.empty();
+            }
+            garrisons.add(garrison.orElseThrow());
+        }
+        return Optional.of(new DefenseVariant(choices, garrisons));
     }
 
     private record RouteKey(Reserve reserve, Cell castle) {

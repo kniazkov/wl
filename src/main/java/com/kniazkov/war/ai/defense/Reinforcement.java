@@ -28,6 +28,12 @@ public record Reinforcement(Reserve reserve, AttackDeadline deadline, int route,
         /** Даже выбранный состав не помещается в текущем гарнизоне. */
         NO_SPACE,
         /** Не найден законный путь с требуемым составом. */
-        UNREACHABLE
+        UNREACHABLE,
+        /** Известное ограничение состава или цели нарушено. */
+        IMPOSSIBLE,
+        /** Маршрут не подтверждён в предполагаемой позиции. */
+        UNKNOWN,
+        /** Маршрут не проверен из-за лимита. */
+        OMITTED
     }
 }

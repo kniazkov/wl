@@ -1,6 +1,7 @@
 package com.kniazkov.war.ai.defense;
 
 import com.kniazkov.war.ai.ferry.AssaultQuery.Moment;
+import com.kniazkov.war.ai.projection.PresumedPosition;
 import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.core.turn.TurnPhase;
 import com.kniazkov.war.core.view.TurnView;
@@ -16,6 +17,11 @@ record DefenseClock(int firstRound, Side owner, Moment moment) {
         var movement = passed || turn.phase().map(DefenseClock::beforeMovement).orElse(false)
                 ? Moment.FULL_TURN : Moment.CURRENT;
         return new DefenseClock(turn.round() + (passed ? 1 : 0), owner, movement);
+    }
+
+    static DefenseClock from(PresumedPosition position, Side owner) {
+        int round = position.round() + (owner.compareTo(position.actor()) < 0 ? 1 : 0);
+        return new DefenseClock(round, owner, owner == position.actor() ? Moment.CURRENT : Moment.FULL_TURN);
     }
 
     TurnMoment arrival(int relative) {
