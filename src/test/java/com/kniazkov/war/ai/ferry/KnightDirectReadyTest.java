@@ -24,6 +24,8 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -106,6 +108,41 @@ final class KnightDirectReadyTest {
         assertEquals(TYPES.knight().movement(), projection.board.unit(knight.id()).remainingMovement());
         assertTrue(projection.steps.isEmpty());
         assertFalse(projection.board.units(START).isEmpty());
+    }
+
+    @Test
+    void memoCopiesReuseExactWitnessButNeverAcrossIndependentRoots() {
+        var knight = world(false).troops().add(TYPES.knight(), Side.RED, START);
+        var flyer = knight.state().troops().add(TYPES.griffin(), Side.RED, START);
+        var view = new PositionInspection(flyer.state(), Side.RED);
+        var members = Set.of(knight.id(), flyer.id());
+        var memo = new FleetBoard(view, true);
+        var raw = new FleetBoard(view);
+        for (var target : List.of(NEAR, FAR, ENEMY, RUIN)) {
+            var route = memo.route(members, target);
+            assertEquals(raw.route(members, target), route);
+            assertSame(route, memo.copy().route(members, target));
+            assertNotSame(route, new FleetBoard(view, true).route(members, target));
+        }
+        compareMoved(memo.copy(), raw.copy(), knight.id(), flyer.id());
+        memo.discardMemo();
+        assertNotSame(memo.route(members, FAR), memo.route(members, FAR));
+    }
+
+    private static void compareMoved(FleetBoard memo, FleetBoard raw, UnitId knight, UnitId flyer) {
+        var members = Set.of(knight, flyer);
+        var initial = memo.route(members, FAR);
+        for (var board : List.of(memo, raw)) {
+            board.move(START, NEAR, members, Map.of(knight, 1, flyer, 2));
+        }
+        var moved = memo.route(members, FAR);
+        assertEquals(raw.route(members, FAR), moved);
+        assertNotSame(initial, moved);
+        assertSame(moved, memo.copy().route(members, FAR));
+        memo.refresh();
+        raw.refresh();
+        assertEquals(raw.route(members, FAR), memo.route(members, FAR));
+        assertEquals(raw.route(Set.of(knight), ENEMY), memo.route(Set.of(knight), ENEMY));
     }
 
     private static Optional<KnightSchedule> compare(WorldState world, UnitId knight, UnitId carrier,

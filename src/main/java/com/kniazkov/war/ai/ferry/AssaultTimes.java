@@ -15,8 +15,12 @@ final class AssaultTimes {
     private final FleetBoard board;
 
     AssaultTimes(AssaultTimesQuery query) {
+        this(query, false);
+    }
+
+    AssaultTimes(AssaultTimesQuery query, boolean reuse) {
         this.query = query;
-        board = new FleetBoard(query.view());
+        board = new FleetBoard(query.view(), reuse);
     }
 
     Map<Cell, OptionalInt> analyze() {
@@ -24,6 +28,15 @@ final class AssaultTimes {
     }
 
     Map<Cell, OptionalInt> analyze(Optional<AlternativePool> pool) {
+        try {
+            return calculate(pool);
+        } finally {
+            // В успешном расчёте все цели завершены; при сбое исполнитель сначала прерывает и ждёт работников.
+            board.discardMemo();
+        }
+    }
+
+    private Map<Cell, OptionalInt> calculate(Optional<AlternativePool> pool) {
         var valid = new HashMap<Cell, Cell>();
         var result = new HashMap<Cell, OptionalInt>();
         for (var target : query.targets()) {
