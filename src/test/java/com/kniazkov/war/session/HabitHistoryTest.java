@@ -72,6 +72,8 @@ final class HabitHistoryTest {
             var resumed = round(loaded, rounds[i]);
             assertEquals(weights(continuous, Side.BLUE), weights(resumed, Side.BLUE));
             assertEquals(expected[i], assault(continuous, Side.BLUE));
+            ResponseHistoryOracle.check(continuous, expected[i]);
+            ResponseHistoryOracle.check(resumed, expected[i]);
         }
         var twenty = round(boundary, 21);
         var fled = Orders.apply(twenty, Orders.to(away(RED_THREAT), scenario.redRetreat()));
