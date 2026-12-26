@@ -80,6 +80,9 @@ public final class TravelParty {
      * @return результат или пустое значение для невозможного шага
      */
     public Optional<Step> step(WorldMap map, Cell target, List<Integer> points, List<Unit> atStop) {
+        if (members.size() == 1) {
+            return solo(map, target, points.getFirst(), atStop);
+        }
         boolean wait = false;
         int cost = 0;
         var costs = new ArrayList<Integer>(members.size());
@@ -106,6 +109,31 @@ public final class TravelParty {
             rest.add(Math.max(0, before - costs.get(i)));
         }
         return Optional.of(new Step(wait, cost, rest));
+    }
+
+    private Optional<Step> solo(WorldMap map, Cell target, int points, List<Unit> atStop) {
+        var price = members.getFirst().profile().entryCost(map, target);
+        if (price.isEmpty()) {
+            return Optional.empty();
+        }
+        int cost = price.getAsInt();
+        boolean wait = points < cost;
+        int full = wait ? refill(atStop).getFirst() : points;
+        int rest = soloRemaining(points, full, cost);
+        return rest < 0 ? Optional.empty() : Optional.of(new Step(wait, cost, List.of(rest)));
+    }
+
+    /**
+     * Общая оплата обычного шага одного самостоятельно движущегося воина.
+     * Если очков не хватает, шаг совершается после восстановления в следующем раунде.
+     * @param points фактические очки
+     * @param full запас после восстановления на исходной клетке
+     * @param cost цена шага согласно профилю
+     * @return остаток или минус один, если шаг нельзя оплатить
+     */
+    public static int soloRemaining(int points, int full, int cost) {
+        int available = points >= cost ? points : full;
+        return available >= cost ? available - cost : -1;
     }
 
     /**

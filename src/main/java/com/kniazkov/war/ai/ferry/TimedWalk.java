@@ -4,10 +4,6 @@ import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.unit.Unit;
 import com.kniazkov.war.core.unit.UnitId;
 import com.kniazkov.war.rules.movement.MovementAllowance;
-import com.kniazkov.war.rules.movement.RouteForecast.Action;
-import com.kniazkov.war.rules.movement.RouteForecast.Status;
-import com.kniazkov.war.rules.movement.RouteGroup;
-import com.kniazkov.war.rules.movement.RouteSchedule;
 import com.kniazkov.war.core.turn.Computation;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -62,6 +58,17 @@ final class TimedWalk {
     }
 
     static Map<Cell, OptionalInt> times(FleetBoard board, Selection selection, Set<Cell> targets) {
+        if (selection.ids().size() == 1) {
+            var unit = board.units(selection.source()).stream().filter(value -> selection.ids().contains(value.id()))
+                    .findFirst();
+            if (unit.filter(value -> value.type().canJoinGarrison()).isPresent()) {
+                return new ScalarWalk(board, selection, targets, unit.orElseThrow()).search();
+            }
+        }
+        return generalTimes(board, selection, targets);
+    }
+
+    static Map<Cell, OptionalInt> generalTimes(FleetBoard board, Selection selection, Set<Cell> targets) {
         var result = new TimedWalk(board, selection, targets, true, false).searchAll();
         var times = new HashMap<Cell, OptionalInt>();
         for (var target : targets) {
@@ -114,34 +121,16 @@ final class TimedWalk {
     }
 
     private void step(Node node, WalkBoard position, Cell to, int delay) {
-        var group = new RouteGroup(position, board.side(), node.cell(), position.members());
-        var forecast = new RouteSchedule(group).forecast(to, List.of());
-        if (forecast.status() != Status.REACHED || !forecast.pauses().isEmpty()) {
+        var found = TimedTransition.forecast(position, to, attack && targets.contains(to), excluded);
+        if (found.isEmpty()) {
             return;
         }
+        var forecast = found.orElseThrow();
         var last = forecast.lastStep().orElseThrow();
-        if (!allowed(node.cell(), to, last.action())) {
-            return;
-        }
         int round = node.round() + delay + forecast.arrival().orElseThrow().round();
         var units = node.units().stream().map(unit -> unit.withRemainingMovement(last.after().get(unit.id()))).toList();
         var step = timeline ? new AssaultStep(round, node.cell(), to, ids, last.action(), last.after()) : null;
         enqueue(new Node(to, round, units, timeline ? node : null, step, node.length() + 1, serial++));
-    }
-
-    private boolean allowed(Cell from, Cell to, Action action) {
-        if (attack && targets.contains(to)) {
-            return action == Action.ATTACK;
-        }
-        if (action == Action.BOARD) {
-            return availableShip(to);
-        }
-        return action == Action.ENTER || action == Action.LAND && availableShip(from);
-    }
-
-    private boolean availableShip(Cell cell) {
-        return board.units(cell).stream().anyMatch(unit -> !unit.type().canJoinGarrison()
-                && !excluded.contains(unit.id()));
     }
 
     private void enqueue(Node next) {
