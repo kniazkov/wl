@@ -56,11 +56,7 @@ final class SeriesSignature {
     }
 
     private static String ref(FighterRef ref) {
-        return switch (ref) {
-            case FighterRef.Own own -> "own:" + own.id().value();
-            case FighterRef.Visible seen -> "visible:" + cell(seen.cell()) + ":" + seen.slot()
-                    + ":" + seen.type().code();
-        };
+        return ref.canonicalKey();
     }
 
     private static String cell(Cell cell) {

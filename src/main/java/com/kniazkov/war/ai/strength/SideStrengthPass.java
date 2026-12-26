@@ -54,7 +54,10 @@ public enum SideStrengthPass implements Pass<PositionGraph, RoundStrength> {
             return AssetValue.knight(unit.type(), unit.bonusValue());
         }
         // Чужая иконка не раскрывает ни содержимое мешка, ни собственные бонусы рыцаря.
-        return AssetValue.knight(((FighterRef.Visible) ref).type(), 0);
+        if (ref instanceof FighterRef.Visible visible) {
+            return AssetValue.knight(visible.type(), 0);
+        }
+        throw new IllegalArgumentException("Условное пополнение требует оценки предполагаемой позиции");
     }
 
     private static double castle(Inspection view, Cell cell, Side side) {
