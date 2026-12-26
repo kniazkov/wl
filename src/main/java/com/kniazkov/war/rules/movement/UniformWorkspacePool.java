@@ -10,6 +10,7 @@ public final class UniformWorkspacePool implements AutoCloseable {
     private final WorldMap map;
     private final int count;
     private final int capacity;
+    private final int arenaLimit;
     private final Deque<UniformWorkspace> ready = new ArrayDeque<>();
     private int leased;
     private boolean closed;
@@ -20,12 +21,17 @@ public final class UniformWorkspacePool implements AutoCloseable {
      * @param capacity число одновременно переиспользуемых наборов, от одного до трёх
      */
     public UniformWorkspacePool(WorldMap map, int capacity) {
+        this(map, capacity, UniformArena.LIMIT);
+    }
+
+    UniformWorkspacePool(WorldMap map, int capacity, int arenaLimit) {
         if (capacity < 1 || capacity > 3) {
             throw new IllegalArgumentException("Недопустимое число рабочих наборов P03");
         }
         this.map = map;
         count = Math.multiplyExact(map.size(), map.size());
         this.capacity = capacity;
+        this.arenaLimit = arenaLimit;
     }
 
     synchronized UniformWorkspace acquire(WorldMap requested) {
@@ -36,7 +42,7 @@ public final class UniformWorkspacePool implements AutoCloseable {
         }
         var workspace = ready.pollFirst();
         if (workspace == null) {
-            workspace = new UniformWorkspace(count);
+            workspace = new UniformWorkspace(count, arenaLimit);
         }
         leased++;
         return workspace;
