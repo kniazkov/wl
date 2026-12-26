@@ -2,6 +2,7 @@ package com.kniazkov.war.app;
 
 import com.kniazkov.war.ai.graph.PositionGraph;
 import com.kniazkov.war.ai.strength.SideStrengthPass;
+import com.kniazkov.war.core.view.StrengthAssessment;
 import com.kniazkov.war.session.archive.SavedGames;
 import com.kniazkov.war.storage.GameDirectory;
 import com.kniazkov.war.storage.UserDirectory;
@@ -20,10 +21,9 @@ public final class GameProfile implements AutoCloseable {
     private final GameDirectory directory;
     private final SavedGames games;
 
-    private GameProfile(GameDirectory directory) {
+    private GameProfile(GameDirectory directory, StrengthAssessment assessment) {
         this.directory = directory;
-        games = new SavedGames(directory, Main.version(), Clock.systemUTC(),
-                position -> Optional.of(SideStrengthPass.INSTANCE.analyze(new PositionGraph(position))));
+        games = new SavedGames(directory, Main.version(), Clock.systemUTC(), assessment);
     }
 
     /**
@@ -36,7 +36,11 @@ public final class GameProfile implements AutoCloseable {
     }
 
     static GameProfile open(Path root) throws IOException {
-        return new GameProfile(GameDirectory.open(root));
+        return open(root, position -> Optional.of(SideStrengthPass.INSTANCE.analyze(new PositionGraph(position))));
+    }
+
+    static GameProfile open(Path root, StrengthAssessment assessment) throws IOException {
+        return new GameProfile(GameDirectory.open(root), assessment);
     }
 
     /** {@return каталог данных для показа в настройках} */

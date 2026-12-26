@@ -3,6 +3,7 @@ package com.kniazkov.war.ai.distance;
 import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.map.MapObject;
 import com.kniazkov.war.rules.movement.MovementProfile;
+import com.kniazkov.war.core.turn.Computation;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
@@ -39,6 +40,7 @@ final class ApproachDistances implements NearestField {
             visitNeighbors(target, 0, rank, profile, queue);
         }
         while (!queue.isEmpty()) {
+            Computation.checkpoint();
             Step step = queue.remove();
             int vertex = step.vertex();
             if (step.distance() == distances[vertex] && step.rank() == rankAt(vertex)) {

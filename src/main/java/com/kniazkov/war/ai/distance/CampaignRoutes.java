@@ -4,6 +4,7 @@ import com.kniazkov.war.ai.distance.TacticalRoutes.Arrival;
 import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.rules.movement.MovementProfile;
+import com.kniazkov.war.core.turn.Computation;
 import java.nio.IntBuffer;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -76,6 +77,7 @@ public final class CampaignRoutes {
             // Цена атаки уже включает занятие перевала. За рельеф второй раз не платим.
             queue.add(new Step(start, direct.get(start)));
             while (!queue.isEmpty() && castles.size() < TacticalRoutes.CASTLES) {
+                Computation.checkpoint();
                 var current = queue.remove();
                 int vertex = current.vertex();
                 if (current.distance() > shorter.getOrDefault(vertex, direct.get(vertex))) {

@@ -4,6 +4,7 @@ import com.kniazkov.war.core.command.request.CommandRequest;
 import com.kniazkov.war.core.event.CommandResult;
 import com.kniazkov.war.core.event.RejectionReason;
 import com.kniazkov.war.core.side.Side;
+import com.kniazkov.war.core.turn.Computation;
 import com.kniazkov.war.core.turn.TurnPhase;
 import com.kniazkov.war.core.view.strength.RoundStrength;
 import com.kniazkov.war.core.view.StrengthAssessment;
@@ -80,6 +81,7 @@ public final class GameSession {
             var score = position.strengthHistory().containsKey(position.round())
                     ? Optional.<RoundStrength>empty()
                     : assessment.assess(position);
+            Computation.checkpoint();
             return stage(RoundProgress.INSTANCE.advance(game, score));
         }
         return stage(RoundProgress.INSTANCE.advance(game));

@@ -5,6 +5,7 @@ import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.core.view.Inspection;
 import com.kniazkov.war.rules.movement.MovementProfile;
+import com.kniazkov.war.core.turn.Computation;
 import java.nio.IntBuffer;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -18,7 +19,6 @@ public final class TacticalRoutes {
     static final int CASTLES = 8;
     private final MovementGraph graph;
     private final TacticalSites sites;
-
     TacticalRoutes(MovementGraph graph, Inspection view) {
         this.graph = graph;
         sites = new TacticalSites(graph, view);
@@ -109,7 +109,6 @@ public final class TacticalRoutes {
 
     private record Step(int vertex, int distance) {
     }
-
     private final class Search {
         private final Side side;
         private final MovementProfile profile;
@@ -142,6 +141,7 @@ public final class TacticalRoutes {
             cost[start] = 0;
             queue.add(new Step(start, 0));
             while (!queue.isEmpty() && first == null) {
+                Computation.checkpoint();
                 var current = queue.remove();
                 int vertex = current.vertex();
                 if (current.distance() != cost[vertex]) {

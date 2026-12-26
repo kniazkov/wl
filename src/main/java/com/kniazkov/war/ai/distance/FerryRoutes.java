@@ -7,6 +7,7 @@ import com.kniazkov.war.core.stack.UnitStack;
 import com.kniazkov.war.core.view.Inspection;
 import com.kniazkov.war.rules.movement.MovementProfile;
 import com.kniazkov.war.rules.movement.RouteBoard;
+import com.kniazkov.war.core.turn.Computation;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.Optional;
@@ -124,6 +125,7 @@ public final class FerryRoutes {
 
     private void walk() {
         while (!queue.isEmpty()) {
+            Computation.checkpoint();
             var path = queue.remove();
             int v = path.vertex();
             if (best[v] != path) {

@@ -2,6 +2,7 @@ package com.kniazkov.war.rules.movement;
 
 import com.kniazkov.war.core.command.OrderGoal;
 import com.kniazkov.war.core.map.Cell;
+import com.kniazkov.war.core.turn.Computation;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -52,6 +53,7 @@ public final class RouteSearch {
         enqueue(new Path(group.origin(), null, party.initial(), 0, 0, 0, 0, serial++));
         Path winner = null;
         while (!queue.isEmpty()) {
+            Computation.checkpoint();
             var path = queue.remove();
             if (winner != null && metric(path) > metric(winner)) {
                 break;

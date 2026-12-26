@@ -18,6 +18,7 @@ import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -29,6 +30,7 @@ public final class CommandQueue implements AutoCloseable {
     private final Autosave autosave;
     private final Consumer<SaveFailure> onFailure;
     private final ExecutorService worker;
+    private final Preparation preparation = new Preparation();
     private final AtomicReference<SaveFailure> waiting = new AtomicReference<>();
 
     /**
@@ -120,7 +122,7 @@ public final class CommandQueue implements AutoCloseable {
             throw new RejectedExecutionException("Сеанс закрыт");
         }
         try {
-            return operation.get().orElseGet(this::save);
+            return preparation.run(operation).orElseGet(this::save);
         } finally {
             if (session.pendingSave().isPresent()) {
                 close();
@@ -129,6 +131,7 @@ public final class CommandQueue implements AutoCloseable {
     }
 
     private CommandResult save() {
+        preparation.commit();
         var snapshot = session.pendingSave().orElseThrow();
         while (true) {
             try {
@@ -153,6 +156,38 @@ public final class CommandQueue implements AutoCloseable {
             return failure.awaitRetry() && !worker.isShutdown();
         } finally {
             waiting.compareAndSet(failure, null);
+        }
+    }
+
+    /**
+     * Прекращает подготовку следующего перехода при отмене открытия партии.
+     * Если запись снимка уже начата, она заканчивается без прерывания.
+     * Метод не ждёт окончания рабочего потока.
+     */
+    public void cancelPreparation() {
+        preparation.cancel();
+        close();
+    }
+
+    /**
+     * Закрывает очередь и дожидается окончания рабочего потока, не прерывая запись.
+     * Вызывается владельцем профиля вне очереди окна и самого рабочего потока.
+     */
+    public void awaitClosed() {
+        close();
+        boolean interrupted = false;
+        try {
+            while (!worker.isTerminated()) {
+                try {
+                    worker.awaitTermination(Long.MAX_VALUE, TimeUnit.NANOSECONDS);
+                } catch (InterruptedException cancelled) {
+                    interrupted = true;
+                }
+            }
+        } finally {
+            if (interrupted) {
+                Thread.currentThread().interrupt();
+            }
         }
     }
 

@@ -6,6 +6,7 @@ import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.core.unit.Unit;
 import com.kniazkov.war.core.unit.UnitId;
 import com.kniazkov.war.core.view.Inspection;
+import com.kniazkov.war.core.turn.Computation;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
@@ -36,6 +37,7 @@ final class ArmyTimings {
     ArmyStrengthInput capture(double halfLife) {
         var result = new ArrayList<FighterTiming>();
         for (var side : Side.values()) {
+            Computation.checkpoint();
             if (sides.contains(side)) {
                 result.addAll(capture(side));
             }
