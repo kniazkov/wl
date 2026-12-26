@@ -1,13 +1,13 @@
 package com.kniazkov.war.rules.combat;
 
 import com.kniazkov.war.core.map.Cell;
-import com.kniazkov.war.core.map.MapObject;
 import com.kniazkov.war.core.map.WorldMap;
 import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.core.unit.Unit;
 import com.kniazkov.war.core.unit.UnitCatalog;
 import com.kniazkov.war.rules.movement.RouteBoard;
 import com.kniazkov.war.rules.stack.StackOrder;
+import com.kniazkov.war.rules.sites.SiteArrival;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -78,8 +78,8 @@ final class ContinuationBoard implements RouteBoard {
 
     void arrive(Cell cell, List<Unit> arriving) {
         var units = new ArrayList<>(units(cell));
-        boolean temple = map().objectAt(cell).filter(object -> object.type() == MapObject.Type.TEMPLE).isPresent();
-        arriving.forEach(unit -> units.add(temple ? unit.withTempleVisited(site(cell)) : unit));
+        var effect = SiteArrival.at(map(), cell);
+        arriving.forEach(unit -> units.add(effect.bless(unit)));
         set(cell, units);
     }
 

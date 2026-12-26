@@ -45,7 +45,8 @@ final class SeriesSignature {
                 .sorted().collect(Collectors.joining(";"));
         return branch.value().probability().toPlainString() + "|" + result.victory() + "|"
                 + result.owner().map(Object::toString).orElse("-") + "|" + result.walls().orElse(-1)
-                + "|" + survivors + "|" + lost + "|" + casualties;
+                + "|" + survivors + "|" + lost + "|" + casualties + "|"
+                + branch.position().sites().readers().stream().sorted().toList();
     }
 
     private static String unit(Unit unit, FighterRef ref) {

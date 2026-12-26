@@ -27,7 +27,8 @@ final class ContextSignature {
         var reserved = context.reserved().stream().sorted(FighterRef.ORDER).map(ContextSignature::reference)
                 .collect(Collectors.joining(";"));
         return hash(stacks + "#" + towns + "#" + cells(position.sites().bags()) + "#"
-                + cells(position.sites().guarded()) + "#" + context.budget() + "#" + reserved);
+                + cells(position.sites().guarded()) + "#" + position.sites().readers().stream().sorted().toList()
+                + "#" + context.budget() + "#" + reserved);
     }
 
     static String plan(ResponsePlan plan) {

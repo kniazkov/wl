@@ -2,12 +2,12 @@ package com.kniazkov.war.engine.state;
 
 import com.kniazkov.war.core.command.MoveOrder;
 import com.kniazkov.war.core.map.Cell;
-import com.kniazkov.war.core.map.MapObject;
 import com.kniazkov.war.core.side.Owner;
 import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.core.stack.UnitStack;
 import com.kniazkov.war.core.unit.UnitId;
 import com.kniazkov.war.core.unit.UnitType;
+import com.kniazkov.war.rules.sites.SiteArrival;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -230,20 +230,20 @@ public final class Troops {
         }
         return next;
     }
-
     WorldState arrival(Deployment placed, MovementOrders next, Set<UnitId> members, Cell cell) {
         WorldState result = state.withTroops(placed, next);
-        Optional<MapObject.Type> site = state.map().objectAt(cell).map(MapObject::type);
-        if (site.isEmpty()) {
-            return result;
-        }
-        if (site.orElseThrow() == MapObject.Type.LIBRARY) {
-            return result.withSnapshot(result.snapshot().afterLibraryVisit(cell));
-        }
-        if (site.orElseThrow() == MapObject.Type.TEMPLE) {
+        var effect = SiteArrival.at(state.map(), cell);
+        if (effect.temple().isPresent()) {
             for (UnitId id : members) {
-                result = result.withTempleVisited(id, cell);
+                result = result.withSnapshot(result.snapshot().updateAndReorder(id, effect::bless));
             }
+        }
+        if (effect.library()) {
+            var readers = result.troops().stackAt(cell).stream().flatMap(stack -> stack.members().stream())
+                    .map(id -> state.unit(id).orElseThrow()).toList();
+            var current = result;
+            return effect.reader(readers).map(side -> current.withSnapshot(current.snapshot().grantLibrary(side)))
+                    .orElse(current);
         }
         return result;
     }

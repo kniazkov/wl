@@ -22,8 +22,8 @@ record PresumedRouteBoard(PresumedPosition position) implements RouteBoard {
 
     @Override
     public boolean library(Side side) {
-        // Доступ неизвестен; для расчёта только базового маршрута не предполагаем справочник.
-        return false;
+        // Неизвестную исходную историю не подменяем подтверждённым условным визитом.
+        return position.sites().readers().contains(side);
     }
 
     @Override
