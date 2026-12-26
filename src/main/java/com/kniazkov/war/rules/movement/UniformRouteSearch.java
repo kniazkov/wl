@@ -15,9 +15,8 @@ import java.util.Set;
 final class UniformRouteSearch {
     private static final Comparator<Node> ORDER = Comparator.comparingInt(Node::cost)
             .thenComparingLong(Node::serial);
-    private static final Comparator<Node> PREFERENCE = Comparator.comparingInt(Node::cost)
-            .thenComparing(Comparator.comparingInt(Node::overlap).reversed())
-            .thenComparing(Comparator.comparingInt(Node::benefit).reversed());
+    private static final Comparator<Node> PREFERENCE =
+            (left, right) -> left.comparePreference(right.cost(), right.benefit(), right.overlap());
     private final UniformRouteGrid grid;
     private final Node[] best;
     private final PriorityQueue<Node> queue = new PriorityQueue<>(ORDER);
@@ -98,10 +97,21 @@ final class UniformRouteSearch {
             return false;
         }
         if (price > 0) {
-            enqueue(new Node(next, path, path.cost() + price, path.benefit() | grid.benefit(next),
-                    path.overlap() + grid.overlap(next), serial++));
+            ordinaryCandidate(path, next, price, known);
         }
         return true;
+    }
+
+    private void ordinaryCandidate(Node path, int next, int price, Node known) {
+        int cost = path.cost() + price;
+        int benefit = path.benefit() | grid.benefit(next);
+        int overlap = path.overlap() + grid.overlap(next);
+        // Даже отвергнутая метка занимала номер. Сохраняем исходные serial,
+        // но при равном или худшем качестве не создаём новый объект.
+        long number = serial++;
+        if (known == null || known.comparePreference(cost, benefit, overlap) > 0) {
+            accept(new Node(next, path, cost, benefit, overlap, number));
+        }
     }
 
     private void enqueue(Node next) {
@@ -109,6 +119,10 @@ final class UniformRouteSearch {
         if (old != null && PREFERENCE.compare(old, next) <= 0) {
             return;
         }
+        accept(next);
+    }
+
+    private void accept(Node next) {
         best[next.cell()] = next;
         queue.add(next);
     }
@@ -122,6 +136,13 @@ final class UniformRouteSearch {
         return List.copyOf(result);
     }
 
-    private record Node(int cell, Node parent, int cost, int benefit, int overlap, long serial) {
+    record Node(int cell, Node parent, int cost, int benefit, int overlap, long serial) {
+        int comparePreference(int otherCost, int otherBenefit, int otherOverlap) {
+            int order = Integer.compare(cost, otherCost);
+            if (order == 0) {
+                order = Integer.compare(otherOverlap, overlap);
+            }
+            return order == 0 ? Integer.compare(otherBenefit, benefit) : order;
+        }
     }
 }

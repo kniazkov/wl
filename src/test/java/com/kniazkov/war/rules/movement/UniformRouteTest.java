@@ -140,6 +140,23 @@ final class UniformRouteTest {
         }
     }
 
+    @Test
+    void oldObjectQueueRejectsTiesAndImprovesEarlierLabelsWithoutChangingWitness() {
+        var map = new WorldMapBuilder(64)
+                .place(new MapObject(MapObject.Type.TEMPLE, TEMPLE))
+                .place(new MapObject(MapObject.Type.LIBRARY, LIBRARY)).build();
+        var group = group(map, START, List.of(unit(1, TYPES.knight())), Map.of(), Set.of(), Set.of());
+        var previous = Set.of(new Cell(5, 11), new Cell(6, 11), new Cell(7, 11), new Cell(8, 11), LIBRARY);
+        var rules = new RouteCells(group, GOAL, false);
+        var pace = new TravelParty(TYPES, group.units()).uniformPace().orElseThrow();
+        var legacy = new LegacyUniformRouteSearch(rules, Kind.TRAVEL, previous, pace);
+        assertEquals(legacy.find(), new UniformRouteSearch(rules, Kind.TRAVEL, previous, pace).find());
+        var counts = legacy.counts();
+        assertTrue(counts.rejected() > 0);
+        assertTrue(counts.improved() > 0);
+        assertTrue(counts.stale() > 0);
+    }
+
     private static List<Cell> compare(RouteGroup group, Cell target, Kind kind, List<Cell> previous) {
         var expected = new RouteSearch(group, target, kind, previous).findGeneral();
         var actual = new RouteSearch(group, target, kind, previous).find();
@@ -151,6 +168,9 @@ final class UniformRouteTest {
             var fast = new UniformRouteSearch(new RouteCells(group, target, approach), kind,
                     Set.copyOf(previous), pace.orElseThrow());
             assertEquals(Optional.of(expected), fast.find());
+            var legacy = new LegacyUniformRouteSearch(new RouteCells(group, target, approach), kind,
+                    Set.copyOf(previous), pace.orElseThrow());
+            assertEquals(Optional.of(expected), legacy.find());
         }
         return actual;
     }
