@@ -1,6 +1,7 @@
 package com.kniazkov.war.ai.ferry;
 
 import com.kniazkov.war.core.map.Cell;
+import com.kniazkov.war.core.turn.Computation;
 import com.kniazkov.war.core.unit.UnitId;
 import com.kniazkov.war.rules.movement.RouteForecast.Action;
 import com.kniazkov.war.rules.movement.RouteForecast;
@@ -69,7 +70,13 @@ final class KnightProjection {
     }
 
     boolean move(UnitId carrier, Set<UnitId> group, Cell target, boolean prep, boolean terminal) {
-        var route = route(group, target);
+        return applyReady(carrier, group, target, prep, terminal, route(group, target));
+    }
+
+    // Допустимо только сразу после расчёта этого же запроса на неизменённой проекции.
+    boolean applyReady(UnitId carrier, Set<UnitId> group, Cell target, boolean prep, boolean terminal,
+                       RouteForecast route) {
+        Computation.checkpoint();
         if (!FleetProjection.ready(route) || route.pauses().stream().anyMatch(pause -> !pause.cell().equals(target))) {
             return false;
         }
