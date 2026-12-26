@@ -16,6 +16,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.PriorityQueue;
 import java.util.Set;
 
@@ -23,7 +24,8 @@ import java.util.Set;
 final class TimedWalk {
     private final FleetBoard board;
     private final Cell source;
-    private final Cell target;
+    private final Set<Cell> targets;
+    private final boolean timeline;
     private final Set<UnitId> ids;
     private final Set<UnitId> excluded;
     private final boolean attack;
@@ -33,36 +35,64 @@ final class TimedWalk {
     private long serial;
 
     TimedWalk(FleetBoard board, Request request) {
+        this(board, new Selection(request.source(), request.ids(), request.round(), request.excluded()),
+                Set.of(request.target()), request.attack(), true);
+    }
+
+    private TimedWalk(FleetBoard board, Selection selection, Set<Cell> targets, boolean attack, boolean timeline) {
         this.board = board;
-        source = request.source();
-        target = request.target();
-        ids = request.ids();
-        excluded = request.excluded();
-        attack = request.attack();
-        startingRound = request.round();
-        queue = new PriorityQueue<>(Comparator.comparingInt(Node::round).thenComparingInt(Node::length)
-                .thenComparingInt(node -> distance(node.cell(), target)).thenComparingLong(Node::serial));
+        source = selection.source();
+        this.targets = Set.copyOf(targets);
+        ids = selection.ids();
+        excluded = selection.excluded();
+        this.attack = attack;
+        this.timeline = timeline;
+        startingRound = selection.round();
+        var order = Comparator.comparingInt(Node::round).thenComparingInt(Node::length);
+        if (timeline) {
+            // Сохраняем прежний порядок выбора свидетеля для одиночного запроса.
+            var target = targets.iterator().next();
+            order = order.thenComparingInt(node -> distance(node.cell(), target));
+        }
+        queue = new PriorityQueue<>(order.thenComparingLong(Node::serial));
     }
 
     Optional<Walk> search() {
+        return searchAll().values().stream().findFirst().map(node -> new Walk(node.round(), node.steps()));
+    }
+
+    static Map<Cell, OptionalInt> times(FleetBoard board, Selection selection, Set<Cell> targets) {
+        var result = new TimedWalk(board, selection, targets, true, false).searchAll();
+        var times = new HashMap<Cell, OptionalInt>();
+        for (var target : targets) {
+            var node = result.get(target);
+            times.put(target, node == null ? OptionalInt.empty() : OptionalInt.of(node.round()));
+        }
+        return Map.copyOf(times);
+    }
+
+    private Map<Cell, Node> searchAll() {
         var units = board.units(source).stream().filter(unit -> ids.contains(unit.id())).toList();
         if (units.size() != ids.size() || units.isEmpty()) {
-            return Optional.empty();
+            return Map.of();
         }
+        var result = new HashMap<Cell, Node>();
         enqueue(new Node(source, startingRound, units, null, null, 0, serial++));
-        while (!queue.isEmpty()) {
+        while (!queue.isEmpty() && result.size() < targets.size()) {
             Computation.checkpoint();
             var node = queue.remove();
             if (labels.get(node.cell()).stream().noneMatch(label -> label == node)) {
                 continue;
             }
-            // Очередь упорядочена по раунду; ни один следующий узел не даст более ранней атаки.
-            if (node.cell().equals(target)) {
-                return Optional.of(new Walk(node.round(), node.steps()));
+            if (targets.contains(node.cell())) {
+                // Первый извлечённый срок минимален. Вражеская цель остаётся стеной даже после
+                // получения её срока: без исполнения боя через неё нельзя пройти к другой цели.
+                result.putIfAbsent(node.cell(), node);
+            } else {
+                expand(node);
             }
-            expand(node);
         }
-        return Optional.empty();
+        return result;
     }
 
     private void expand(Node node) {
@@ -70,7 +100,7 @@ final class TimedWalk {
         var full = refill(position, node.units());
         for (var cell : position.neighbors(node.cell())) {
             var next = position.site(cell);
-            if (next.equals(target) || !position.hostile(next, board.side()) && !position.guarded(next)) {
+            if (targets.contains(next) || !position.hostile(next, board.side()) && !position.guarded(next)) {
                 step(node, position, next, 0);
                 if (!full.equals(node.units())) {
                     step(node, position(node, full), next, 1);
@@ -95,12 +125,12 @@ final class TimedWalk {
         }
         int round = node.round() + delay + forecast.arrival().orElseThrow().round();
         var units = node.units().stream().map(unit -> unit.withRemainingMovement(last.after().get(unit.id()))).toList();
-        var step = new AssaultStep(round, node.cell(), to, ids, last.action(), last.after());
-        enqueue(new Node(to, round, units, node, step, node.length() + 1, serial++));
+        var step = timeline ? new AssaultStep(round, node.cell(), to, ids, last.action(), last.after()) : null;
+        enqueue(new Node(to, round, units, timeline ? node : null, step, node.length() + 1, serial++));
     }
 
     private boolean allowed(Cell from, Cell to, Action action) {
-        if (attack && to.equals(target)) {
+        if (attack && targets.contains(to)) {
             return action == Action.ATTACK;
         }
         if (action == Action.BOARD) {
@@ -152,6 +182,9 @@ final class TimedWalk {
 
     private static int distance(Cell a, Cell b) {
         return Math.max(Math.abs(a.x() - b.x()), Math.abs(a.y() - b.y()));
+    }
+
+    record Selection(Cell source, Set<UnitId> ids, int round, Set<UnitId> excluded) {
     }
 
     record Request(Cell source, Cell target, Set<UnitId> ids, boolean attack, int round, Set<UnitId> excluded) {

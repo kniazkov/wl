@@ -2,6 +2,7 @@ package com.kniazkov.war.ai.strength;
 
 import com.kniazkov.war.ai.ferry.AssaultPass;
 import com.kniazkov.war.ai.ferry.AssaultQuery;
+import com.kniazkov.war.ai.ferry.AssaultTimesQuery;
 import com.kniazkov.war.core.bonus.Bonus;
 import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.stack.UnitStack;
@@ -21,31 +22,32 @@ import java.util.stream.Collectors;
 /** Сроки P07 одного снимка; для совместной опоры сравнивает законные выделения из текущего стека. */
 final class ArmyRoutes {
     private final Inspection view;
-    private final Map<MovementKey, OptionalInt> singles = new HashMap<>();
-    private final Map<GroupKey, OptionalInt> groups = new HashMap<>();
+    private final Set<Cell> targets;
+    private final Map<MovementKey, Map<Cell, OptionalInt>> singles = new HashMap<>();
+    private final Map<Set<UnitId>, Map<Cell, OptionalInt>> groups = new HashMap<>();
 
-    ArmyRoutes(Inspection view) {
+    ArmyRoutes(Inspection view, Set<Cell> targets) {
         this.view = view;
+        this.targets = Set.copyOf(targets);
     }
 
     OptionalInt time(Cell origin, Unit unit, Cell target) {
         var key = new MovementKey(origin, unit.type(), unit.temples(), unit.bonuses(),
-                unit.type().canCarryBonuses() ? Optional.of(unit.id()) : Optional.empty(), target);
-        var best = singles.computeIfAbsent(key, ignored -> calculate(origin, Set.of(unit.id()), target));
+                unit.type().canCarryBonuses() ? Optional.of(unit.id()) : Optional.empty());
+        var best = singles.computeIfAbsent(key, ignored -> calculate(origin, Set.of(unit.id()))).get(target);
         if (best.orElse(-1) == 0) {
             return best;
         }
         for (var selected : companions(origin, unit)) {
-            var group = new GroupKey(selected, target);
-            var time = groups.computeIfAbsent(group, ignored -> calculate(origin, selected, target));
+            var time = groups.computeIfAbsent(selected, ignored -> calculate(origin, selected)).get(target);
             best = earlier(best, time);
         }
         return best;
     }
 
-    private OptionalInt calculate(Cell origin, Set<UnitId> selected, Cell target) {
-        var query = new AssaultQuery(view, origin, selected, target, AssaultQuery.Moment.FULL_TURN, Set.of());
-        return AssaultPass.INSTANCE.analyze(query).time();
+    private Map<Cell, OptionalInt> calculate(Cell origin, Set<UnitId> selected) {
+        var query = new AssaultTimesQuery(view, origin, selected, targets, AssaultQuery.Moment.FULL_TURN, Set.of());
+        return AssaultPass.INSTANCE.times(query);
     }
 
     private Set<Set<UnitId>> companions(Cell cell, Unit unit) {
@@ -82,9 +84,7 @@ final class ArmyRoutes {
     }
 
     private record MovementKey(Cell origin, UnitType type, Set<Cell> temples, List<Bonus> bonuses,
-                               Optional<UnitId> knight, Cell target) {
+                               Optional<UnitId> knight) {
     }
 
-    private record GroupKey(Set<UnitId> members, Cell target) {
-    }
 }
