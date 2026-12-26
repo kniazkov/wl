@@ -1,5 +1,6 @@
 package com.kniazkov.war.ai.strength;
 
+import com.kniazkov.war.ai.ferry.AlternativePool;
 import com.kniazkov.war.ai.ferry.AssaultPass;
 import com.kniazkov.war.ai.ferry.AssaultQuery;
 import com.kniazkov.war.ai.ferry.AssaultTimesQuery;
@@ -23,12 +24,14 @@ import java.util.stream.Collectors;
 final class ArmyRoutes {
     private final Inspection view;
     private final Set<Cell> targets;
+    private final Optional<AlternativePool> pool;
     private final Map<MovementKey, Map<Cell, OptionalInt>> singles = new HashMap<>();
     private final Map<Set<UnitId>, Map<Cell, OptionalInt>> groups = new HashMap<>();
 
-    ArmyRoutes(Inspection view, Set<Cell> targets) {
+    ArmyRoutes(Inspection view, Set<Cell> targets, Optional<AlternativePool> pool) {
         this.view = view;
         this.targets = Set.copyOf(targets);
+        this.pool = pool;
     }
 
     OptionalInt time(Cell origin, Unit unit, Cell target) {
@@ -47,7 +50,8 @@ final class ArmyRoutes {
 
     private Map<Cell, OptionalInt> calculate(Cell origin, Set<UnitId> selected) {
         var query = new AssaultTimesQuery(view, origin, selected, targets, AssaultQuery.Moment.FULL_TURN, Set.of());
-        return AssaultPass.INSTANCE.times(query);
+        return pool.map(value -> AssaultPass.INSTANCE.times(query, value))
+                .orElseGet(() -> AssaultPass.INSTANCE.times(query));
     }
 
     private Set<Set<UnitId>> companions(Cell cell, Unit unit) {

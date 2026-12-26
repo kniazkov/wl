@@ -1,11 +1,13 @@
 package com.kniazkov.war.ai.strength;
 
+import com.kniazkov.war.ai.ferry.AlternativePool;
 import com.kniazkov.war.ai.graph.PositionGraph;
 import com.kniazkov.war.core.map.WorldMap;
 import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.core.turn.Computation;
 import java.util.EnumMap;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import com.kniazkov.war.core.view.AssessmentProgress;
 import java.util.function.Consumer;
@@ -25,8 +27,13 @@ final class ForeignTimingCache {
     }
 
     ArmyStrengthInput capture(PositionGraph graph, Consumer<AssessmentProgress> progress) {
+        return capture(graph, progress, Optional.empty());
+    }
+
+    ArmyStrengthInput capture(PositionGraph graph, Consumer<AssessmentProgress> progress,
+                              Optional<AlternativePool> pool) {
         prepare(graph);
-        var timing = new ArmyTimings(graph.facts());
+        var timing = new ArmyTimings(graph.facts(), pool);
         return timing.capture(ArmyStrengthInput.DEFAULT_HALF_LIFE, (side, rows) ->
                 side == graph.facts().observer() ? timing.capture(side, rows) : foreign(side, timing, rows),
                 progress);
