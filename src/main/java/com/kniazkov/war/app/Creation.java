@@ -4,10 +4,12 @@ import com.kniazkov.war.core.newgame.NewGame;
 import com.kniazkov.war.engine.turn.GameState;
 import com.kniazkov.war.generation.balance.BalancePlan;
 import com.kniazkov.war.generation.balance.BalanceResult;
+import com.kniazkov.war.generation.terrain.TerrainPlan;
 import com.kniazkov.war.ui.desk.GamePanel;
 import com.kniazkov.war.ui.desk.Page;
 import com.kniazkov.war.ui.desk.Words;
 import com.kniazkov.war.ui.menu.Notice;
+import com.kniazkov.war.ui.menu.ProgressStatus;
 import java.awt.EventQueue;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ThreadLocalRandom;
@@ -20,6 +22,7 @@ final class Creation {
     private final Words words;
     private final Consumer<GameState> save;
     private volatile boolean finished;
+    private ProgressDisplay display;
 
     Creation(GamePanel panel, Page setup, Words words, Consumer<GameState> save) {
         this.panel = panel;
@@ -29,14 +32,18 @@ final class Creation {
     }
 
     void start(NewGame game, Executor workers) {
-        var notice = new Notice(game.map().size().length(), this::cancel);
-        panel.showPage(notice);
+        var work = new ProgressDisplay(panel, "create", ProgressStatus.unknown("progress.generationPrepare"),
+                this::cancel);
+        display = work;
+        work.show();
         Thread.startVirtualThread(() -> {
             try {
                 var random = ThreadLocalRandom.current();
                 var plan = new BalancePlan(game, random.nextLong());
-                var result = plan.generate(workers, count -> progress(notice, count), () -> finished);
+                work.offer(attempts(0));
+                var result = plan.generate(workers, count -> work.offer(attempts(count)), () -> finished);
                 if (result instanceof BalanceResult.Selected choice) {
+                    work.offer(ProgressStatus.unknown("progress.generationFinish"));
                     var initial = GeneratedGame.start(choice, random.nextLong());
                     EventQueue.invokeLater(() -> accept(initial));
                 } else if (result instanceof BalanceResult.Failed failure) {
@@ -52,32 +59,34 @@ final class Creation {
         });
     }
 
-    private void progress(Notice notice, int count) {
-        EventQueue.invokeLater(() -> {
-            if (!finished) {
-                notice.progress(count);
-                panel.repaint();
-            }
-        });
+    private static ProgressStatus attempts(int completed) {
+        return ProgressStatus.counted("progress.generationAttempts", completed, TerrainPlan.LIMIT);
+    }
+
+    private void finish() {
+        finished = true;
+        if (display != null) {
+            display.discard();
+        }
     }
 
     void cancel() {
         if (!finished) {
-            finished = true;
+            finish();
             panel.showPage(setup);
         }
     }
 
     void accept(GameState initial) {
         if (!finished) {
-            finished = true;
+            finish();
             save.accept(initial);
         }
     }
 
     private void reject(String key, String detail) {
         if (!finished) {
-            finished = true;
+            finish();
             panel.showPage(new Notice(key, detail, "back", () -> panel.showPage(setup), null));
         }
     }

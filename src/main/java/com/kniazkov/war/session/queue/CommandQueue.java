@@ -106,9 +106,22 @@ public final class CommandQueue implements AutoCloseable {
      * @return итог перехода после записи
      */
     public CompletionStage<CommandResult> advance(SessionPosition expected, Consumer<AssessmentProgress> progress) {
+        return advance(expected, progress, () -> { });
+    }
+
+    /**
+     * Дополнительно сообщает о начале непрерываемой записи уже подготовленного перехода.
+     * @param expected ожидаемая позиция
+     * @param progress получатель счётчиков оценки
+     * @param saving неблокирующее уведомление после границы отмены вычисления
+     * @return итог после подтверждения записи
+     */
+    public CompletionStage<CommandResult> advance(SessionPosition expected, Consumer<AssessmentProgress> progress,
+                                                   Runnable saving) {
         Objects.requireNonNull(expected, "expected");
         Objects.requireNonNull(progress, "progress");
-        return submit(() -> session.advance(expected, progress));
+        Objects.requireNonNull(saving, "saving");
+        return submit(() -> session.advance(expected, progress), saving);
     }
 
     /** {@return подтверждённые позиции для человека, играющего или наблюдающего с начала} */
@@ -122,19 +135,23 @@ public final class CommandQueue implements AutoCloseable {
     }
 
     private CompletionStage<CommandResult> submit(Supplier<Optional<CommandResult>> operation) {
+        return submit(operation, () -> { });
+    }
+
+    private CompletionStage<CommandResult> submit(Supplier<Optional<CommandResult>> operation, Runnable saving) {
         try {
-            return CompletableFuture.supplyAsync(() -> execute(operation), worker).minimalCompletionStage();
+            return CompletableFuture.supplyAsync(() -> execute(operation, saving), worker).minimalCompletionStage();
         } catch (RejectedExecutionException closed) {
             return CompletableFuture.failedStage(closed);
         }
     }
 
-    private CommandResult execute(Supplier<Optional<CommandResult>> operation) {
+    private CommandResult execute(Supplier<Optional<CommandResult>> operation, Runnable saving) {
         if (worker.isShutdown()) {
             throw new RejectedExecutionException("Сеанс закрыт");
         }
         try {
-            return preparation.run(operation).orElseGet(this::save);
+            return preparation.run(operation).orElseGet(() -> save(saving));
         } finally {
             if (session.pendingSave().isPresent()) {
                 close();
@@ -142,8 +159,9 @@ public final class CommandQueue implements AutoCloseable {
         }
     }
 
-    private CommandResult save() {
+    private CommandResult save(Runnable saving) {
         preparation.commit();
+        notifySaving(saving);
         var snapshot = session.pendingSave().orElseThrow();
         while (true) {
             try {
@@ -154,6 +172,15 @@ public final class CommandQueue implements AutoCloseable {
                     throw new CompletionException(cause);
                 }
             }
+        }
+    }
+
+    private static void notifySaving(Runnable saving) {
+        try {
+            saving.run();
+        } catch (RuntimeException failure) {
+            // Ошибка отображения не отменяет уже начатую запись.
+            System.err.println(failure.getMessage());
         }
     }
 
