@@ -2,6 +2,7 @@ package com.kniazkov.war.rules.movement;
 
 import com.kniazkov.war.core.command.OrderGoal.Kind;
 import com.kniazkov.war.core.map.Cell;
+import com.kniazkov.war.core.newgame.MapOptions;
 import com.kniazkov.war.core.turn.Computation;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -15,11 +16,12 @@ import java.util.Set;
 final class UniformRouteSearch {
     private static final Comparator<Node> ORDER = Comparator.comparingInt(Node::cost)
             .thenComparingLong(Node::serial);
+    private static final Comparator<Node> DIRECT_ORDER = new QueueOrder();
     private static final Comparator<Node> PREFERENCE =
             (left, right) -> left.comparePreference(right.cost(), right.benefit(), right.overlap());
     private final UniformRouteGrid grid;
     private final Node[] best;
-    private final PriorityQueue<Node> queue = new PriorityQueue<>(ORDER);
+    private final PriorityQueue<Node> queue;
     private final int origin;
     private final int target;
     private final boolean approach;
@@ -32,6 +34,7 @@ final class UniformRouteSearch {
 
     UniformRouteSearch(RouteCells rules, Kind kind, Set<Cell> previous, TravelParty.UniformPace pace,
                        UniformWorkspace workspace) {
+        queue = new PriorityQueue<>(queueOrder(rules.group().board().map().size()));
         grid = new UniformRouteGrid(rules, pace, previous, workspace);
         origin = grid.index(rules.group().origin());
         target = grid.index(rules.target());
@@ -63,6 +66,19 @@ final class UniformRouteSearch {
             }
         }
         return Optional.of(winner == null ? List.of() : route(winner));
+    }
+
+    static Comparator<Node> queueOrder(int size) {
+        // Измеримый выигрыш прямого сравнения подтвердился на большой карте.
+        // На малой и средней оставляем прежнюю очередь с исходным компаратором.
+        return size == MapOptions.Size.LARGE.length() ? DIRECT_ORDER : ORDER;
+    }
+
+    static int compareOrder(Node left, Node right) {
+        // Очередь использует только стоимость и номер вставки. Прямое сравнение
+        // сохраняет прежнее равенство и не переполняется на границах int/long.
+        int order = Integer.compare(left.cost(), right.cost());
+        return order == 0 ? Long.compare(left.serial(), right.serial()) : order;
     }
 
     private static Node better(Node path, Node winner) {
@@ -139,6 +155,14 @@ final class UniformRouteSearch {
         }
         Collections.reverse(result);
         return List.copyOf(result);
+    }
+
+    /** Именованный компаратор без композиции лямбд в горячем цикле очереди. */
+    private static final class QueueOrder implements Comparator<Node> {
+        @Override
+        public int compare(Node left, Node right) {
+            return compareOrder(left, right);
+        }
     }
 
     record Node(int cell, Node parent, int cost, int benefit, int overlap, long serial) {
