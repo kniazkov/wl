@@ -33,6 +33,14 @@ public interface RouteBoard {
     }
 
     /**
+     * Предоставляет локальный рабочий пул только для явно владеющей им проекции.
+     * @return пул временных массивов или обычное отдельное выделение
+     */
+    default Optional<UniformWorkspacePool> uniformWorkspaces() {
+        return Optional.empty();
+    }
+
+    /**
      * Проверяет, доступен ли стороне справочник.
      * @param side наблюдатель
      * @return доступность справочника

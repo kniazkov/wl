@@ -10,6 +10,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.PriorityQueue;
 import java.util.Set;
 
@@ -51,12 +52,30 @@ public final class RouteSearch {
     public List<Cell> find() {
         var pace = party.uniformPace();
         if (pace.isPresent()) {
-            var result = new UniformRouteSearch(cells, kind, previous, pace.orElseThrow()).find();
+            var result = findUniform(pace.orElseThrow());
             if (result.isPresent()) {
                 return result.orElseThrow();
             }
         }
         return findGeneral();
+    }
+
+    // Пул принадлежит целой проекции P07, запрос возвращает только арендованный набор.
+    @SuppressWarnings("PMD.CloseResource")
+    private Optional<List<Cell>> findUniform(TravelParty.UniformPace pace) {
+        var pool = board.uniformWorkspaces().orElse(null);
+        if (pool == null) {
+            return new UniformRouteSearch(cells, kind, previous, pace).find();
+        }
+        var workspace = pool.acquire(board.map());
+        try {
+            // Скопированный список маршрута не зависит от временных меток и переживает возврат набора.
+            return new UniformRouteSearch(cells, kind, previous, pace, workspace).find();
+        } finally {
+            if (workspace != null) {
+                pool.release(workspace);
+            }
+        }
     }
 
     List<Cell> findGeneral() {

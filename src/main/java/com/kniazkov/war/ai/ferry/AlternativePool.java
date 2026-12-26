@@ -48,6 +48,10 @@ public final class AlternativePool implements AutoCloseable {
         return (int) Math.max(1, Math.min(3, Math.min(processors - 1, heap / WORKER_RAM)));
     }
 
+    int workers() {
+        return workers;
+    }
+
     boolean parallel() {
         return executor != null;
     }

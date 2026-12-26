@@ -3,6 +3,7 @@ package com.kniazkov.war.ai.ferry;
 import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.map.IndexedGeometry;
 import com.kniazkov.war.core.map.WorldMap;
+import com.kniazkov.war.core.newgame.MapOptions;
 import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.core.turn.Computation;
 import com.kniazkov.war.core.unit.Unit;
@@ -16,6 +17,7 @@ import com.kniazkov.war.rules.movement.RouteBoard;
 import com.kniazkov.war.rules.movement.RouteForecast;
 import com.kniazkov.war.rules.movement.RouteGroup;
 import com.kniazkov.war.rules.movement.RouteSchedule;
+import com.kniazkov.war.rules.movement.UniformWorkspacePool;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -27,6 +29,7 @@ import java.util.Set;
 final class FleetBoard implements RouteBoard {
     private final Inspection view;
     private final RouteMemo memo;
+    private final UniformWorkspacePool workspaces;
     private final Map<Cell, List<Unit>> own = new HashMap<>();
 
     FleetBoard(Inspection view) {
@@ -34,8 +37,16 @@ final class FleetBoard implements RouteBoard {
     }
 
     FleetBoard(Inspection view, boolean reuse) {
+        this(view, reuse ? 1 : 0);
+    }
+
+    FleetBoard(Inspection view, int capacity) {
         this.view = view;
-        memo = reuse ? new RouteMemo() : null;
+        memo = capacity > 0 ? new RouteMemo() : null;
+        // На большой карте замеры показали выигрыш, на меньших он не подтвердился.
+        // Сохраняем там обычное выделение массивов и независимый кеш маршрутов.
+        workspaces = capacity > 0 && view.map().size() == MapOptions.Size.LARGE.length()
+                ? new UniformWorkspacePool(view.map(), capacity) : null;
         for (var cell : view.ownStackCells()) {
             own.put(cell, view.ownStack(cell).orElseThrow().units());
         }
@@ -44,6 +55,7 @@ final class FleetBoard implements RouteBoard {
     private FleetBoard(FleetBoard source) {
         view = source.view;
         memo = source.memo;
+        workspaces = source.workspaces;
         own.putAll(source.own);
     }
 
@@ -60,6 +72,11 @@ final class FleetBoard implements RouteBoard {
     public Optional<IndexedGeometry> canonicalGeometry() {
         // Проекция меняет только собственные стеки: site и castle задаёт неизменяемая карта.
         return view.map().indexedGeometry();
+    }
+
+    @Override
+    public Optional<UniformWorkspacePool> uniformWorkspaces() {
+        return Optional.ofNullable(workspaces);
     }
 
     @Override
@@ -124,6 +141,9 @@ final class FleetBoard implements RouteBoard {
     void discardMemo() {
         if (memo != null) {
             memo.discard();
+        }
+        if (workspaces != null) {
+            workspaces.close();
         }
     }
 
