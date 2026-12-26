@@ -53,4 +53,35 @@ public record SideEconomy(long gold, boolean productionBlocked) {
         }
         return amount == 0 ? this : new SideEconomy(gold - amount, false);
     }
+
+    /**
+     * После завершённого действия снимает прежнюю блокировку при первом профиците.
+     * @param budget доходы и фактическое жалование
+     * @return состояние права на новые заказы
+     */
+    public SideEconomy review(Budget budget) {
+        return productionBlocked && budget.balance() > 0 ? new SideEconomy(0, false) : this;
+    }
+
+    /**
+     * Завершает выплату без дезертирства. Промежуточный налог сам по себе не снимает блокировку.
+     * @param budget доходы и жалование всей фактически размещённой армии
+     * @return остаток и прежнее либо снятое ограничение
+     */
+    public SideEconomy paid(Budget budget) {
+        if (budget.shortfall(gold)) {
+            throw new IllegalStateException("На выплату не хватает золота");
+        }
+        long balance = budget.balance();
+        return balance >= 0 ? credited(balance) : spent(-balance);
+    }
+
+    /**
+     * Завершает дефицитную выплату после всех потерь: остаток всегда ноль.
+     * @param remaining доходы и расходы уцелевшей армии
+     * @return новая блокировка либо её немедленное снятие при профиците
+     */
+    public static SideEconomy afterDesertion(Budget remaining) {
+        return new SideEconomy(0, true).review(remaining);
+    }
 }
