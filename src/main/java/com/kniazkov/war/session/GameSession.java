@@ -6,6 +6,8 @@ import com.kniazkov.war.core.event.RejectionReason;
 import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.core.turn.Computation;
 import com.kniazkov.war.core.turn.TurnPhase;
+import com.kniazkov.war.core.view.AssessmentProgress;
+import com.kniazkov.war.core.view.PlayerPosition;
 import com.kniazkov.war.core.view.strength.RoundStrength;
 import com.kniazkov.war.core.view.StrengthAssessment;
 import com.kniazkov.war.engine.turn.CommandExecution;
@@ -16,6 +18,7 @@ import com.kniazkov.war.session.command.CommandProcessor;
 import com.kniazkov.war.session.position.SessionPosition;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Consumer;
 
 /**
  * Владелец подтверждённой позиции партии и одного перехода, ожидающего записи.
@@ -68,7 +71,19 @@ public final class GameSession {
      * @param expected позиция этого сеанса до перехода
      * @return отказ или пустое значение до записи результата
      */
-    public synchronized Optional<CommandResult> advance(SessionPosition expected) {
+    public Optional<CommandResult> advance(SessionPosition expected) {
+        return advance(expected, AssessmentProgress.IGNORE);
+    }
+
+    /**
+     * Проводит служебный этап с событиями расчёта только текущей операции.
+     * @param expected позиция до перехода
+     * @param progress синхронный получатель открытых счётчиков оценки
+     * @return отказ или пустой результат до записи
+     */
+    public synchronized Optional<CommandResult> advance(SessionPosition expected,
+                                                       Consumer<AssessmentProgress> progress) {
+        Objects.requireNonNull(progress, "progress");
         requireReady();
         if (current != Objects.requireNonNull(expected, "expected")) {
             return Optional.of(new CommandResult.Rejected(RejectionReason.STALE_POSITION));
@@ -80,11 +95,18 @@ public final class GameSession {
             // Повторный расчёт уже записанного раунда не заменяет начальные оценки.
             var score = position.strengthHistory().containsKey(position.round())
                     ? Optional.<RoundStrength>empty()
-                    : assessment.assess(position);
+                    : assess(position, progress);
             Computation.checkpoint();
             return stage(RoundProgress.INSTANCE.advance(game, score));
         }
         return stage(RoundProgress.INSTANCE.advance(game));
+    }
+
+    private Optional<RoundStrength> assess(PlayerPosition position,
+                                           Consumer<AssessmentProgress> progress) {
+        try (var delivery = new AssessmentDelivery(progress)) {
+            return assessment.assess(position, delivery);
+        }
     }
 
     /**

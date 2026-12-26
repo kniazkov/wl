@@ -182,7 +182,7 @@ final class ForeignTimingCacheTest {
         return new SessionPosition(GameState.start(world, Side.RED, 19));
     }
 
-    private static WorldState world(int size) {
+    static WorldState world(int size) {
         var map = new WorldMapBuilder(size);
         for (int x = 0; x < size; x++) {
             for (int y = 0; y < size; y++) {

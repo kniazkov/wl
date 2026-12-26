@@ -2,10 +2,12 @@ package com.kniazkov.war.ai.strength;
 
 import com.kniazkov.war.ai.graph.PositionGraph;
 import com.kniazkov.war.core.turn.Computation;
+import com.kniazkov.war.core.view.AssessmentProgress;
 import com.kniazkov.war.core.view.PlayerPosition;
 import com.kniazkov.war.core.view.StrengthAssessment;
 import com.kniazkov.war.core.view.strength.RoundStrength;
 import java.util.Optional;
+import java.util.function.Consumer;
 
 /** Оценка P12 профиля с точным переиспользованием открытых сроков P08 чужих армий. */
 public final class CachedStrengthAssessment implements StrengthAssessment {
@@ -16,10 +18,15 @@ public final class CachedStrengthAssessment implements StrengthAssessment {
     }
 
     @Override
-    public synchronized Optional<RoundStrength> assess(PlayerPosition position) {
+    public Optional<RoundStrength> assess(PlayerPosition position) {
+        return assess(position, AssessmentProgress.IGNORE);
+    }
+
+    @Override
+    public synchronized Optional<RoundStrength> assess(PlayerPosition position, Consumer<AssessmentProgress> progress) {
         try {
             var graph = new PositionGraph(position);
-            var army = ArmyStrengthPass.INSTANCE.analyze(cache.capture(graph));
+            var army = ArmyStrengthPass.INSTANCE.analyze(cache.capture(graph, progress));
             var score = SideStrengthPass.INSTANCE.evaluate(graph, army);
             Computation.checkpoint();
             return Optional.of(score);

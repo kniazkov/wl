@@ -5,13 +5,17 @@ import com.kniazkov.war.core.map.MapObject;
 import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.core.unit.Unit;
 import com.kniazkov.war.core.unit.UnitId;
+import com.kniazkov.war.core.view.AssessmentProgress;
 import com.kniazkov.war.core.view.Inspection;
 import com.kniazkov.war.core.turn.Computation;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.BiFunction;
+import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.IntConsumer;
 import java.util.stream.Collectors;
 
 /** Собирает P07 по известным бойцам и замкам; одинаковые запросы одного стека не повторяются. */
@@ -36,31 +40,38 @@ final class ArmyTimings {
     }
 
     ArmyStrengthInput capture(double halfLife) {
-        return capture(halfLife, this::capture);
+        return capture(halfLife, this::capture, AssessmentProgress.IGNORE);
     }
 
-    ArmyStrengthInput capture(double halfLife, Function<Side, List<FighterTiming>> timing) {
+    ArmyStrengthInput capture(double halfLife, BiFunction<Side, IntConsumer, List<FighterTiming>> timing,
+                              Consumer<AssessmentProgress> listener) {
+        var progress = new TimingProgress(sides.size(), listener);
         var result = new ArrayList<FighterTiming>();
         for (var side : Side.values()) {
             Computation.checkpoint();
             if (sides.contains(side)) {
-                result.addAll(timing.apply(side));
+                progress.begin(facts.stackMarkers().stream().filter(marker -> marker.owner() == side)
+                        .mapToInt(marker -> marker.size()).sum());
+                result.addAll(timing.apply(side, progress::completed));
+                progress.finish();
             }
         }
         return new ArmyStrengthInput(sides, result, halfLife);
     }
 
-    List<FighterTiming> capture(Side side) {
+    List<FighterTiming> capture(Side side, IntConsumer progress) {
         var perspective = new ArmyPerspective(facts, side);
-        return capture(perspective, perspective::reference);
+        return capture(perspective, perspective::reference, progress);
     }
 
     // Уже построенная условная перспектива не требует второго набора вымышленных номеров.
     ArmyStrengthInput projected(Function<UnitId, FighterRef> references) {
-        return new ArmyStrengthInput(sides, capture(facts, references), ArmyStrengthInput.DEFAULT_HALF_LIFE);
+        return new ArmyStrengthInput(sides, capture(facts, references, ignored -> { }),
+                ArmyStrengthInput.DEFAULT_HALF_LIFE);
     }
 
-    private List<FighterTiming> capture(Inspection view, Function<UnitId, FighterRef> references) {
+    private List<FighterTiming> capture(Inspection view, Function<UnitId, FighterRef> references,
+                                        IntConsumer progress) {
         var targets = castles.stream().filter(castle -> castle.owner() != view.observer())
                 .map(Castle::cell).collect(Collectors.toUnmodifiableSet());
         var routes = new ArmyRoutes(view, targets);
@@ -69,6 +80,7 @@ final class ArmyTimings {
             for (var unit : view.ownStack(cell).orElseThrow().units()) {
                 result.add(new FighterTiming(view.observer(), references.apply(unit.id()), cell, unit.strength(),
                         timings(view, cell, unit, routes)));
+                progress.accept(result.size());
             }
         }
         return List.copyOf(result);
