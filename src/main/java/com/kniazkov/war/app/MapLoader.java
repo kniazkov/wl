@@ -11,6 +11,7 @@ import com.kniazkov.war.session.position.SessionPosition;
 import com.kniazkov.war.session.queue.CommandQueue;
 import com.kniazkov.war.session.queue.SaveFailure;
 import com.kniazkov.war.ui.map.MapState;
+import com.kniazkov.war.ui.menu.ProgressStatus;
 import java.io.IOException;
 import java.util.EnumSet;
 import java.util.HashMap;
@@ -27,21 +28,34 @@ final class MapLoader implements AutoCloseable {
     private volatile boolean stopped;
 
     CommandQueue open(SavedGames games, long number, Consumer<SaveFailure> failure) throws IOException {
+        return open(games, number, failure, ignored -> { });
+    }
+
+    CommandQueue open(SavedGames games, long number, Consumer<SaveFailure> failure,
+                      Consumer<ProgressStatus> progress) throws IOException {
         close();
         requireOpening();
+        progress.accept(ProgressStatus.unknown("progress.read"));
         queue = games.open(number, failure);
         try {
             requireOpening();
             var current = queue.current();
             while (current.game().turn().round() == 1 && START.contains(current.game().turn().phase())) {
                 requireOpening();
-                var result = queue.advance(current).toCompletableFuture().join();
+                var stage = OpeningStage.of(current.game());
+                progress.accept(stage);
+                var result = queue.advance(current, inner -> progress.accept(stage.withAssessment(inner)),
+                        () -> progress.accept(ProgressStatus.unknown("progress.savePosition")))
+                        .toCompletableFuture().join();
                 if (!result.changed()) {
                     throw new IOException("Не удалось завершить подготовку первого раунда");
                 }
+                requireOpening();
+                progress.accept(stage.completed());
                 current = queue.current();
             }
             requireOpening();
+            progress.accept(ProgressStatus.unknown("progress.map"));
             return queue;
         } catch (IOException | RuntimeException problem) {
             close();

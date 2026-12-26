@@ -3,6 +3,7 @@ package com.kniazkov.war.app;
 import com.kniazkov.war.core.newgame.NewGame;
 import com.kniazkov.war.core.view.SaveEntry;
 import com.kniazkov.war.engine.turn.GameState;
+import com.kniazkov.war.session.queue.CommandQueue;
 import com.kniazkov.war.session.queue.SaveFailure;
 import com.kniazkov.war.ui.desk.GamePanel;
 import com.kniazkov.war.ui.desk.Page;
@@ -12,6 +13,8 @@ import com.kniazkov.war.ui.menu.DeletePage;
 import com.kniazkov.war.ui.menu.Notice;
 import com.kniazkov.war.ui.menu.OptionsPage;
 import com.kniazkov.war.ui.menu.PausePage;
+import com.kniazkov.war.ui.menu.ProgressPage;
+import com.kniazkov.war.ui.menu.ProgressStatus;
 import com.kniazkov.war.ui.menu.SavesPage;
 import com.kniazkov.war.ui.menu.SetupPage;
 import com.kniazkov.war.ui.menu.TitlePage;
@@ -20,13 +23,13 @@ import java.io.IOException;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.function.Consumer;
 
 /** Переходы между экранами выполняются в очереди окна. Работа с профилем строго последовательна. */
 final class Desktop {
     private final Display window;
     private final GameProfile profile;
     private final GamePanel panel;
+    private final DesktopJobs jobs;
     private final ExecutorService files = Executors.newSingleThreadExecutor();
     private final ExecutorService workers = Executors.newFixedThreadPool(2, Thread.ofPlatform().daemon().factory());
     private Preferences options;
@@ -37,12 +40,14 @@ final class Desktop {
     private SavesPage list;
     private final MapLoader loader = new MapLoader();
     private Match match;
+    private ProgressDisplay load;
 
     Desktop(Display window, GameProfile profile) {
         this.window = window;
         this.profile = profile;
         options = profile.settings();
         panel = window.panel();
+        jobs = new DesktopJobs(panel, files, () -> closing);
     }
 
     void start() {
@@ -51,12 +56,13 @@ final class Desktop {
     }
 
     private void menu() {
+        stopLoad();
         closeMatch();
         files.execute(loader::close);
         list = null;
         setup = null;
         creation = null;
-        run("loading", () -> profile.games().list(), this::title, problem ->
+        jobs.run("loading", () -> profile.games().list(), this::title, problem ->
                 error("access", problem, this::close, this::menu));
     }
     private void title(List<SaveEntry> entries) {
@@ -73,20 +79,19 @@ final class Desktop {
     }
 
     private void save(GameState game) {
-        run("saving", () -> profile.games().create(game), this::open,
+        panel.showPage(new ProgressPage("saving", ProgressStatus.unknown("progress.save"), null));
+        jobs.execute(() -> profile.games().create(game), this::open,
                 failure -> error("cannotSave", failure, () -> panel.showPage(setup), () -> save(game)));
     }
     private void saves(List<SaveEntry> entries) {
         list = new SavesPage(entries, this::menu, this::open, this::confirmDelete);
         panel.showPage(list);
     }
-
     private void confirmDelete(SaveEntry entry) {
         panel.showPage(new DeletePage(list, entry, () -> panel.showPage(list), () -> delete(entry)));
     }
-
     private void delete(SaveEntry entry) {
-        run("deleting", () -> {
+        jobs.run("deleting", () -> {
             profile.games().delete(entry);
             return entry;
         }, removed -> reload(), failure -> {
@@ -94,9 +99,8 @@ final class Desktop {
             panel.showPage(new Notice("cannotDelete", message, "back", this::reload, null));
         });
     }
-
     private void reload() {
-        run("loading", () -> profile.games().list(), entries -> {
+        jobs.run("loading", () -> profile.games().list(), entries -> {
             if (entries.isEmpty()) {
                 list = null;
                 title(entries);
@@ -106,21 +110,46 @@ final class Desktop {
             }
         }, failure -> error("access", failure, this::menu, this::reload));
     }
-
     void open(long number) {
-        run("opening", () -> loader.open(profile.games(), number, this::onFailure), queue -> {
-            try {
-                match = new Match(number, queue, panel, this::pause, this::menu,
-                        problem -> error("readError", problem, this::menu, () -> open(number)));
-                match.resume();
-            } catch (RuntimeException problem) {
-                closeMatch();
-                files.execute(loader::close);
-                openFailed(number, problem);
-            }
-        }, failure -> openFailed(number, failure));
+        stopLoad();
+        closeMatch();
+        var work = new ProgressDisplay(panel, "opening", ProgressStatus.unknown("progress.read"), null);
+        load = work;
+        work.show();
+        jobs.execute(() -> loader.open(profile.games(), number, failure -> onFailure(work, failure), work::offer),
+                queue -> opened(work, number, queue), failure -> {
+                    if (load == work) {
+                        stopLoad();
+                        openFailed(number, failure);
+                    }
+                });
     }
-
+    private void opened(ProgressDisplay work, long number, CommandQueue queue) {
+        if (load != work) {
+            return;
+        }
+        work.discard();
+        // Карта строится на EDT, до этого остаётся показан реальный последний этап подготовки.
+        try {
+            match = new Match(number, queue, panel, this::pause, this::menu,
+                    problem -> error("readError", problem, this::menu, () -> open(number)));
+            match.resume();
+        } catch (RuntimeException problem) {
+            stopLoad();
+            closeMatch();
+            files.execute(loader::close);
+            openFailed(number, problem);
+        }
+    }
+    ProgressStatus openingProgress() {
+        return load == null ? null : load.status();
+    }
+    private void stopLoad() {
+        if (load != null) {
+            load.discard();
+            load = null;
+        }
+    }
     private void openFailed(long number, Exception failure) {
         if (list == null) {
             error("readError", failure, this::menu, () -> open(number));
@@ -129,17 +158,16 @@ final class Desktop {
             panel.showPage(list);
         }
     }
-
-    private void onFailure(SaveFailure failure) {
+    private void onFailure(ProgressDisplay work, SaveFailure failure) {
         EventQueue.invokeLater(() -> {
-            if (closing) {
+            if (closing || load != work) {
                 failure.exit();
             } else {
                 blocked = failure;
                 error("cannotSave", failure.cause(), this::close, () -> {
                     blocked = null;
                     if (match == null) {
-                        waitFor("saving");
+                        work.show();
                     } else {
                         panel.showPage(match.page());
                     }
@@ -148,19 +176,16 @@ final class Desktop {
             }
         });
     }
-
     private void pause() {
         panel.showPage(new PausePage(match.page(), match::resume, () -> settings(this::pause),
                 this::menu, this::close));
     }
-
     private void settings(Runnable back) {
         panel.showPage(new OptionsPage(options, profile.root().toString(), Main.version(), window::limit,
                 back, choice -> apply(choice, back)));
     }
-
     private void apply(Preferences choice, Runnable back) {
-        run("savingSettings", () -> {
+        jobs.run("savingSettings", () -> {
             profile.store(choice);
             return choice;
         }, saved -> {
@@ -169,37 +194,11 @@ final class Desktop {
             back.run();
         }, failure -> error("cannotApply", failure, back, () -> apply(choice, back)));
     }
-
     private void error(String title, Exception failure, Runnable leave, Runnable retry) {
         String reason = failure.getMessage() == null ? failure.getClass().getSimpleName() : failure.getMessage();
         String button = blocked == null ? "back" : "quit";
         panel.showPage(new Notice(title, reason, button, leave, retry));
     }
-
-    private void waitFor(String title) {
-        panel.showPage(new Notice(title, "", "", null, null));
-    }
-
-    private <T> void run(String title, Operation<T> task, Consumer<T> done, Consumer<Exception> problem) {
-        waitFor(title);
-        files.execute(() -> {
-            try {
-                T value = task.perform();
-                later(() -> done.accept(value));
-            } catch (IOException | RuntimeException failure) {
-                later(() -> problem.accept(failure));
-            }
-        });
-    }
-
-    private void later(Runnable action) {
-        EventQueue.invokeLater(() -> {
-            if (!closing) {
-                action.run();
-            }
-        });
-    }
-
     void close() {
         if (closing) {
             return;
@@ -211,7 +210,8 @@ final class Desktop {
         if (blocked != null) {
             blocked.exit();
         }
-        waitFor("closing");
+        stopLoad();
+        jobs.waitFor("closing");
         workers.shutdownNow();
         if (match == null) {
             loader.cancelOpening();
@@ -220,14 +220,12 @@ final class Desktop {
             match.suspend(this::release);
         }
     }
-
     private void closeMatch() {
         if (match != null) {
             match.close();
             match = null;
         }
     }
-
     private void release() {
         closeMatch();
         files.execute(() -> {
@@ -243,8 +241,4 @@ final class Desktop {
         files.shutdown();
     }
 
-    @FunctionalInterface
-    private interface Operation<T> {
-        T perform() throws IOException;
-    }
 }
