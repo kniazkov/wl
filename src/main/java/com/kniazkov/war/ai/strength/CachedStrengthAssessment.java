@@ -1,5 +1,6 @@
 package com.kniazkov.war.ai.strength;
 
+import com.kniazkov.war.ai.ferry.AlternativePool;
 import com.kniazkov.war.ai.graph.PositionGraph;
 import com.kniazkov.war.core.turn.Computation;
 import com.kniazkov.war.core.view.AssessmentProgress;
@@ -24,13 +25,13 @@ public final class CachedStrengthAssessment implements StrengthAssessment {
 
     @Override
     public synchronized Optional<RoundStrength> assess(PlayerPosition position, Consumer<AssessmentProgress> progress) {
-        try {
+        try (var pool = AlternativePool.forAssessment(position.inspection().map().size())) {
             var graph = new PositionGraph(position);
-            var army = ArmyStrengthPass.INSTANCE.analyze(cache.capture(graph, progress));
+            var army = ArmyStrengthPass.INSTANCE.analyze(cache.capture(graph, progress, Optional.of(pool)));
             var score = SideStrengthPass.INSTANCE.evaluate(graph, army);
             Computation.checkpoint();
             return Optional.of(score);
-        } catch (RuntimeException failure) {
+        } catch (RuntimeException | Error failure) {
             // Отменённая или неудачная оценка не оставляет частично подготовленный набор сроков.
             cache.clear();
             throw failure;

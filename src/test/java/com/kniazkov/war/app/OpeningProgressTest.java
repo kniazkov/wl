@@ -190,7 +190,7 @@ final class OpeningProgressTest {
         }
     }
 
-    private static GameState assessment() {
+    static GameState assessment() {
         var game = example();
         for (var side : List.of(Side.RED, Side.ORANGE, Side.YELLOW)) {
             game = game.settle(side);

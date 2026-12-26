@@ -40,6 +40,17 @@ public enum AssaultPass implements Pass<AssaultQuery, AssaultPlans> {
         return new AssaultTimes(query).analyze();
     }
 
+    /**
+     * Ускоряет независимые цели в одном неизменяемом осмотре, сохраняя прежний расчёт.
+     * Вызывающий владеет исполнителем до конца оценки; обычный API остаётся последовательным.
+     * @param query независимые цели неизменяемой позиции
+     * @param pool ограниченный исполнитель этой оценки
+     * @return точные сроки по исходным клеткам
+     */
+    public Map<Cell, OptionalInt> times(AssaultTimesQuery query, AlternativePool pool) {
+        return new AssaultTimes(query).analyze(Optional.of(pool));
+    }
+
     static AssaultPlans alternatives(AssaultQuery query, FleetBoard board, Cell origin, Cell target,
                                      Optional<AssaultPlan> direct) {
         boolean ships = board.cells().stream().flatMap(cell -> board.units(cell).stream())

@@ -1,5 +1,6 @@
 package com.kniazkov.war.ai.strength;
 
+import com.kniazkov.war.ai.ferry.AlternativePool;
 import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.map.MapObject;
 import com.kniazkov.war.core.side.Side;
@@ -11,6 +12,7 @@ import com.kniazkov.war.core.turn.Computation;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
@@ -23,9 +25,15 @@ final class ArmyTimings {
     private final Inspection facts;
     private final List<Castle> castles;
     private final Set<Side> sides;
+    private final Optional<AlternativePool> pool;
 
     ArmyTimings(Inspection facts) {
+        this(facts, Optional.empty());
+    }
+
+    ArmyTimings(Inspection facts, Optional<AlternativePool> pool) {
         this.facts = facts;
+        this.pool = pool;
         castles = facts.map().objects(MapObject.Type.CASTLE).stream().map(MapObject::origin)
                 .flatMap(cell -> facts.ownerAt(cell).stream().filter(Side.class::isInstance).map(Side.class::cast)
                         .map(owner -> new Castle(cell, owner))).toList();
@@ -74,7 +82,7 @@ final class ArmyTimings {
                                         IntConsumer progress) {
         var targets = castles.stream().filter(castle -> castle.owner() != view.observer())
                 .map(Castle::cell).collect(Collectors.toUnmodifiableSet());
-        var routes = new ArmyRoutes(view, targets);
+        var routes = new ArmyRoutes(view, targets, pool);
         var result = new ArrayList<FighterTiming>();
         for (var cell : view.ownStackCells()) {
             for (var unit : view.ownStack(cell).orElseThrow().units()) {
