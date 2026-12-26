@@ -2,11 +2,10 @@ package com.kniazkov.war.ai.ferry;
 
 import com.kniazkov.war.ai.pass.Pass;
 import com.kniazkov.war.core.map.Cell;
-import com.kniazkov.war.core.map.MapObject;
 import com.kniazkov.war.core.stack.UnitStack;
 import java.util.Optional;
 
-/** P07: первый собственный ход, в котором заданный состав может оплатить штурм замка. */
+/** P07: первый собственный ход, в котором заданный состав может оплатить удар по замку или вражескому стеку. */
 public enum AssaultPass implements Pass<AssaultQuery, AssaultPlans> {
     /** Независимый расчёт без изменения партии и без предположений об исходе боя. */
     INSTANCE;
@@ -43,8 +42,8 @@ public enum AssaultPass implements Pass<AssaultQuery, AssaultPlans> {
         var map = board.map();
         return map.contains(query.origin()) && map.contains(query.target()) && !query.members().isEmpty()
                 && query.members().size() <= UnitStack.FIELD_LIMIT
-                && map.objectAt(query.target()).filter(object -> object.type() == MapObject.Type.CASTLE).isPresent()
-                && query.view().castle(query.target()).isPresent()
+                && board.hostile(query.target(), board.side())
+                && (query.view().castle(query.target()).isPresent() || query.view().stack(query.target()).isPresent())
                 && board.units(query.origin()).stream().filter(unit -> query.members().contains(unit.id())).count()
                 == query.members().size();
     }

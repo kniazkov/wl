@@ -122,7 +122,7 @@ final class AssaultSea {
         var voyage = start.copy();
         voyage.apply(route);
         var last = voyage.steps.getLast();
-        if (last.action() == Action.ATTACK ? attack
+        if (last.action() == Action.ATTACK ? attack && last.to().equals(target)
                 : voyage.travel(query.members(), last.to(), target, attack)) {
             plans.accept(voyage);
         }
