@@ -9,6 +9,7 @@ import com.kniazkov.war.rules.movement.RouteForecast.Action;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -109,12 +110,37 @@ final class AssaultSea {
 
     private void delivery(AssaultVoyage voyage, UnitId ship, Consumer<AssaultVoyage> plans, boolean attack) {
         var from = voyage.board.location(ship).orElseThrow();
+        if (!attack && voyage.board.map().waterway(target) && !voyage.board.map().hasGround(target)) {
+            sailToWater(voyage, ship, from, plans);
+            return;
+        }
         for (var landing : landings(voyage.board, from)) {
             var request = new FerryQuery(query.view(), ship, query.members(), landing.berth(), landing.bank(),
                     0, query.excluded());
             var routes = FerryPass.INSTANCE.analyze(request, new FleetProjection(voyage.board, ship, voyage.round));
             Stream.of(routes.direct(), routes.chain(), routes.prepared()).flatMap(Optional::stream)
                     .forEach(route -> complete(voyage, route, plans, attack));
+        }
+    }
+
+    private void sailToWater(AssaultVoyage start, UnitId ship, Cell from, Consumer<AssaultVoyage> plans) {
+        var group = new HashSet<>(query.members());
+        group.add(ship);
+        var choices = new ArrayList<Set<UnitId>>();
+        choices.add(Set.copyOf(group));
+        // При выходе последнего корабля берём также пассажиров, которым не на чем остаться.
+        start.board.units(from).stream().filter(unit -> unit.type().canJoinGarrison() && !unit.type().canFly())
+                .forEach(unit -> group.add(unit.id()));
+        if (group.size() <= UnitStack.FIELD_LIMIT && !choices.contains(group)
+                && group.stream().noneMatch(query.excluded()::contains)) {
+            choices.add(Set.copyOf(group));
+        }
+        for (var members : choices) {
+            var voyage = start.copy();
+            if (voyage.travel(members, from, target, false)) {
+                voyage.carriers.add(ship);
+                plans.accept(voyage);
+            }
         }
     }
 

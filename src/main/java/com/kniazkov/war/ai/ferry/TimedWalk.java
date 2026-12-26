@@ -88,7 +88,7 @@ final class TimedWalk {
             return;
         }
         var last = forecast.lastStep().orElseThrow();
-        if (!allowed(to, last.action())) {
+        if (!allowed(node.cell(), to, last.action())) {
             return;
         }
         int round = node.round() + delay + forecast.arrival().orElseThrow().round();
@@ -97,15 +97,19 @@ final class TimedWalk {
         enqueue(new Node(to, round, units, node, step, node.length() + 1, serial++));
     }
 
-    private boolean allowed(Cell to, Action action) {
+    private boolean allowed(Cell from, Cell to, Action action) {
         if (attack && to.equals(target)) {
             return action == Action.ATTACK;
         }
         if (action == Action.BOARD) {
-            return board.units(to).stream().anyMatch(unit ->
-                    !unit.type().canJoinGarrison() && !excluded.contains(unit.id()));
+            return availableShip(to);
         }
-        return action == Action.ENTER || action == Action.LAND;
+        return action == Action.ENTER || action == Action.LAND && availableShip(from);
+    }
+
+    private boolean availableShip(Cell cell) {
+        return board.units(cell).stream().anyMatch(unit -> !unit.type().canJoinGarrison()
+                && !excluded.contains(unit.id()));
     }
 
     private void enqueue(Node next) {
