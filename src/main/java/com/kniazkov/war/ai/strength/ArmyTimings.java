@@ -4,11 +4,13 @@ import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.map.MapObject;
 import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.core.unit.Unit;
+import com.kniazkov.war.core.unit.UnitId;
 import com.kniazkov.war.core.view.Inspection;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Function;
 
 /** Собирает P07 по известным бойцам и замкам; одинаковые запросы одного стека не повторяются. */
 final class ArmyTimings {
@@ -43,18 +45,27 @@ final class ArmyTimings {
 
     private List<FighterTiming> capture(Side side) {
         var perspective = new ArmyPerspective(facts, side);
-        var routes = new ArmyRoutes(perspective);
+        return capture(perspective, perspective::reference);
+    }
+
+    // Уже построенная условная перспектива не требует второго набора вымышленных номеров.
+    ArmyStrengthInput projected(Function<UnitId, FighterRef> references) {
+        return new ArmyStrengthInput(sides, capture(facts, references), ArmyStrengthInput.DEFAULT_HALF_LIFE);
+    }
+
+    private List<FighterTiming> capture(Inspection view, Function<UnitId, FighterRef> references) {
+        var routes = new ArmyRoutes(view);
         var result = new ArrayList<FighterTiming>();
-        for (var cell : perspective.ownStackCells()) {
-            for (var unit : perspective.ownStack(cell).orElseThrow().units()) {
-                result.add(new FighterTiming(side, perspective.reference(unit.id()), cell, unit.strength(),
-                        timings(perspective, cell, unit, routes)));
+        for (var cell : view.ownStackCells()) {
+            for (var unit : view.ownStack(cell).orElseThrow().units()) {
+                result.add(new FighterTiming(view.observer(), references.apply(unit.id()), cell, unit.strength(),
+                        timings(view, cell, unit, routes)));
             }
         }
         return List.copyOf(result);
     }
 
-    private List<TargetTiming> timings(ArmyPerspective view, Cell origin, Unit unit, ArmyRoutes routes) {
+    private List<TargetTiming> timings(Inspection view, Cell origin, Unit unit, ArmyRoutes routes) {
         return castles.stream().filter(castle -> castle.owner() != view.observer())
                 .map(castle -> new TargetTiming(castle.cell(), castle.owner(),
                         routes.time(origin, unit, castle.cell())))
