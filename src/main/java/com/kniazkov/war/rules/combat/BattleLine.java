@@ -3,7 +3,6 @@ package com.kniazkov.war.rules.combat;
 import com.kniazkov.war.core.bonus.Bonus;
 import com.kniazkov.war.core.unit.Unit;
 import com.kniazkov.war.core.unit.UnitType;
-import com.kniazkov.war.rules.stack.StackOrder;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -26,8 +25,7 @@ public final class BattleLine {
      * @return боевой строй
      */
     public static BattleLine own(List<Unit> units, OptionalInt walls) {
-        var order = Duel.INSTANCE.groundOrder().thenComparing(StackOrder.INSTANCE);
-        var line = units.stream().sorted(order).toList();
+        var line = CombatOrder.initial(units, true);
         var powers = new ArrayList<Integer>(line.size());
         for (int i = 0; i < line.size(); i++) {
             powers.add(Duel.INSTANCE.rating(line.subList(i, line.size()), walls));
@@ -53,6 +51,10 @@ public final class BattleLine {
         if (unit.bonuses().contains(Bonus.INVULNERABILITY)) {
             return Bonus.INVULNERABILITY.value();
         }
+        return casualtyValue(unit);
+    }
+
+    static int casualtyValue(Unit unit) {
         return unit.strength() + unit.bonusValue() + (unit.type().canCarryBonuses() ? 2 : 0);
     }
 

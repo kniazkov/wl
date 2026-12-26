@@ -1,9 +1,9 @@
 package com.kniazkov.war.engine.combat;
 
-import com.kniazkov.war.core.bonus.Bonus;
 import com.kniazkov.war.core.unit.Unit;
 import com.kniazkov.war.core.unit.UnitId;
-import com.kniazkov.war.rules.combat.Duel;
+import com.kniazkov.war.rules.combat.CombatOrder;
+import com.kniazkov.war.rules.combat.CombatProtection;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -16,34 +16,20 @@ final class CombatLine {
     private final boolean ground;
 
     CombatLine(List<Unit> units, boolean ground) {
-        active = new ArrayList<>(units);
+        active = new ArrayList<>(CombatOrder.initial(units, ground));
         this.ground = ground;
-        if (ground) {
-            active.sort(Duel.INSTANCE.groundOrder());
-        }
     }
 
     List<Unit> line() {
-        if (!ground && needsCarrier()) {
-            for (int i = active.size() - 1; i >= 0; i--) {
-                if (active.get(i).type().canFly()) {
-                    active.addLast(active.remove(i));
-                    break;
-                }
-            }
-        }
-        return List.copyOf(active);
-    }
-
-    private boolean needsCarrier() {
-        return active.stream().anyMatch(unit -> unit.type().canCarryBonuses())
-                && active.stream().allMatch(unit -> unit.type().canJoinGarrison())
-                && active.stream().noneMatch(unit -> unit.bonuses().contains(Bonus.FLIGHT));
+        var ordered = CombatOrder.current(active, ground);
+        active.clear();
+        active.addAll(ordered);
+        return ordered;
     }
 
     Unit defeated() {
         var unit = active.removeFirst();
-        if (ground && unit.bonuses().contains(Bonus.INVULNERABILITY)) {
+        if (CombatProtection.saves(unit, ground)) {
             saved.add(unit.id());
         }
         return unit;
