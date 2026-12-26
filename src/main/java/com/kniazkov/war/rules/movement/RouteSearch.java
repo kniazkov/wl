@@ -2,6 +2,7 @@ package com.kniazkov.war.rules.movement;
 
 import com.kniazkov.war.core.command.OrderGoal;
 import com.kniazkov.war.core.map.Cell;
+import com.kniazkov.war.core.newgame.MapOptions;
 import com.kniazkov.war.core.turn.Computation;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -69,13 +70,30 @@ public final class RouteSearch {
         }
         var workspace = pool.acquire(board.map());
         try {
-            // Скопированный список маршрута не зависит от временных меток и переживает возврат набора.
+            if (workspace != null && board.map().size() == MapOptions.Size.LARGE.length()) {
+                return findArena(pace, workspace);
+            }
             return new UniformRouteSearch(cells, kind, previous, pace, workspace).find();
         } finally {
             if (workspace != null) {
                 pool.release(workspace);
             }
         }
+    }
+
+    private Optional<List<Cell>> findArena(TravelParty.UniformPace pace, UniformWorkspace workspace) {
+        // Маршрут материализован в неизменяемый список и переживает возврат набора.
+        var result = new UniformArenaSearch(cells, kind, previous, pace, workspace).find();
+        return switch (result.status()) {
+            case COMPLETE -> Optional.of(result.route());
+            case UNPROVEN -> Optional.empty();
+            case OVERFLOW -> {
+                // Не продолжаем частичный поиск: старая версия стартует с чистых массивов.
+                workspace.reset();
+                Computation.checkpoint();
+                yield new UniformRouteSearch(cells, kind, previous, pace, workspace).find();
+            }
+        };
     }
 
     List<Cell> findGeneral() {

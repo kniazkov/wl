@@ -171,6 +171,11 @@ final class UniformRouteTest {
             var legacy = new LegacyUniformRouteSearch(new RouteCells(group, target, approach), kind,
                     Set.copyOf(previous), pace.orElseThrow());
             assertEquals(Optional.of(expected), legacy.find());
+            var workspace = new UniformWorkspace(group.board().map().size() * group.board().map().size());
+            var arena = new UniformArenaSearch(new RouteCells(group, target, approach), kind,
+                    Set.copyOf(previous), pace.orElseThrow(), workspace).find();
+            assertEquals(UniformArenaSearch.Status.COMPLETE, arena.status());
+            assertEquals(expected, arena.route());
         }
         return actual;
     }

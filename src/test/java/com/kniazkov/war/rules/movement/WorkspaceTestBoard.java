@@ -70,6 +70,10 @@ final class WorkspaceTestBoard implements RouteBoard {
         return blocked.contains(cell);
     }
 
+    int queries() {
+        return queries.get();
+    }
+
     @Override
     public List<Unit> units(Cell cell) {
         return List.of();

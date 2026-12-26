@@ -77,8 +77,7 @@ final class UniformRouteSearch {
     static int compareOrder(Node left, Node right) {
         // Очередь использует только стоимость и номер вставки. Прямое сравнение
         // сохраняет прежнее равенство и не переполняется на границах int/long.
-        int order = Integer.compare(left.cost(), right.cost());
-        return order == 0 ? Long.compare(left.serial(), right.serial()) : order;
+        return UniformLabelOrder.queue(left.cost(), left.serial(), right.cost(), right.serial());
     }
 
     private static Node better(Node path, Node winner) {
@@ -167,11 +166,7 @@ final class UniformRouteSearch {
 
     record Node(int cell, Node parent, int cost, int benefit, int overlap, long serial) {
         int comparePreference(int otherCost, int otherBenefit, int otherOverlap) {
-            int order = Integer.compare(cost, otherCost);
-            if (order == 0) {
-                order = Integer.compare(otherOverlap, overlap);
-            }
-            return order == 0 ? Integer.compare(otherBenefit, benefit) : order;
+            return UniformLabelOrder.preference(cost, benefit, overlap, otherCost, otherBenefit, otherOverlap);
         }
     }
 }
