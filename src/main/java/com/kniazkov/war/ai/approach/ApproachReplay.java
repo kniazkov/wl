@@ -3,7 +3,6 @@ package com.kniazkov.war.ai.approach;
 import com.kniazkov.war.ai.ferry.AssaultPlan;
 import com.kniazkov.war.ai.ferry.AssaultStep;
 import com.kniazkov.war.ai.projection.PresumedPosition;
-import com.kniazkov.war.ai.projection.ProjectionDelta;
 import com.kniazkov.war.ai.strength.FighterRef;
 import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.unit.UnitId;
@@ -98,7 +97,7 @@ final class ApproachReplay {
                 .filter(unit -> step.members().contains(unit.id()))
                 .map(unit -> new PlacedFighter(unit.withRemainingMovement(step.after().get(unit.id())), step.to()))
                 .toList();
-        position = position.advance(ProjectionDelta.movement(placements));
+        position = position.arrive(placements, route.orElseThrow().path());
         record(step, route.orElseThrow());
         return true;
     }

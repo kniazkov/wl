@@ -137,8 +137,13 @@ record PresumedInspection(PresumedPosition position) implements Inspection {
 
     @Override
     public Optional<LibraryView> library() {
-        // Неизвестно, посещал ли соперник библиотеку: модель маршрута не предполагает доступ.
+        // Даже после условного посещения содержимое не появляется из закрытого мира.
         return Optional.empty();
+    }
+
+    @Override
+    public boolean libraryAccess() {
+        return position.knownLibrary().orElse(false);
     }
 
     @Override

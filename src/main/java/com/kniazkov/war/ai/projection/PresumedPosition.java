@@ -12,6 +12,7 @@ import com.kniazkov.war.core.view.OrderView;
 import com.kniazkov.war.rules.combat.BattleOutcome;
 import com.kniazkov.war.rules.combat.BattleScenario;
 import com.kniazkov.war.rules.combat.BattleTarget;
+import com.kniazkov.war.rules.combat.PlacedFighter;
 import com.kniazkov.war.rules.movement.RouteBoard;
 import java.util.HashMap;
 import java.util.List;
@@ -99,9 +100,9 @@ public record PresumedPosition(Side observer, Side actor, int round, WorldMap ma
         return Optional.empty();
     }
 
-    /** {@return неизвестный доступ отвечающего к справочнику} */
+    /** {@return доступ после условного посещения или неизвестная исходная история} */
     public Optional<Boolean> knownLibrary() {
-        return Optional.empty();
+        return sites.readers().contains(actor) ? Optional.of(true) : Optional.empty();
     }
 
     /**
@@ -152,6 +153,21 @@ public record PresumedPosition(Side observer, Side actor, int round, WorldMap ma
     }
 
     /**
+     * Записывает уже проверенное небоевое прибытие со всеми клетками пути и автоматическими эффектами.
+     * @param placements участники после оплаты движения, в месте назначения
+     * @param path посещённые клетки без исходной
+     * @return новая позиция с условными посещениями
+     */
+    public PresumedPosition arrive(List<PlacedFighter> placements, List<Cell> path) {
+        return PresumedArrival.apply(this, placements, path);
+    }
+
+    PresumedPosition withReaders(Set<Side> readers) {
+        return sites.readers().containsAll(readers) ? this
+                : new PresumedPosition(observer, actor, round, map, castles, roster, sites.withReaders(readers));
+    }
+
+    /**
      * Переносит конкретную ветвь общего боевого расчёта P10 в следующую условную позицию.
      * @param scenario уже выбранный законный удар этой модели
      * @param outcome исход общих правил
@@ -162,6 +178,6 @@ public record PresumedPosition(Side observer, Side actor, int round, WorldMap ma
         if (!next.ownerAt(scenario.target().cell()).equals(outcome.owner())) {
             throw new IllegalArgumentException("Расстановка не соответствует владельцу цели");
         }
-        return next;
+        return PresumedArrival.afterBattle(this, next, outcome.survivors());
     }
 }

@@ -170,19 +170,14 @@ public record WorldSnapshot(GameRules rules, UnitId nextUnitId, RuinsState ruins
         return new WorldSnapshot(rules, nextUnitId, ruins, updated, placed, tasks, libraryAccess, bags, economies);
     }
 
-    WorldSnapshot afterLibraryVisit(Cell cell) {
-        Optional<Side> reader = newReaderAt(cell);
-        if (reader.isEmpty()) {
+    WorldSnapshot grantLibrary(Side reader) {
+        if (libraryAccess.contains(reader)) {
             return this;
         }
         var readers = EnumSet.noneOf(Side.class);
         readers.addAll(libraryAccess);
-        readers.add(reader.orElseThrow());
+        readers.add(reader);
         return new WorldSnapshot(rules, nextUnitId, ruins, units, deployment, orders, readers, bags, economies);
-    }
-
-    private Optional<Side> newReaderAt(Cell cell) {
-        return knightSideAt(cell).filter(side -> !libraryAccess.contains(side));
     }
 
     Optional<Side> knightSideAt(Cell cell) {
@@ -215,7 +210,7 @@ public record WorldSnapshot(GameRules rules, UnitId nextUnitId, RuinsState ruins
             throw new IllegalArgumentException("Справочник открыт на карте без библиотек");
         }
         for (MapObject library : libraries) {
-            if (newReaderAt(library.origin()).isPresent()) {
+            if (knightSideAt(library.origin()).filter(side -> !libraryAccess.contains(side)).isPresent()) {
                 throw new IllegalArgumentException("Рыцарь в библиотеке без доступа к справочнику " + library.origin());
             }
         }

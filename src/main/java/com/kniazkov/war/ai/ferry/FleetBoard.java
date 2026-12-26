@@ -54,7 +54,7 @@ final class FleetBoard implements RouteBoard {
 
     @Override
     public boolean library(Side side) {
-        return side == view.observer() && view.library().isPresent();
+        return side == view.observer() && view.libraryAccess();
     }
 
     @Override
