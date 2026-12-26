@@ -99,10 +99,12 @@ public final class Economy {
      * @throws IllegalArgumentException если сторона отсутствует
      */
     public WorldState review(Side side) {
-        if (of(side).productionBlocked() && current(side).balance() > 0) {
-            return update(side, new SideEconomy(0, false));
+        var previous = of(side);
+        if (!previous.productionBlocked()) {
+            return state;
         }
-        return state;
+        var reviewed = previous.review(current(side));
+        return previous.equals(reviewed) ? state : update(side, reviewed);
     }
 
     /**
@@ -122,8 +124,9 @@ public final class Economy {
         if (budget.shortfall(gold)) {
             return new Desertion(state, side, random).resolve(-budget.balance() - gold);
         }
-        long net = budget.balance();
-        WorldState paid = net >= 0 ? credit(side, net) : spend(side, -net);
+        var previous = of(side);
+        var account = previous.paid(budget);
+        WorldState paid = account.equals(previous) ? state : update(side, account);
         return new PayrollResult(paid, List.of());
     }
 

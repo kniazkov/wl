@@ -7,6 +7,7 @@ import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.core.unit.Unit;
 import com.kniazkov.war.core.unit.UnitType;
 import com.kniazkov.war.rules.movement.StackSupport;
+import com.kniazkov.war.rules.economy.DesertionOrder;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -39,25 +40,18 @@ final class Desertion {
         state.economy().army(side).forEach(unit ->
                 candidates.computeIfAbsent(unit.type(), key -> new ArrayList<>()).add(unit));
         long missing = shortage;
-        for (UnitType type : priority()) {
+        for (UnitType type : DesertionOrder.priority(state.rules().units())) {
             List<Unit> group = candidates.getOrDefault(type, List.of());
             while (missing > 0 && !group.isEmpty()) {
                 missing -= desert(draw(group));
             }
             if (missing <= 0) {
-                WorldState paid = state.economy().update(side, new SideEconomy(0, true));
-                return new PayrollResult(paid.economy().review(side), losses);
+                WorldState paid = state.economy().update(side,
+                        SideEconomy.afterDesertion(state.economy().current(side)));
+                return new PayrollResult(paid, losses);
             }
         }
         throw new IllegalStateException("Дефицит превышает содержание всей армии");
-    }
-
-    private List<UnitType> priority() {
-        var types = state.rules().units();
-        var result = new ArrayList<>(types.all());
-        result.remove(types.knight());
-        result.addLast(types.knight());
-        return result;
     }
 
     private Unit draw(List<Unit> group) {
