@@ -3,6 +3,7 @@ package com.kniazkov.war.session.queue;
 import com.kniazkov.war.core.command.request.CommandSink;
 import com.kniazkov.war.core.event.CommandResult;
 import com.kniazkov.war.core.side.Side;
+import com.kniazkov.war.core.view.AssessmentProgress;
 import com.kniazkov.war.core.view.StrengthAssessment;
 import com.kniazkov.war.core.view.subscription.PositionSource;
 import com.kniazkov.war.engine.turn.GameState;
@@ -95,8 +96,19 @@ public final class CommandQueue implements AutoCloseable {
      * @return итог после подтверждения записи
      */
     public CompletionStage<CommandResult> advance(SessionPosition expected) {
+        return advance(expected, AssessmentProgress.IGNORE);
+    }
+
+    /**
+     * Подключает получателя открытого прогресса только на время одного служебного перехода.
+     * @param expected ожидаемая позиция
+     * @param progress синхронный получатель счётчиков, не блокирующий поток сеанса
+     * @return итог перехода после записи
+     */
+    public CompletionStage<CommandResult> advance(SessionPosition expected, Consumer<AssessmentProgress> progress) {
         Objects.requireNonNull(expected, "expected");
-        return submit(() -> session.advance(expected));
+        Objects.requireNonNull(progress, "progress");
+        return submit(() -> session.advance(expected, progress));
     }
 
     /** {@return подтверждённые позиции для человека, играющего или наблюдающего с начала} */

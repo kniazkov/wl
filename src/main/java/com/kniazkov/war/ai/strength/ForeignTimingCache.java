@@ -7,6 +7,9 @@ import com.kniazkov.war.core.turn.Computation;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.UUID;
+import com.kniazkov.war.core.view.AssessmentProgress;
+import java.util.function.Consumer;
+import java.util.function.IntConsumer;
 
 /** Хранит не более одного открытого состояния и восьми неизменяемых чужих моделей. */
 final class ForeignTimingCache {
@@ -18,10 +21,15 @@ final class ForeignTimingCache {
     private long misses;
 
     ArmyStrengthInput capture(PositionGraph graph) {
+        return capture(graph, AssessmentProgress.IGNORE);
+    }
+
+    ArmyStrengthInput capture(PositionGraph graph, Consumer<AssessmentProgress> progress) {
         prepare(graph);
         var timing = new ArmyTimings(graph.facts());
-        return timing.capture(ArmyStrengthInput.DEFAULT_HALF_LIFE, side ->
-                side == graph.facts().observer() ? timing.capture(side) : foreign(side, timing));
+        return timing.capture(ArmyStrengthInput.DEFAULT_HALF_LIFE, (side, rows) ->
+                side == graph.facts().observer() ? timing.capture(side, rows) : foreign(side, timing, rows),
+                progress);
     }
 
     private void prepare(PositionGraph graph) {
@@ -36,14 +44,15 @@ final class ForeignTimingCache {
         }
     }
 
-    private List<FighterTiming> foreign(Side side, ArmyTimings timing) {
+    private List<FighterTiming> foreign(Side side, ArmyTimings timing, IntConsumer progress) {
         var saved = foreign.get(side);
         if (saved != null) {
             hits++;
+            progress.accept(saved.size());
             return saved;
         }
         misses++;
-        var calculated = timing.capture(side);
+        var calculated = timing.capture(side, progress);
         Computation.checkpoint();
         // Чужая модель не должна содержать даже одного постоянного номера.
         if (calculated.stream().anyMatch(fighter -> !(fighter.fighter() instanceof FighterRef.Visible))) {
