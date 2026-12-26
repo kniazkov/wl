@@ -22,6 +22,7 @@ public final class RouteSearch {
     private final Set<Cell> previous;
     private final OrderGoal.Kind kind;
     private final boolean approach;
+    private final RouteCells cells;
     private final Map<Cell, List<Path>> best = new HashMap<>();
     private final PriorityQueue<Path> queue;
     private long serial;
@@ -41,12 +42,24 @@ public final class RouteSearch {
         this.previous = new HashSet<>(previous);
         party = new TravelParty(board.catalog(), group.units());
         approach = kind == OrderGoal.Kind.APPROACH || board.hostile(target, group.side()) || board.guarded(target);
+        cells = new RouteCells(group, target, approach);
         queue = new PriorityQueue<>(Comparator.comparingInt(this::metric)
                 .thenComparingInt(Path::cost).thenComparingLong(Path::serial));
     }
 
     /** {@return последовательность мест вплоть до цели или пустой список при отсутствии пути} */
     public List<Cell> find() {
+        var pace = party.uniformPace();
+        if (pace.isPresent()) {
+            var result = new UniformRouteSearch(cells, kind, previous, pace.orElseThrow()).find();
+            if (result.isPresent()) {
+                return result.orElseThrow();
+            }
+        }
+        return findGeneral();
+    }
+
+    List<Cell> findGeneral() {
         if (group.origin().equals(target)) {
             return List.of();
         }
@@ -82,34 +95,13 @@ public final class RouteSearch {
                     enqueue(new Path(next, path, path.points(), path.round(), path.cost(),
                             path.benefit(), path.overlap(), serial++));
                 }
-            } else if (passable(next) && !path.repeats(next)) {
+            } else if (cells.passable(next) && !path.repeats(next)) {
                 party.step(board.map(), next, path.points(), board.units(path.cell())).ifPresent(step ->
                         enqueue(new Path(next, path, step.remaining(), path.round() + (step.nextRound() ? 1 : 0),
-                                path.cost() + step.cost(), path.benefit() | benefit(next),
+                                path.cost() + step.cost(), path.benefit() | cells.benefit(next),
                                 path.overlap() + (previous.contains(next) ? 1 : 0), serial++)));
             }
         }
-    }
-
-    private boolean passable(Cell next) {
-        if (next.equals(target)) {
-            return !approach;
-        }
-        return !board.hostile(next, group.side()) && !board.guarded(next)
-                && board.fits(next, group.units().size()) && board.supports(next, group.units());
-    }
-
-    private int benefit(Cell cell) {
-        var object = board.map().objectAt(cell);
-        if (object.isEmpty()) {
-            return 0;
-        }
-        return switch (object.orElseThrow().type()) {
-            case TEMPLE -> group.units().stream().anyMatch(unit ->
-                    unit.strength() < 9 && !unit.temples().contains(cell)) ? 2 : 0;
-            case LIBRARY -> group.knight() && !board.library(group.side()) ? 1 : 0;
-            default -> 0;
-        };
     }
 
     private int metric(Path path) {

@@ -54,6 +54,36 @@ public final class TravelParty {
         return uniform;
     }
 
+    // Для равномерного состава стоимость шага не зависит от остатка, пока
+    // каждый самостоятельно движущийся воин гарантированно способен оплатить его после отдыха.
+    Optional<UniformPace> uniformPace() {
+        if (!uniform) {
+            return Optional.empty();
+        }
+        var profile = members.getFirst().profile();
+        if (members.stream().anyMatch(member -> member.profile() != profile)) {
+            return Optional.empty();
+        }
+        int movers = (int) members.stream().filter(member -> !member.passenger()).count();
+        int full = members.stream().filter(member -> !member.passenger()).mapToInt(Traveller::maximum)
+                .min().orElse(0);
+        return Optional.of(new UniformPace(profile, movers, full));
+    }
+
+    record UniformPace(MovementProfile profile, int movers, int full) {
+        static final int BLOCKED = -1;
+        static final int UNPROVEN = -2;
+
+        int cost(WorldMap map, Cell target) {
+            var price = profile.entryCost(map, target);
+            if (price.isEmpty()) {
+                return BLOCKED;
+            }
+            int value = price.getAsInt();
+            return value <= full ? value * movers : UNPROVEN;
+        }
+    }
+
     /** {@return очки участников перед первым шагом} */
     public List<Integer> initial() {
         return members.stream().map(member -> member.unit().remainingMovement()).toList();
