@@ -97,6 +97,6 @@ final class Companies {
     private boolean mayLeave(Company company) {
         var site = company.origin();
         var rest = position.troops(site).stream().filter(unit -> !company.ids().contains(unit.id())).toList();
-        return StackSupport.INSTANCE.unsupported(position.view.map(), UnitCatalog.V1, site, rest).isEmpty();
+        return StackSupport.INSTANCE.supported(position.view.map(), UnitCatalog.V1, site, rest);
     }
 }

@@ -54,7 +54,7 @@ public record RouteGroup(RouteBoard board, Side side, Cell origin, List<Unit> un
     }
 
     private boolean supported(List<Unit> group) {
-        return StackSupport.INSTANCE.unsupported(board.map(), board.catalog(), origin, group).isEmpty();
+        return StackSupport.INSTANCE.supported(board.map(), board.catalog(), origin, group);
     }
 
     /**
@@ -69,6 +69,6 @@ public record RouteGroup(RouteBoard board, Side side, Cell origin, List<Unit> un
         if (sailing()) {
             return board.map().waterway(target) || board.map().hasGround(target);
         }
-        return StackSupport.INSTANCE.unsupported(board.map(), board.catalog(), target, units).isEmpty();
+        return StackSupport.INSTANCE.supported(board.map(), board.catalog(), target, units);
     }
 }

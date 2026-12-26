@@ -3,7 +3,6 @@ package com.kniazkov.war.rules.movement;
 import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.unit.Unit;
 import com.kniazkov.war.core.side.Side;
-import java.util.List;
 
 /** Доказуемо простой участок самостоятельного движения без объектов и других участников. */
 public final class OrdinaryCell {
@@ -25,8 +24,7 @@ public final class OrdinaryCell {
         if (!(unit.owner() instanceof Side side) || !unit.type().canJoinGarrison() || !empty(board, side, cell)) {
             return -1;
         }
-        if (!map.hasGround(cell) && !StackSupport.INSTANCE.unsupported(map, board.catalog(), cell,
-                List.of(unit)).isEmpty()) {
+        if (!map.hasGround(cell) && !StackSupport.INSTANCE.supported(map, board.catalog(), cell, unit)) {
             return -1;
         }
         return profile.entryCost(map, cell).orElse(-1);
