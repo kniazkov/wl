@@ -30,6 +30,7 @@ final class FleetBoard implements RouteBoard {
     private final Inspection view;
     private final RouteMemo memo;
     private final UniformWorkspacePool workspaces;
+    private final FleetObstacles obstacles;
     private final Map<Cell, List<Unit>> own = new HashMap<>();
 
     FleetBoard(Inspection view) {
@@ -47,6 +48,8 @@ final class FleetBoard implements RouteBoard {
         // Сохраняем там обычное выделение массивов и независимый кеш маршрутов.
         workspaces = capacity > 0 && view.map().size() == MapOptions.Size.LARGE.length()
                 ? new UniformWorkspacePool(view.map(), capacity) : null;
+        obstacles = workspaces == null ? null : view.map().indexedGeometry()
+                .map(geometry -> new FleetObstacles(view, geometry)).orElse(null);
         for (var cell : view.ownStackCells()) {
             own.put(cell, view.ownStack(cell).orElseThrow().units());
         }
@@ -56,6 +59,8 @@ final class FleetBoard implements RouteBoard {
         view = source.view;
         memo = source.memo;
         workspaces = source.workspaces;
+        // Копии меняют только own; публичный осмотр и его индекс остаются неизменными.
+        obstacles = source.obstacles;
         own.putAll(source.own);
     }
 
@@ -96,17 +101,23 @@ final class FleetBoard implements RouteBoard {
 
     @Override
     public boolean guarded(Cell cell) {
-        return view.ruins(cell).filter(ruins -> ruins != RuinsInspectionView.TAKEN).isPresent();
+        return obstacles == null ? view.ruins(cell).filter(ruins -> ruins != RuinsInspectionView.TAKEN).isPresent()
+                : obstacles.guarded(view, cell);
     }
 
     @Override
     public boolean hostile(Cell cell, Side side) {
-        return view.ownerAt(cell).filter(owner -> owner != side).isPresent();
+        return obstacles == null ? view.ownerAt(cell).filter(owner -> owner != side).isPresent()
+                : obstacles.hostile(view, cell, side);
     }
 
     @Override
     public List<Unit> units(Cell cell) {
         return own.getOrDefault(site(cell), List.of());
+    }
+
+    Optional<FleetObstacles> obstacleIndex() {
+        return Optional.ofNullable(obstacles);
     }
 
     List<Cell> cells() {
@@ -144,6 +155,9 @@ final class FleetBoard implements RouteBoard {
         }
         if (workspaces != null) {
             workspaces.close();
+        }
+        if (obstacles != null) {
+            obstacles.discard();
         }
     }
 
