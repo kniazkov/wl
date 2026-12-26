@@ -51,7 +51,7 @@ public final class SessionPosition {
             var decision = DecisionVisibility.INSTANCE.forPlayer(game, side);
             players.put(side, new PlayerPosition(key, inspection, TurnView.of(turn, key),
                     decision, game.snapshot().fronts().of(side), game.snapshot().marches().of(side),
-                    game.snapshot().habits().of(side)));
+                    game.snapshot().habits().of(side), game.snapshot().strengths().of(side)));
         }
         screen = game.snapshot().human().map(this::forPlayer).orElseGet(this::spectator);
     }
@@ -64,7 +64,7 @@ public final class SessionPosition {
         var decision = turn.side().filter(winner -> turn.phase() == TurnPhase.OBSERVATION_END)
                 .<PendingDecision>map(MessageView.Victory::new);
         return new PlayerPosition(key, forPlayer(side).inspection(), TurnView.of(turn, key),
-                decision, Map.of(), Map.of(), Map.of());
+                decision, Map.of(), Map.of(), Map.of(), Map.of());
     }
 
     /** {@return позиция для игрового окна, без запросов к ИИ и прав на его приказы} */

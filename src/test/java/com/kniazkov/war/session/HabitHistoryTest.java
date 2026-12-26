@@ -118,7 +118,7 @@ final class HabitHistoryTest {
         var changed = game.world().withRemainingMovement(actor.id(), 1);
         var state = GameState.restore(map, new GameSnapshot(changed.snapshot(), old.turn(), old.human(),
                 old.messages(), old.random(), old.recruitment(), old.pendingPickups(), old.pendingCastle(),
-                old.fronts(), old.marches(), old.habits()));
+                old.fronts(), old.marches(), old.habits(), old.strengths()));
         var moved = Orders.apply(state, Orders.to(road, actor.id()));
         assertEquals(road, moved.world().troops().location(actor.id()).orElseThrow());
         assertEquals(0.0, weights(moved, Side.BLUE).weight(Side.RED, HabitAction.RETREAT, HabitContext.CASTLE));

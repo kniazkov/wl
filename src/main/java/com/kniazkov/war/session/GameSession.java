@@ -4,6 +4,9 @@ import com.kniazkov.war.core.command.request.CommandRequest;
 import com.kniazkov.war.core.event.CommandResult;
 import com.kniazkov.war.core.event.RejectionReason;
 import com.kniazkov.war.core.side.Side;
+import com.kniazkov.war.core.turn.TurnPhase;
+import com.kniazkov.war.core.view.strength.RoundStrength;
+import com.kniazkov.war.core.view.StrengthAssessment;
 import com.kniazkov.war.engine.turn.CommandExecution;
 import com.kniazkov.war.engine.turn.GameSnapshot;
 import com.kniazkov.war.engine.turn.GameState;
@@ -20,12 +23,23 @@ import java.util.Optional;
 public final class GameSession {
     private volatile SessionPosition current;
     private SessionPosition pending;
+    private final StrengthAssessment assessment;
 
     /**
      * Открывает сеанс для новой или загруженной партии.
      * @param game начальная позиция
      */
     public GameSession(GameState game) {
+        this(game, StrengthAssessment.NONE);
+    }
+
+    /**
+     * Открывает сеанс с подключённым расчётом оценок начала раунда.
+     * @param game начальная позиция
+     * @param assessment анализатор только открытых сведений
+     */
+    public GameSession(GameState game, StrengthAssessment assessment) {
+        this.assessment = Objects.requireNonNull(assessment, "assessment");
         current = new SessionPosition(game);
     }
 
@@ -58,7 +72,17 @@ public final class GameSession {
         if (current != Objects.requireNonNull(expected, "expected")) {
             return Optional.of(new CommandResult.Rejected(RejectionReason.STALE_POSITION));
         }
-        return stage(RoundProgress.INSTANCE.advance(current.game()));
+        var game = current.game();
+        if (game.turn().phase() == TurnPhase.ASSESSMENT) {
+            var side = game.turn().side().orElseThrow();
+            var position = current.forPlayer(side);
+            // Повторный расчёт уже записанного раунда не заменяет начальные оценки.
+            var score = position.strengthHistory().containsKey(position.round())
+                    ? Optional.<RoundStrength>empty()
+                    : assessment.assess(position);
+            return stage(RoundProgress.INSTANCE.advance(game, score));
+        }
+        return stage(RoundProgress.INSTANCE.advance(game));
     }
 
     /**

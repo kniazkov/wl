@@ -2,6 +2,7 @@ package com.kniazkov.war.session.archive;
 
 import com.kniazkov.war.core.turn.TurnPhase;
 import com.kniazkov.war.core.view.SaveEntry;
+import com.kniazkov.war.core.view.StrengthAssessment;
 import com.kniazkov.war.engine.turn.GameSnapshot;
 import com.kniazkov.war.engine.turn.GameState;
 import com.kniazkov.war.session.queue.CommandQueue;
@@ -25,6 +26,7 @@ public final class SavedGames {
     private final GameFiles files;
     private final String version;
     private final Clock clock;
+    private final StrengthAssessment assessment;
     private final Map<Long, Object> owners = new HashMap<>();
 
     /**
@@ -34,6 +36,18 @@ public final class SavedGames {
      * @param clock часы для отметок времени сохранения
      */
     public SavedGames(GameFiles files, String version, Clock clock) {
+        this(files, version, clock, StrengthAssessment.NONE);
+    }
+
+    /**
+     * Подключает оценщик начала раунда для открываемых сеансов.
+     * @param files файлы профиля
+     * @param version версия приложения
+     * @param clock часы сохранений
+     * @param assessment внешний анализатор
+     */
+    public SavedGames(GameFiles files, String version, Clock clock, StrengthAssessment assessment) {
+        this.assessment = Objects.requireNonNull(assessment, "assessment");
         this.files = Objects.requireNonNull(files, "files");
         this.version = Objects.requireNonNull(version, "version");
         this.clock = Objects.requireNonNull(clock, "clock");
@@ -79,7 +93,7 @@ public final class SavedGames {
             var codec = PositionCodec.load(number, map, rules, header);
             var game = codec.restore(in, header, format);
             var writer = new Writer(codec, header.sequence());
-            var queue = new CommandQueue(game, writer, failure);
+            var queue = new CommandQueue(game, writer, failure, assessment);
             owners.put(number, writer.token);
             return queue;
         });

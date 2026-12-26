@@ -61,6 +61,7 @@ record RoundCodec(MapData data) {
         });
         writeHistory(out, game);
         HabitCodec.write(out, game.habits());
+        StrengthCodec.write(out, game.strengths());
     }
 
     private static void writeHistory(SaveOutput out, GameSnapshot game) throws IOException {
@@ -101,7 +102,7 @@ record RoundCodec(MapData data) {
                 in.map(SaveInput.UNITS, in::readLong, () -> readStage(in))));
         var habits = HabitCodec.read(in, format);
         return new GameSnapshot(world, turn, human, messages, random, recruitment, pickups, castle, fronts, marches,
-                habits);
+                habits, StrengthCodec.read(in, format));
     }
 
     private static void writeStage(SaveOutput out, MarchStage stage) throws IOException {

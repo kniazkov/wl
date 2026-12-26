@@ -22,7 +22,7 @@ public final class GameState {
     private final WorldState world;
     private final GameSnapshot snapshot;
 
-    private GameState(WorldState world, GameSnapshot snapshot) {
+    GameState(WorldState world, GameSnapshot snapshot) {
         this.world = world;
         this.snapshot = snapshot;
     }
