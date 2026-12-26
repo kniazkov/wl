@@ -24,6 +24,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -121,6 +122,8 @@ final class KnightDirectReadyTest {
         var geometry = memo.canonicalGeometry().orElseThrow();
         assertSame(geometry, raw.canonicalGeometry().orElseThrow());
         assertSame(geometry, memo.copy().canonicalGeometry().orElseThrow());
+        assertTrue(memo.uniformWorkspaces().isEmpty());
+        assertTrue(raw.uniformWorkspaces().isEmpty());
         for (var target : List.of(NEAR, FAR, ENEMY, RUIN)) {
             var route = memo.route(members, target);
             assertEquals(raw.route(members, target), route);
@@ -130,6 +133,27 @@ final class KnightDirectReadyTest {
         compareMoved(memo.copy(), raw.copy(), knight.id(), flyer.id());
         memo.discardMemo();
         assertNotSame(memo.route(members, FAR), memo.route(members, FAR));
+    }
+
+    @Test
+    void workspaceReuseIsLimitedToLargeMapAndIsSharedOnlyWithinProjection() {
+        for (int size : List.of(64, 128, 256)) {
+            var unit = world(false, size).troops().add(TYPES.knight(), Side.RED, START);
+            var view = new PositionInspection(unit.state(), Side.RED);
+            var raw = new FleetBoard(view);
+            var reused = new FleetBoard(view, 2);
+            assertTrue(raw.uniformWorkspaces().isEmpty());
+            if (size == 256) {
+                assertSame(reused.uniformWorkspaces().orElseThrow(), reused.copy().uniformWorkspaces().orElseThrow());
+                assertNotEquals(reused.uniformWorkspaces(), new FleetBoard(view, 2).uniformWorkspaces());
+            } else {
+                assertTrue(reused.uniformWorkspaces().isEmpty());
+            }
+            var members = Set.of(unit.id());
+            assertEquals(raw.route(members, FAR), reused.route(members, FAR));
+            reused.discardMemo();
+            assertEquals(raw.route(members, NEAR), reused.route(members, NEAR));
+        }
     }
 
     private static void compareMoved(FleetBoard memo, FleetBoard raw, UnitId knight, UnitId flyer) {
@@ -166,7 +190,11 @@ final class KnightDirectReadyTest {
     }
 
     private static WorldState world(boolean water) {
-        var map = new WorldMapBuilder(64);
+        return world(water, 64);
+    }
+
+    private static WorldState world(boolean water, int size) {
+        var map = new WorldMapBuilder(size);
         if (water) {
             for (int x = 7; x < SHORE.x(); x++) {
                 map.terrain(new Cell(x, START.y()), Terrain.WATER);

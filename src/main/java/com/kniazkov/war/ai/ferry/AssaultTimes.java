@@ -15,12 +15,12 @@ final class AssaultTimes {
     private final FleetBoard board;
 
     AssaultTimes(AssaultTimesQuery query) {
-        this(query, false);
+        this(query, 0);
     }
 
-    AssaultTimes(AssaultTimesQuery query, boolean reuse) {
+    AssaultTimes(AssaultTimesQuery query, int capacity) {
         this.query = query;
-        board = new FleetBoard(query.view(), reuse);
+        board = new FleetBoard(query.view(), capacity);
     }
 
     Map<Cell, OptionalInt> analyze() {

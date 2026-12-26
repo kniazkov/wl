@@ -48,7 +48,7 @@ public enum AssaultPass implements Pass<AssaultQuery, AssaultPlans> {
      * @return точные сроки по исходным клеткам
      */
     public Map<Cell, OptionalInt> times(AssaultTimesQuery query, AlternativePool pool) {
-        return new AssaultTimes(query, true).analyze(Optional.of(pool));
+        return new AssaultTimes(query, pool.workers()).analyze(Optional.of(pool));
     }
 
     static AssaultPlans alternatives(AssaultQuery query, FleetBoard board, Cell origin, Cell target,

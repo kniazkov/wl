@@ -26,6 +26,11 @@ final class UniformRouteGrid {
     private final byte[] overlaps;
 
     UniformRouteGrid(RouteCells rules, TravelParty.UniformPace pace, Set<Cell> previous) {
+        this(rules, pace, previous, null);
+    }
+
+    UniformRouteGrid(RouteCells rules, TravelParty.UniformPace pace, Set<Cell> previous,
+                     UniformWorkspace workspace) {
         this.rules = rules;
         board = rules.group().board();
         this.pace = pace;
@@ -35,9 +40,9 @@ final class UniformRouteGrid {
         int count = size * size;
         cells = geometry == null ? new Cell[count] : null;
         canonical = geometry == null ? new int[count] : null;
-        costs = new int[count];
-        benefits = new byte[count];
-        overlaps = new byte[count];
+        costs = workspace == null ? new int[count] : workspace.costs();
+        benefits = workspace == null ? new byte[count] : workspace.benefits();
+        overlaps = workspace == null ? new byte[count] : workspace.overlaps();
     }
 
     int count() {

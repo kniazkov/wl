@@ -27,12 +27,17 @@ final class UniformRouteSearch {
     private long serial;
 
     UniformRouteSearch(RouteCells rules, Kind kind, Set<Cell> previous, TravelParty.UniformPace pace) {
-        grid = new UniformRouteGrid(rules, pace, previous);
+        this(rules, kind, previous, pace, null);
+    }
+
+    UniformRouteSearch(RouteCells rules, Kind kind, Set<Cell> previous, TravelParty.UniformPace pace,
+                       UniformWorkspace workspace) {
+        grid = new UniformRouteGrid(rules, pace, previous, workspace);
         origin = grid.index(rules.group().origin());
         target = grid.index(rules.target());
         approach = rules.approach();
         this.kind = kind;
-        best = new Node[grid.count()];
+        best = workspace == null ? new Node[grid.count()] : workspace.best();
     }
 
     Optional<List<Cell>> find() {
