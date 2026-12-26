@@ -36,17 +36,21 @@ final class ArmyTimings {
     }
 
     ArmyStrengthInput capture(double halfLife) {
+        return capture(halfLife, this::capture);
+    }
+
+    ArmyStrengthInput capture(double halfLife, Function<Side, List<FighterTiming>> timing) {
         var result = new ArrayList<FighterTiming>();
         for (var side : Side.values()) {
             Computation.checkpoint();
             if (sides.contains(side)) {
-                result.addAll(capture(side));
+                result.addAll(timing.apply(side));
             }
         }
         return new ArmyStrengthInput(sides, result, halfLife);
     }
 
-    private List<FighterTiming> capture(Side side) {
+    List<FighterTiming> capture(Side side) {
         var perspective = new ArmyPerspective(facts, side);
         return capture(perspective, perspective::reference);
     }
