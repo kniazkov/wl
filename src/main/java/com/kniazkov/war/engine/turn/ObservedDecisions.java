@@ -6,9 +6,8 @@ import com.kniazkov.war.core.view.habit.HabitAction;
 import com.kniazkov.war.core.view.habit.HabitContext;
 import com.kniazkov.war.core.view.habit.Observation;
 import com.kniazkov.war.engine.movement.Detachment;
-import java.util.HashSet;
+import com.kniazkov.war.rules.movement.ObservedRetreat;
 import java.util.List;
-import java.util.Optional;
 
 /** Классифицирует только исполненные, видимые решения. Скрытый маршрут и запасы очков не используются. */
 final class ObservedDecisions {
@@ -29,7 +28,8 @@ final class ObservedDecisions {
         if (steps.isEmpty() || before.snapshot().habits().containsMarch(group.side(), sequence)) {
             return after;
         }
-        var retreat = retreat(group, steps.getFirst());
+        var retreat = ObservedRetreat.classify(group.board(), group.side(), group.origin(),
+                group.units(), steps.getFirst());
         var context = retreat.orElse(HabitContext.TRAVEL);
         var event = new Observation(group.side(), retreat.isPresent() ? HabitAction.RETREAT : HabitAction.MARCH,
                 context, before.turn().round());
@@ -61,32 +61,4 @@ final class ObservedDecisions {
         return after.withHistory(current.fronts(), current.habits().record(event, active));
     }
 
-    private static Optional<HabitContext> retreat(Detachment group, Cell firstStep) {
-        if (!provesAttackPoints(group, firstStep)) {
-            return Optional.empty();
-        }
-        var board = group.board();
-        var map = board.world().map();
-        var threats = new HashSet<Cell>();
-        for (var cell : board.neighbors(group.origin())) {
-            var site = board.site(cell);
-            if (map.hasGround(site) && board.hostile(site, group.side())) {
-                threats.add(site);
-            }
-        }
-        if (threats.isEmpty() || threats.stream().anyMatch(site -> board.adjacent(firstStep, site))) {
-            return Optional.empty();
-        }
-        // Если отряд ушёл от нескольких целей, это одно решение, а не отдельное наблюдение на каждую цель.
-        return Optional.of(threats.stream().anyMatch(board::castle) ? HabitContext.CASTLE : HabitContext.FIELD);
-    }
-
-    private static boolean provesAttackPoints(Detachment group, Cell firstStep) {
-        // На суше обычный шаг без дороги стоит не меньше двух очков для каждого участника.
-        // Это доказывает возможность атаки без чтения скрытого запаса очков. Для перевозок
-        // (в том числе рыцаря на летуне) такого вывода по одному шагу сделать нельзя.
-        var map = group.board().world().map();
-        return map.hasGround(group.origin()) && map.hasGround(firstStep) && !map.hasRoad(firstStep)
-                && group.units().stream().noneMatch(unit -> unit.type().canFly() || !unit.type().canJoinGarrison());
-    }
 }

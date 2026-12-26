@@ -18,7 +18,8 @@ import java.util.Set;
  */
 public record ThreatCandidate(Side attacker, Cell origin, Set<FighterRef> members, Cell target,
                               Set<FighterRef> excluded) {
-    static final Comparator<ThreatCandidate> ORDER = Comparator.comparing(ThreatCandidate::attacker)
+    /** Устойчивый порядок независимых запросов. */
+    public static final Comparator<ThreatCandidate> ORDER = Comparator.comparing(ThreatCandidate::attacker)
             .thenComparing(ThreatCandidate::target, Cell.ROW_ORDER)
             .thenComparing(ThreatCandidate::origin, Cell.ROW_ORDER)
             .thenComparing(ThreatCandidate::members, ThreatCandidate::compare)
