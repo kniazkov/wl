@@ -75,11 +75,10 @@ public final class TravelParty {
         static final int UNPROVEN = -2;
 
         int cost(WorldMap map, Cell target) {
-            var price = profile.entryCost(map, target);
-            if (price.isEmpty()) {
+            int value = profile.entryPrice(map, target);
+            if (value == MovementProfile.IMPASSABLE) {
                 return BLOCKED;
             }
-            int value = price.getAsInt();
             return value <= full ? value * movers : UNPROVEN;
         }
     }
