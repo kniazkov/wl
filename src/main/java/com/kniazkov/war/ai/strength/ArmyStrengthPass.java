@@ -2,6 +2,8 @@ package com.kniazkov.war.ai.strength;
 
 import com.kniazkov.war.ai.pass.Pass;
 import com.kniazkov.war.core.side.Side;
+import com.kniazkov.war.core.unit.UnitId;
+import com.kniazkov.war.core.view.Inspection;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -11,6 +13,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.Set;
+import java.util.function.Function;
 
 /** P08: вычисляет наступательную силу по готовым срокам P07 без повторного счёта бойцов. */
 public enum ArmyStrengthPass implements Pass<ArmyStrengthInput, ArmyStrengthReport> {
@@ -29,6 +32,20 @@ public enum ArmyStrengthPass implements Pass<ArmyStrengthInput, ArmyStrengthRepo
             }
         }
         return new ArmyStrengthReport(report, input.halfLife());
+    }
+
+    /**
+     * Оценивает только действующий цвет уже подготовленной ограниченной перспективы.
+     * Не перестраивает её бойцов и никогда не требует частных сведений о замках или казне.
+     * @param view подготовленная перспектива с модельными собственными бойцами
+     * @param references соответствие локальных номеров исходным стабильным ссылкам
+     * @return P08 действующего цвета по всем видимым городам соперников
+     */
+    public SideStrength fromPerspective(Inspection view, Function<UnitId, FighterRef> references) {
+        var input = new ArmyTimings(view).projected(references);
+        var army = unique(input).getOrDefault(view.observer(), Map.of()).values().stream()
+                .sorted((a, b) -> FighterRef.ORDER.compare(a.fighter(), b.fighter())).toList();
+        return evaluate(view.observer(), army, input.sides(), input.halfLife());
     }
 
     private static Map<Side, Map<FighterRef, FighterTiming>> unique(ArmyStrengthInput input) {

@@ -8,6 +8,7 @@ import com.kniazkov.war.core.stack.UnitStack;
 import com.kniazkov.war.core.unit.Unit;
 import com.kniazkov.war.core.unit.UnitId;
 import com.kniazkov.war.core.unit.UnitType;
+import com.kniazkov.war.core.view.Inspection;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -19,11 +20,11 @@ import java.util.stream.Collectors;
 
 /** Сроки P07 одного снимка; для совместной опоры сравнивает законные выделения из текущего стека. */
 final class ArmyRoutes {
-    private final ArmyPerspective view;
+    private final Inspection view;
     private final Map<MovementKey, OptionalInt> singles = new HashMap<>();
     private final Map<GroupKey, OptionalInt> groups = new HashMap<>();
 
-    ArmyRoutes(ArmyPerspective view) {
+    ArmyRoutes(Inspection view) {
         this.view = view;
     }
 
