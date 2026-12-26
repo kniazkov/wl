@@ -37,15 +37,17 @@ final class AssaultTimes {
         }
         var selection = new TimedWalk.Selection(origin, query.members(), 0, query.excluded());
         var direct = TimedWalk.times(board, selection, Set.copyOf(valid.values()));
+        // У одиночного рыцаря без носителя нет альтернативы прямому P07.
+        boolean onlySelf = AssaultKnight.onlySelf(board, query.members());
         var resolved = new HashMap<Cell, OptionalInt>();
         valid.forEach((target, canonical) -> result.put(target, resolved.computeIfAbsent(canonical,
-                cell -> time(origin, cell, direct.get(cell)))));
+                cell -> time(origin, cell, direct.get(cell), onlySelf))));
         return Map.copyOf(result);
     }
 
-    private OptionalInt time(Cell origin, Cell target, OptionalInt direct) {
+    private OptionalInt time(Cell origin, Cell target, OptionalInt direct, boolean onlySelf) {
         Computation.checkpoint();
-        if (direct.orElse(-1) == 0) {
+        if (onlySelf || direct.orElse(-1) == 0) {
             return direct;
         }
         var alternatives = AssaultPass.alternatives(query.at(target), board, origin, target, Optional.empty()).time();

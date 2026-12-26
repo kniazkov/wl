@@ -6,10 +6,25 @@ import com.kniazkov.war.rules.movement.RouteForecast.Action;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Stream;
 
 /** P07 использует P05/P06, когда требуется доставить одного рыцаря, а не всю его свиту. */
 record AssaultKnight(AssaultQuery query, FleetBoard board, Cell origin, Cell target) {
+    /**
+     * У одиночного рыцаря без носителей P05/P06 остаётся лишь маршрут самого рыцаря.
+     * Каждый его обычный шаг, ожидание и последний удар уже входят в общий прямой P07.
+     * Даже занятый или исключённый носитель считается возможным препятствием доказательству:
+     * он мог бы оставить опору для посадки или сменить способ движения на другом участке.
+     */
+    static boolean onlySelf(FleetBoard board, Set<UnitId> members) {
+        if (members.size() != 1 || !board.unit(members.iterator().next()).type().canCarryBonuses()) {
+            return false;
+        }
+        return board.cells().stream().flatMap(cell -> board.units(cell).stream())
+                .noneMatch(unit -> unit.type().canFly() || !unit.type().canJoinGarrison());
+    }
+
     Optional<AssaultPlan> best() {
         if (query.members().size() != 1) {
             return Optional.empty();
