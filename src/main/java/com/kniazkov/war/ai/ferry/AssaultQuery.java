@@ -9,11 +9,11 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * Запрос P07 на первый возможный штурм конкретного замка.
+ * Запрос P07 на первый возможный удар по конкретной вражеской цели.
  * @param view снимок сведений одной стороны
  * @param origin исходная клетка выбранных воинов
  * @param members заданные участники, которых нужно доставить к атаке
- * @param target замок, допускается любая из четырёх его клеток
+ * @param target вражеский стек или замок, допускается любая из четырёх клеток замка
  * @param moment момент начала отсчёта
  * @param excluded занятый другими задачами транспорт
  */
@@ -49,7 +49,7 @@ public record AssaultQuery(Inspection view, Cell origin, Set<UnitId> members, Ce
      * Ключ анализа P07; версия снимка охватывает состояние всех возможных носителей.
      * @param position исходный сеанс, версия и сторона
      * @param origin откуда начинается путь
-     * @param target замок
+     * @param target цель удара
      * @param members номера выбранных воинов
      * @param points остатки перед началом отсчёта
      * @param moment режим отсчёта
