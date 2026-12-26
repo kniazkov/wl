@@ -22,21 +22,33 @@ import java.util.Optional;
 import java.util.OptionalInt;
 
 /**
- * Временная перспектива только для расчёта P07 общего потенциала. Никогда не получает
+ * Временная перспектива для расчёта маршрутов по известным войскам. Никогда не получает
  * осмотр от лица чужой стороны: её состав восстанавливается по видимым значкам P01.
+ * Внутренние номера и обычный запас чужих воинов — модель маршрута, а не факты партии;
+ * наружу передаём только ссылки reference, а не вымышленные идентификаторы.
  */
-final class ArmyPerspective implements Inspection {
+public final class ArmyPerspective implements Inspection {
     private final Inspection facts;
     private final Side side;
     private final VisibleWarriors army;
 
-    ArmyPerspective(Inspection facts, Side side) {
+    /**
+     * Создаёт модель для стороны без доступа к её скрытым сведениям.
+     * @param facts исходный осмотр одного наблюдателя
+     * @param side владелец моделируемых войск
+     */
+    public ArmyPerspective(Inspection facts, Side side) {
         this.facts = facts;
         this.side = side;
         army = new VisibleWarriors(facts, side);
     }
 
-    FighterRef reference(UnitId model) {
+    /**
+     * Переводит локальный номер модели в доступную наблюдателю ссылку.
+     * @param model номер в этой проекции
+     * @return постоянный свой номер или видимый чужой значок
+     */
+    public FighterRef reference(UnitId model) {
         return army.reference(model);
     }
 

@@ -12,6 +12,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 
 /** Альтернативы P07 с посадкой, проверенным рейсом P04 и последующим подходом к замку. */
@@ -31,19 +32,23 @@ final class AssaultSea {
     }
 
     Optional<AssaultPlan> best() {
+        var plans = new ArrayList<AssaultPlan>();
+        visitVoyages(true, voyage -> voyage.finish(query.members()).ifPresent(plans::add));
+        return plans.stream().min(AssaultPlan.ORDER);
+    }
+
+    void visitVoyages(boolean attack, Consumer<AssaultVoyage> plans) {
         if (query.members().size() >= UnitStack.FIELD_LIMIT || query.members().stream().anyMatch(id ->
                 !board.unit(id).type().canJoinGarrison())) {
-            return Optional.empty();
+            return;
         }
-        var plans = new ArrayList<AssaultPlan>();
         for (var cell : board.cells()) {
             for (var unit : board.units(cell)) {
                 if (!unit.type().canJoinGarrison() && free(unit.id(), cell)) {
-                    pickup(unit.id(), cell).forEach(voyage -> delivery(voyage, unit.id(), plans));
+                    pickup(unit.id(), cell).forEach(voyage -> delivery(voyage, unit.id(), plans, attack));
                 }
             }
         }
-        return plans.stream().min(AssaultPlan.ORDER);
     }
 
     private boolean free(UnitId ship, Cell cell) {
@@ -102,24 +107,24 @@ final class AssaultSea {
         return voyage.travel(query.members(), origin, berth, false) ? Optional.of(voyage) : Optional.empty();
     }
 
-    private void delivery(AssaultVoyage voyage, UnitId ship, List<AssaultPlan> plans) {
+    private void delivery(AssaultVoyage voyage, UnitId ship, Consumer<AssaultVoyage> plans, boolean attack) {
         var from = voyage.board.location(ship).orElseThrow();
         for (var landing : landings(voyage.board, from)) {
             var request = new FerryQuery(query.view(), ship, query.members(), landing.berth(), landing.bank(),
                     0, query.excluded());
             var routes = FerryPass.INSTANCE.analyze(request, new FleetProjection(voyage.board, ship, voyage.round));
             Stream.of(routes.direct(), routes.chain(), routes.prepared()).flatMap(Optional::stream)
-                    .forEach(route -> complete(voyage, route, plans));
+                    .forEach(route -> complete(voyage, route, plans, attack));
         }
     }
 
-    private void complete(AssaultVoyage start, FerrySchedule route, List<AssaultPlan> plans) {
+    private void complete(AssaultVoyage start, FerrySchedule route, Consumer<AssaultVoyage> plans, boolean attack) {
         var voyage = start.copy();
         voyage.apply(route);
         var last = voyage.steps.getLast();
-        if (last.action() == Action.ATTACK
-                || voyage.travel(query.members(), last.to(), target, true)) {
-            voyage.finish(query.members()).ifPresent(plans::add);
+        if (last.action() == Action.ATTACK ? attack
+                : voyage.travel(query.members(), last.to(), target, attack)) {
+            plans.accept(voyage);
         }
     }
 
