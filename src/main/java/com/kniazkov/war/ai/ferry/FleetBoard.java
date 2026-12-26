@@ -3,6 +3,7 @@ package com.kniazkov.war.ai.ferry;
 import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.map.WorldMap;
 import com.kniazkov.war.core.side.Side;
+import com.kniazkov.war.core.turn.Computation;
 import com.kniazkov.war.core.unit.Unit;
 import com.kniazkov.war.core.unit.UnitCatalog;
 import com.kniazkov.war.core.unit.UnitId;
@@ -24,10 +25,16 @@ import java.util.Set;
 /** Локальная проекция собственных стеков, чужая занятость остаётся открытым фактом P01. */
 final class FleetBoard implements RouteBoard {
     private final Inspection view;
+    private final RouteMemo memo;
     private final Map<Cell, List<Unit>> own = new HashMap<>();
 
     FleetBoard(Inspection view) {
+        this(view, false);
+    }
+
+    FleetBoard(Inspection view, boolean reuse) {
         this.view = view;
+        memo = reuse ? new RouteMemo() : null;
         for (var cell : view.ownStackCells()) {
             own.put(cell, view.ownStack(cell).orElseThrow().units());
         }
@@ -35,6 +42,7 @@ final class FleetBoard implements RouteBoard {
 
     private FleetBoard(FleetBoard source) {
         view = source.view;
+        memo = source.memo;
         own.putAll(source.own);
     }
 
@@ -98,6 +106,21 @@ final class FleetBoard implements RouteBoard {
 
     /** И P04, и P05/P06 уточняют состав перед каждым шагом общей процедурой P03. */
     RouteForecast route(Set<UnitId> ids, Cell target) {
+        if (memo == null) {
+            return forecast(ids, target);
+        }
+        Computation.checkpoint();
+        var key = new RouteMemo.Key(own, ids, target);
+        return memo.calculate(key, () -> forecast(ids, target));
+    }
+
+    void discardMemo() {
+        if (memo != null) {
+            memo.discard();
+        }
+    }
+
+    private RouteForecast forecast(Set<UnitId> ids, Cell target) {
         var from = location(ids.stream().min(UnitId::compareTo).orElseThrow());
         if (from.isEmpty()) {
             return RouteForecast.unreachable();
