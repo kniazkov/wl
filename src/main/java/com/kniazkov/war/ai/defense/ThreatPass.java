@@ -59,12 +59,15 @@ public enum ThreatPass implements Pass<ThreatQuery, List<ThreatResult>> {
         }
 
         private TurnMoment start() {
-            int round = position.round() + (candidate.attacker().compareTo(position.actor()) < 0 ? 1 : 0);
-            return new TurnMoment(round, candidate.attacker());
+            return clock().arrival(0);
         }
 
         private Moment movement() {
-            return candidate.attacker() == position.actor() ? Moment.CURRENT : Moment.FULL_TURN;
+            return clock().moment();
+        }
+
+        private DefenseClock clock() {
+            return DefenseClock.from(position, candidate.attacker());
         }
 
         ThreatResult rejected(ThreatResult.Status status) {

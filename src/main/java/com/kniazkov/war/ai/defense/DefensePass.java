@@ -22,7 +22,7 @@ public enum DefensePass implements Pass<DefenseQuery, DefenseReport> {
         var options = query.attacks().stream().flatMap(deadline -> query.reserves().stream()
                 .flatMap(reserve -> routes.candidates(reserve, deadline).stream()))
                 .map(DefenseRoutes.Candidate::option).toList();
-        return new DefenseReport(variant(query, routes, List.of(), List.of()).orElseThrow(), options);
+        return new DefenseReport(routes.variant(query.attacks(), List.of(), List.of()).orElseThrow(), options);
     }
 
     /**
@@ -45,7 +45,7 @@ public enum DefensePass implements Pass<DefenseQuery, DefenseReport> {
             }
             paths.add(path.orElseThrow());
         }
-        return variant(query, routes, choices, paths);
+        return routes.variant(query.attacks(), choices, paths);
     }
 
     private static Optional<ArrivalPlan> selected(DefenseQuery query, DefenseRoutes routes, Reinforcement choice) {
@@ -64,16 +64,4 @@ public enum DefensePass implements Pass<DefenseQuery, DefenseReport> {
                 DefenseClock.from(query.graph().turn(), owner));
     }
 
-    private static Optional<DefenseVariant> variant(DefenseQuery query, DefenseRoutes routes,
-                                                     List<Reinforcement> choices, List<ArrivalPlan> paths) {
-        var garrisons = new ArrayList<Garrison>();
-        for (var deadline : query.attacks()) {
-            var garrison = routes.garrison(deadline, paths);
-            if (garrison.isEmpty()) {
-                return Optional.empty();
-            }
-            garrisons.add(garrison.orElseThrow());
-        }
-        return Optional.of(new DefenseVariant(choices, garrisons));
-    }
 }
