@@ -30,7 +30,7 @@ public record MoveAction(Cell target, Set<FighterRef> members) implements Respon
         if (origin.isEmpty() || context.terminal()) {
             return new ActionEvaluation.Rejected(ActionStatus.IMPOSSIBLE);
         }
-        var result = DirectMovePass.INSTANCE.analyze(new MoveQuery(position, origin.orElseThrow(), members, target,
+        var result = TransportMovePass.INSTANCE.analyze(new MoveQuery(position, origin.orElseThrow(), members, target,
                 context.reserved()));
         if (result.move().isEmpty()) {
             return new ActionEvaluation.Rejected(result.status());
