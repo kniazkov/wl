@@ -8,6 +8,7 @@ import com.kniazkov.war.rules.movement.RouteForecast.Action;
 import com.kniazkov.war.rules.movement.RouteForecast.Status;
 import com.kniazkov.war.rules.movement.RouteGroup;
 import com.kniazkov.war.rules.movement.RouteSchedule;
+import com.kniazkov.war.core.turn.Computation;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -50,6 +51,7 @@ final class TimedWalk {
         }
         enqueue(new Node(source, startingRound, units, null, null, 0, serial++));
         while (!queue.isEmpty()) {
+            Computation.checkpoint();
             var node = queue.remove();
             if (labels.get(node.cell()).stream().noneMatch(label -> label == node)) {
                 continue;

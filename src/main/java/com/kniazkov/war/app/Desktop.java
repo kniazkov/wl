@@ -51,10 +51,7 @@ final class Desktop {
     }
 
     private void menu() {
-        if (match != null) {
-            match.close();
-            match = null;
-        }
+        closeMatch();
         files.execute(loader::close);
         list = null;
         setup = null;
@@ -62,17 +59,14 @@ final class Desktop {
         run("loading", () -> profile.games().list(), this::title, problem ->
                 error("access", problem, this::close, this::menu));
     }
-
     private void title(List<SaveEntry> entries) {
         panel.showPage(new TitlePage(Main.version(), !entries.isEmpty(), this::setup, () -> saves(entries),
                 () -> settings(this::menu), this::close));
     }
-
     private void setup() {
         setup = new SetupPage(this::menu, this::generate);
         panel.showPage(setup);
     }
-
     private void generate(NewGame game) {
         creation = new Creation(panel, setup, new Words(options.language()), this::save);
         creation.start(game, workers);
@@ -82,7 +76,6 @@ final class Desktop {
         run("saving", () -> profile.games().create(game), this::open,
                 failure -> error("cannotSave", failure, () -> panel.showPage(setup), () -> save(game)));
     }
-
     private void saves(List<SaveEntry> entries) {
         list = new SavesPage(entries, this::menu, this::open, this::confirmDelete);
         panel.showPage(list);
@@ -114,19 +107,27 @@ final class Desktop {
         }, failure -> error("access", failure, this::menu, this::reload));
     }
 
-    private void open(long number) {
+    void open(long number) {
         run("opening", () -> loader.open(profile.games(), number, this::onFailure), queue -> {
-            match = new Match(number, queue, panel, this::pause, this::menu,
-                    problem -> error("readError", problem, this::menu, () -> open(number)));
-            match.resume();
-        }, failure -> {
-            if (list == null) {
-                error("readError", failure, this::menu, () -> open(number));
-            } else {
-                list.failed();
-                panel.showPage(list);
+            try {
+                match = new Match(number, queue, panel, this::pause, this::menu,
+                        problem -> error("readError", problem, this::menu, () -> open(number)));
+                match.resume();
+            } catch (RuntimeException problem) {
+                closeMatch();
+                files.execute(loader::close);
+                openFailed(number, problem);
             }
-        });
+        }, failure -> openFailed(number, failure));
+    }
+
+    private void openFailed(long number, Exception failure) {
+        if (list == null) {
+            error("readError", failure, this::menu, () -> open(number));
+        } else {
+            list.failed();
+            panel.showPage(list);
+        }
     }
 
     private void onFailure(SaveFailure failure) {
@@ -213,16 +214,22 @@ final class Desktop {
         waitFor("closing");
         workers.shutdownNow();
         if (match == null) {
+            loader.cancelOpening();
             release();
         } else {
             match.suspend(this::release);
         }
     }
 
-    private void release() {
+    private void closeMatch() {
         if (match != null) {
             match.close();
+            match = null;
         }
+    }
+
+    private void release() {
+        closeMatch();
         files.execute(() -> {
             try {
                 loader.close();

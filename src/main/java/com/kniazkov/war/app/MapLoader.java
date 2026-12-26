@@ -15,26 +15,50 @@ import java.io.IOException;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.CancellationException;
 import java.util.function.Consumer;
 
 /** Владеет очередью от открытия до выхода с карты. Открытие и закрытие идут в потоке профиля. */
 final class MapLoader implements AutoCloseable {
     private static final EnumSet<TurnPhase> START = EnumSet.of(TurnPhase.PAYROLL, TurnPhase.MOVEMENT,
             TurnPhase.ASSESSMENT, TurnPhase.RECRUITMENT);
-    private CommandQueue queue;
+    private volatile CommandQueue queue;
+    private volatile boolean stopped;
 
     CommandQueue open(SavedGames games, long number, Consumer<SaveFailure> failure) throws IOException {
         close();
+        requireOpening();
         queue = games.open(number, failure);
-        var current = queue.current();
-        while (current.game().turn().round() == 1 && START.contains(current.game().turn().phase())) {
-            var result = queue.advance(current).toCompletableFuture().join();
-            if (!result.changed()) {
-                throw new IOException("Не удалось завершить подготовку первого раунда");
+        try {
+            requireOpening();
+            var current = queue.current();
+            while (current.game().turn().round() == 1 && START.contains(current.game().turn().phase())) {
+                requireOpening();
+                var result = queue.advance(current).toCompletableFuture().join();
+                if (!result.changed()) {
+                    throw new IOException("Не удалось завершить подготовку первого раунда");
+                }
+                current = queue.current();
             }
-            current = queue.current();
+            requireOpening();
+            return queue;
+        } catch (IOException | RuntimeException problem) {
+            close();
+            throw problem;
         }
-        return queue;
+    }
+
+    // Окно может закрыться и до чтения файла, и до публикации созданной очереди.
+    void cancelOpening() {
+        stopped = true;
+        Optional.ofNullable(queue).ifPresent(CommandQueue::cancelPreparation);
+    }
+
+    private void requireOpening() {
+        if (stopped) {
+            throw new CancellationException("Открытие партии отменено");
+        }
     }
 
     static MapState state(SessionPosition current) {
@@ -61,7 +85,7 @@ final class MapLoader implements AutoCloseable {
     @Override
     public void close() {
         if (queue != null) {
-            queue.close();
+            queue.awaitClosed();
             queue = null;
         }
     }
