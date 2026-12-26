@@ -1,10 +1,17 @@
 package com.kniazkov.war.rules.movement;
 
 import com.kniazkov.war.core.map.Cell;
+import com.kniazkov.war.core.map.Direction;
+import com.kniazkov.war.core.map.MapObject;
+import java.util.List;
 import java.util.Set;
 
 /** Ленивые неизменяемые сведения о клетке в одном равномерном запросе P03. */
 final class UniformRouteGrid {
+    private static final List<Direction> DIRECTIONS = List.of(Direction.NORTH_WEST, Direction.WEST,
+            Direction.SOUTH_WEST, Direction.SOUTH, Direction.SOUTH_EAST, Direction.EAST,
+            Direction.NORTH_EAST, Direction.NORTH);
+    private final int[] neighbors = new int[4 * (MapObject.Type.CASTLE.size() + 1)];
     private final RouteCells rules;
     private final RouteBoard board;
     private final TravelParty.UniformPace pace;
@@ -46,10 +53,9 @@ final class UniformRouteGrid {
         return result;
     }
 
-    int site(Cell cell) {
-        int index = index(cell);
+    private int site(int index) {
         if (canonical[index] == 0) {
-            canonical[index] = index(board.site(cell)) + 1;
+            canonical[index] = index(board.site(cell(index))) + 1;
         }
         return canonical[index] - 1;
     }
@@ -76,9 +82,38 @@ final class UniformRouteGrid {
         return overlaps[index] - 1;
     }
 
-    Iterable<Cell> neighbors(int index) {
-        // Тот же обход, что в исходном поиске, включая кольца замков и исходный порядок соседей.
-        return board.neighbors(cell(index));
+    int neighbors(int index) {
+        var origin = cell(index);
+        if (board.castle(origin)) {
+            return castleRing(origin);
+        }
+        // Единственный буфер на весь поиск. Сначала записываем сырые индексы:
+        // канонизацию делаем только при чтении, сохраняя повторы и исходный порядок.
+        int count = 0;
+        for (var direction : DIRECTIONS) {
+            int x = origin.x() + direction.dx();
+            int y = origin.y() + direction.dy();
+            if (inside(x, y)) {
+                neighbors[count++] = y * size + x;
+            }
+        }
+        return count;
+    }
+
+    private int castleRing(Cell origin) {
+        int count = 0;
+        for (var neighbor : board.neighbors(origin)) {
+            neighbors[count++] = index(neighbor);
+        }
+        return count;
+    }
+
+    int neighbor(int index) {
+        return site(neighbors[index]);
+    }
+
+    private boolean inside(int x, int y) {
+        return x >= 0 && x < size && y >= 0 && y < size;
     }
 
     boolean ground(int index) {

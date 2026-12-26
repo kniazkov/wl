@@ -66,17 +66,23 @@ final class UniformRouteSearch {
     }
 
     private boolean expand(Node path) {
-        for (var cell : grid.neighbors(path.cell())) {
-            int next = grid.site(cell);
-            if (next == target && approach) {
-                if (kind != Kind.APPROACH || grid.ground(path.cell())) {
-                    enqueue(new Node(next, path, path.cost(), path.benefit(), path.overlap(), serial++));
-                }
-            } else if (!ordinary(path, next)) {
+        int count = grid.neighbors(path.cell());
+        for (int index = 0; index < count; index++) {
+            if (!visit(path, grid.neighbor(index))) {
                 return false;
             }
         }
         return true;
+    }
+
+    private boolean visit(Node path, int next) {
+        if (next == target && approach) {
+            if (kind != Kind.APPROACH || grid.ground(path.cell())) {
+                enqueue(new Node(next, path, path.cost(), path.benefit(), path.overlap(), serial++));
+            }
+            return true;
+        }
+        return ordinary(path, next);
     }
 
     private boolean ordinary(Node path, int next) {
