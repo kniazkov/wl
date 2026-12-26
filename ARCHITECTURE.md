@@ -56,6 +56,7 @@
 [тактические решения компьютера](docs/architecture/tactics.md),
 [история осад и подготовка штурма](docs/architecture/sieges.md),
 [сила сторон и история начала раундов](docs/architecture/side-strength.md),
+[ядро вероятностей ответов](docs/architecture/response-probabilities.md),
 [сроки походов и проверка повторных разворотов](docs/architecture/marches.md),
 [выбор заказов и прогноз жалования](docs/architecture/mobilization.md),
 [укрепление замков и общий бюджет обороны](docs/architecture/fortifications.md),
