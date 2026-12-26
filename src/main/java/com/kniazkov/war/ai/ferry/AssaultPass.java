@@ -3,7 +3,9 @@ package com.kniazkov.war.ai.ferry;
 import com.kniazkov.war.ai.pass.Pass;
 import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.stack.UnitStack;
+import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 
 /** P07: первый собственный ход, в котором заданный состав может оплатить удар по замку или вражескому стеку. */
 public enum AssaultPass implements Pass<AssaultQuery, AssaultPlans> {
@@ -26,6 +28,20 @@ public enum AssaultPass implements Pass<AssaultQuery, AssaultPlans> {
             // Относительно начала отсчёта быстрее нулевого хода атаковать невозможно.
             return new AssaultPlans(direct, Optional.empty(), Optional.empty());
         }
+        return alternatives(query, board, origin, target, direct);
+    }
+
+    /**
+     * Вычисляет точный срок для каждой цели с одним прямым поиском для заданного состава.
+     * @param query независимые цели одного наблюдателя
+     * @return сроки по исходным клеткам целей, включая отсутствие пути
+     */
+    public Map<Cell, OptionalInt> times(AssaultTimesQuery query) {
+        return new AssaultTimes(query).analyze();
+    }
+
+    static AssaultPlans alternatives(AssaultQuery query, FleetBoard board, Cell origin, Cell target,
+                                     Optional<AssaultPlan> direct) {
         boolean ships = board.cells().stream().flatMap(cell -> board.units(cell).stream())
                 .anyMatch(unit -> !unit.type().canJoinGarrison());
         var sea = ships ? new AssaultSea(query, board, origin, target).best() : Optional.<AssaultPlan>empty();
@@ -38,7 +54,7 @@ public enum AssaultPass implements Pass<AssaultQuery, AssaultPlans> {
         return voyage.travel(query.members(), origin, target, true) ? voyage.finish(query.members()) : Optional.empty();
     }
 
-    private static boolean valid(AssaultQuery query, FleetBoard board) {
+    static boolean valid(AssaultQuery query, FleetBoard board) {
         var map = board.map();
         return map.contains(query.origin()) && map.contains(query.target()) && !query.members().isEmpty()
                 && query.members().size() <= UnitStack.FIELD_LIMIT

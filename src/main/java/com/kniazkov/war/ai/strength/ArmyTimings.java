@@ -12,6 +12,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /** Собирает P07 по известным бойцам и замкам; одинаковые запросы одного стека не повторяются. */
 final class ArmyTimings {
@@ -56,7 +57,9 @@ final class ArmyTimings {
     }
 
     private List<FighterTiming> capture(Inspection view, Function<UnitId, FighterRef> references) {
-        var routes = new ArmyRoutes(view);
+        var targets = castles.stream().filter(castle -> castle.owner() != view.observer())
+                .map(Castle::cell).collect(Collectors.toUnmodifiableSet());
+        var routes = new ArmyRoutes(view, targets);
         var result = new ArrayList<FighterTiming>();
         for (var cell : view.ownStackCells()) {
             for (var unit : view.ownStack(cell).orElseThrow().units()) {
