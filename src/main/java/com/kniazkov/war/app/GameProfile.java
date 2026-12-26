@@ -1,7 +1,6 @@
 package com.kniazkov.war.app;
 
-import com.kniazkov.war.ai.graph.PositionGraph;
-import com.kniazkov.war.ai.strength.SideStrengthPass;
+import com.kniazkov.war.ai.strength.CachedStrengthAssessment;
 import com.kniazkov.war.core.view.StrengthAssessment;
 import com.kniazkov.war.session.archive.SavedGames;
 import com.kniazkov.war.storage.GameDirectory;
@@ -11,7 +10,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Clock;
-import java.util.Optional;
 import java.util.regex.Pattern;
 
 /** Одна блокировка и один каталог продолжения на всё время работы приложения. */
@@ -20,9 +18,11 @@ public final class GameProfile implements AutoCloseable {
             "\\{\"language\":\"([a-zA-Z-]+)\",\"fullscreen\":(true|false),\"scale\":(0|[1-9][0-9]{2})\\}");
     private final GameDirectory directory;
     private final SavedGames games;
+    private final StrengthAssessment assessment;
 
     private GameProfile(GameDirectory directory, StrengthAssessment assessment) {
         this.directory = directory;
+        this.assessment = assessment;
         games = new SavedGames(directory, Main.version(), Clock.systemUTC(), assessment);
     }
 
@@ -36,7 +36,7 @@ public final class GameProfile implements AutoCloseable {
     }
 
     static GameProfile open(Path root) throws IOException {
-        return open(root, position -> Optional.of(SideStrengthPass.INSTANCE.analyze(new PositionGraph(position))));
+        return open(root, new CachedStrengthAssessment());
     }
 
     static GameProfile open(Path root, StrengthAssessment assessment) throws IOException {
@@ -78,6 +78,9 @@ public final class GameProfile implements AutoCloseable {
      */
     @Override
     public void close() throws IOException {
+        if (assessment instanceof CachedStrengthAssessment cached) {
+            cached.clear();
+        }
         directory.close();
     }
 }
