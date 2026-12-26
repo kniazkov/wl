@@ -4,6 +4,7 @@ import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.unit.UnitId;
 import com.kniazkov.war.rules.movement.RouteForecast.Action;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -55,7 +56,9 @@ final class AssaultVoyage {
     boolean merge(List<AssaultStep> concurrent) {
         for (var step : concurrent) {
             advance(step.round());
-            if (step.members().stream().anyMatch(id -> board.location(id).filter(step.from()::equals).isEmpty())) {
+            if (!Collections.disjoint(step.members(), excluded)
+                    || step.members().stream().anyMatch(id -> board.location(id).filter(step.from()::equals).isEmpty())
+                    || !supportAvailable(step)) {
                 return false;
             }
             var forecast = board.route(step.members(), step.to());
@@ -78,10 +81,26 @@ final class AssaultVoyage {
 
     void apply(AssaultStep step) {
         advance(step.round());
+        support(step).ifPresent(carriers::add);
         if (step.action() != Action.ATTACK) {
             board.move(step.from(), step.to(), step.members(), step.after());
         }
         steps.add(step);
+    }
+
+    private boolean supportAvailable(AssaultStep step) {
+        return step.action() != Action.BOARD && step.action() != Action.LAND || support(step).isPresent();
+    }
+
+    private Optional<UnitId> support(AssaultStep step) {
+        var site = switch (step.action()) {
+            case BOARD -> Optional.of(step.to());
+            case LAND -> Optional.of(step.from());
+            default -> Optional.<Cell>empty();
+        };
+        return site.stream().flatMap(cell -> board.units(cell).stream())
+                .filter(unit -> !unit.type().canJoinGarrison() && !excluded.contains(unit.id()))
+                .map(unit -> unit.id()).min(UnitId::compareTo);
     }
 
     Optional<AssaultPlan> finish(Set<UnitId> group) {
