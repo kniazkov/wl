@@ -2,6 +2,7 @@ package com.kniazkov.war.rules.movement;
 
 import com.kniazkov.war.core.command.OrderGoal.Kind;
 import com.kniazkov.war.core.map.Cell;
+import com.kniazkov.war.core.map.IndexedGeometry;
 import com.kniazkov.war.core.map.MapObject;
 import com.kniazkov.war.core.map.Terrain;
 import com.kniazkov.war.core.map.WorldMap;
@@ -13,10 +14,13 @@ import com.kniazkov.war.core.unit.UnitId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Сравнивает упорядоченные индексы со старым обходом P03, включая повторные клетки гарнизона. */
@@ -82,6 +86,40 @@ final class UniformNeighborTest {
         }
     }
 
+    @Test
+    void sharedGeometryMatchesOldGridOnEveryCellAndDoesNotForceOptIn() {
+        for (int size : List.of(64, 128, 256)) {
+            var base = board(size);
+            var indexed = new TestBoard(base.map(), base.stacks(), true);
+            var oldGrid = grid(group(base, START));
+            var newGrid = grid(group(indexed, START));
+            var geometry = base.map().indexedGeometry().orElseThrow();
+            assertNotSame(geometry.cell(0), oldGrid.cell(0));
+            assertSame(geometry.cell(0), newGrid.cell(0));
+            for (int index = 0; index < geometry.count(); index++) {
+                var cell = geometry.cell(index);
+                assertEquals(actual(oldGrid, cell), actual(newGrid, cell), "Клетка " + cell);
+            }
+        }
+    }
+
+    @Test
+    void sharedGeometryDoesNotCarryOccupancyOrMovementBetweenRequests() {
+        var base = board(64);
+        var indexed = new TestBoard(base.map(), base.stacks(), true);
+        var previous = List.of(OCCUPIED, TEMPLE);
+        var before = new RouteSchedule(group(indexed, START)).forecast(GOAL, previous);
+        assertEquals(new RouteSchedule(group(base, START)).forecast(GOAL, previous), before);
+        var after = new TestBoard(base.map(), Map.of(), true);
+        var retired = group(after, START);
+        var changed = new RouteGroup(after, Side.RED, START,
+                List.of(retired.units().getFirst().withRemainingMovement(0)));
+        var fallback = new TestBoard(base.map(), Map.of(), false);
+        assertEquals(new RouteSchedule(new RouteGroup(fallback, Side.RED, START, changed.units()))
+                .forecast(GOAL, previous), new RouteSchedule(changed).forecast(GOAL, previous));
+        assertSame(indexed.canonicalGeometry().orElseThrow(), after.canonicalGeometry().orElseThrow());
+    }
+
     private static List<Cell> oracle(RouteBoard board, Cell cell) {
         var result = new ArrayList<Cell>();
         board.neighbors(cell).forEach(next -> result.add(board.site(next)));
@@ -107,13 +145,17 @@ final class UniformNeighborTest {
         return new RouteGroup(board, Side.RED, origin, List.of(knight));
     }
 
-    private static RouteBoard board() {
-        var map = new WorldMapBuilder(64);
+    private static TestBoard board() {
+        return board(64);
+    }
+
+    private static TestBoard board(int size) {
+        var map = new WorldMapBuilder(size);
         for (var terrain : Terrain.values()) {
             map.terrain(new Cell(15 + terrain.ordinal(), 13), terrain);
         }
         map.terrain(BRIDGE, Terrain.RIVER).bridge(BRIDGE).terrain(WATER, Terrain.WATER);
-        for (var cell : List.of(FIRST, SECOND, CORNER, EDGE)) {
+        for (var cell : List.of(FIRST, SECOND, CORNER, new Cell(size - 2, size - 2))) {
             map.place(new MapObject(MapObject.Type.CASTLE, cell));
         }
         map.place(new MapObject(MapObject.Type.TEMPLE, TEMPLE));
@@ -121,10 +163,15 @@ final class UniformNeighborTest {
         for (int id = 2; id < 10; id++) {
             full.add(new Unit(new UnitId(id), TYPES.spearman(), Side.RED));
         }
-        return new TestBoard(map.build(), Map.of(OCCUPIED, List.copyOf(full)));
+        return new TestBoard(map.build(), Map.of(OCCUPIED, List.copyOf(full)), false);
     }
 
-    private record TestBoard(WorldMap map, Map<Cell, List<Unit>> stacks) implements RouteBoard {
+    private record TestBoard(WorldMap map, Map<Cell, List<Unit>> stacks, boolean indexed) implements RouteBoard {
+        @Override
+        public Optional<IndexedGeometry> canonicalGeometry() {
+            return indexed ? map.indexedGeometry() : Optional.empty();
+        }
+
         @Override
         public UnitCatalog catalog() {
             return TYPES;

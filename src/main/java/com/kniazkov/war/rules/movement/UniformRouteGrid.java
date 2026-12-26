@@ -2,6 +2,7 @@ package com.kniazkov.war.rules.movement;
 
 import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.map.Direction;
+import com.kniazkov.war.core.map.IndexedGeometry;
 import com.kniazkov.war.core.map.MapObject;
 import java.util.List;
 import java.util.Set;
@@ -17,6 +18,7 @@ final class UniformRouteGrid {
     private final TravelParty.UniformPace pace;
     private final Set<Cell> previous;
     private final int size;
+    private final IndexedGeometry geometry;
     private final Cell[] cells;
     private final int[] canonical;
     private final int[] costs;
@@ -29,15 +31,17 @@ final class UniformRouteGrid {
         this.pace = pace;
         this.previous = previous;
         size = board.map().size();
-        cells = new Cell[size * size];
-        canonical = new int[cells.length];
-        costs = new int[cells.length];
-        benefits = new byte[cells.length];
-        overlaps = new byte[cells.length];
+        geometry = board.canonicalGeometry().orElse(null);
+        int count = size * size;
+        cells = geometry == null ? new Cell[count] : null;
+        canonical = geometry == null ? new int[count] : null;
+        costs = new int[count];
+        benefits = new byte[count];
+        overlaps = new byte[count];
     }
 
     int count() {
-        return cells.length;
+        return costs.length;
     }
 
     int index(Cell cell) {
@@ -45,6 +49,9 @@ final class UniformRouteGrid {
     }
 
     Cell cell(int index) {
+        if (geometry != null) {
+            return geometry.cell(index);
+        }
         var result = cells[index];
         if (result == null) {
             result = new Cell(index % size, index / size);
@@ -54,6 +61,9 @@ final class UniformRouteGrid {
     }
 
     private int site(int index) {
+        if (geometry != null) {
+            return geometry.site(index);
+        }
         if (canonical[index] == 0) {
             canonical[index] = index(board.site(cell(index))) + 1;
         }
@@ -84,7 +94,7 @@ final class UniformRouteGrid {
 
     int neighbors(int index) {
         var origin = cell(index);
-        if (board.castle(origin)) {
+        if (geometry == null ? board.castle(origin) : geometry.castle(index)) {
             return castleRing(origin);
         }
         // Единственный буфер на весь поиск. Сначала записываем сырые индексы:

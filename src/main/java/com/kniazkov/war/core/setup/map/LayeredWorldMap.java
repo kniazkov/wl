@@ -1,6 +1,7 @@
 package com.kniazkov.war.core.setup.map;
 
 import com.kniazkov.war.core.map.Cell;
+import com.kniazkov.war.core.map.IndexedGeometry;
 import com.kniazkov.war.core.map.MapObject;
 import com.kniazkov.war.core.map.Terrain;
 import com.kniazkov.war.core.map.WorldMap;
@@ -21,6 +22,7 @@ final class LayeredWorldMap implements WorldMap {
     private final MapObject[] objects;
     private final ObjectIndex index;
     private final ShipExits exits;
+    private volatile IndexedGeometry geometry;
 
     LayeredWorldMap(Grid grid, byte[] terrain, boolean[] roads, boolean[] bridges, MapObject[] objects,
                     Map<Cell, Cell> outlets) {
@@ -36,6 +38,21 @@ final class LayeredWorldMap implements WorldMap {
     @Override
     public int size() {
         return grid.size();
+    }
+
+    @Override
+    public Optional<IndexedGeometry> indexedGeometry() {
+        var ready = geometry;
+        return Optional.of(ready == null ? initializeGeometry() : ready);
+    }
+
+    private synchronized IndexedGeometry initializeGeometry() {
+        // Не создаём индекс для карт-кандидатов генерации до первого запроса P03.
+        // Отменённое построение не публикует частично заполненные массивы.
+        if (geometry == null) {
+            geometry = new MapGeometry(grid, objects);
+        }
+        return geometry;
     }
 
     @Override

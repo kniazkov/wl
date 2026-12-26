@@ -1,6 +1,7 @@
 package com.kniazkov.war.ai.ferry;
 
 import com.kniazkov.war.core.map.Cell;
+import com.kniazkov.war.core.map.IndexedGeometry;
 import com.kniazkov.war.core.map.WorldMap;
 import com.kniazkov.war.core.side.Side;
 import com.kniazkov.war.core.turn.Computation;
@@ -53,6 +54,12 @@ final class FleetBoard implements RouteBoard {
     @Override
     public WorldMap map() {
         return view.map();
+    }
+
+    @Override
+    public Optional<IndexedGeometry> canonicalGeometry() {
+        // Проекция меняет только собственные стеки: site и castle задаёт неизменяемая карта.
+        return view.map().indexedGeometry();
     }
 
     @Override
