@@ -25,9 +25,9 @@ record PositionHeader(long sequence, Instant saved, int mapStamp, int size, Opti
         return new PositionHeader(sequence, saved, stamp, size, game.human(), game.turn(), game.observing());
     }
 
-    /** Формат 5 добавляет историю видимых действий к обоим режимам партии. */
+    /** Формат 6 добавляет начальные оценки силы наблюдателей. */
     int format() {
-        return 5;
+        return 6;
     }
 
     void write(SaveOutput out) throws IOException {

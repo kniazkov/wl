@@ -1,5 +1,7 @@
 package com.kniazkov.war.app;
 
+import com.kniazkov.war.ai.graph.PositionGraph;
+import com.kniazkov.war.ai.strength.SideStrengthPass;
 import com.kniazkov.war.session.archive.SavedGames;
 import com.kniazkov.war.storage.GameDirectory;
 import com.kniazkov.war.storage.UserDirectory;
@@ -8,6 +10,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.util.Optional;
 import java.util.regex.Pattern;
 
 /** Одна блокировка и один каталог продолжения на всё время работы приложения. */
@@ -19,7 +22,8 @@ public final class GameProfile implements AutoCloseable {
 
     private GameProfile(GameDirectory directory) {
         this.directory = directory;
-        games = new SavedGames(directory, Main.version(), Clock.systemUTC());
+        games = new SavedGames(directory, Main.version(), Clock.systemUTC(),
+                position -> Optional.of(SideStrengthPass.INSTANCE.analyze(new PositionGraph(position))));
     }
 
     /**

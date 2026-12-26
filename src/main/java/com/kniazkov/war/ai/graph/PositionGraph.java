@@ -9,6 +9,7 @@ import com.kniazkov.war.core.view.PositionKey;
 import com.kniazkov.war.core.view.Siege;
 import com.kniazkov.war.core.view.TurnView;
 import com.kniazkov.war.core.view.habit.Observation;
+import com.kniazkov.war.core.view.strength.RoundStrength;
 import java.util.Map;
 import java.util.Optional;
 
@@ -25,6 +26,7 @@ public final class PositionGraph {
     private final Map<Cell, Siege> sieges;
     private final Map<Long, MarchStage> marches;
     private final Map<Observation, Integer> observations;
+    private final Map<Integer, RoundStrength> strengthHistory;
 
     /**
      * Отделяет факты позиции от исходного осмотра, не создавая новую позицию сеанса.
@@ -38,6 +40,7 @@ public final class PositionGraph {
         sieges = Map.copyOf(position.sieges());
         marches = Map.copyOf(position.marches());
         observations = Map.copyOf(position.observations());
+        strengthHistory = Map.copyOf(position.strengthHistory());
     }
 
     /** {@return ключ исходной позиции, для которой собраны факты} */
@@ -78,6 +81,11 @@ public final class PositionGraph {
     /** {@return сохранённые наблюдения только этой стороны за соперниками} */
     public Map<Observation, Integer> observations() {
         return observations;
+    }
+
+    /** {@return подтверждённые оценки начала раундов этого наблюдателя} */
+    public Map<Integer, RoundStrength> strengthHistory() {
+        return strengthHistory;
     }
 
     /** {@return сохранённые незаконченные переходы стороны} */

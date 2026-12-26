@@ -33,8 +33,8 @@ final class HabitArchiveTest {
             var bytes = files.readPosition(number, 100000);
             var data = ByteBuffer.wrap(bytes);
             // Последняя запись наблюдения содержит раунд и счётчик; затем пустой список
-            // действующих учтённых походов и контрольная сумма.
-            int round = bytes.length - 4 * Integer.BYTES;
+            // действующих учтённых походов, пустая история силы и контрольная сумма.
+            int round = bytes.length - 5 * Integer.BYTES;
             assertEquals(1, data.getInt(round));
             assertEquals(1, data.getInt(round + Integer.BYTES));
             data.putInt(round, 2);

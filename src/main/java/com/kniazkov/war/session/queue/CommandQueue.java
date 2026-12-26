@@ -3,6 +3,7 @@ package com.kniazkov.war.session.queue;
 import com.kniazkov.war.core.command.request.CommandSink;
 import com.kniazkov.war.core.event.CommandResult;
 import com.kniazkov.war.core.side.Side;
+import com.kniazkov.war.core.view.StrengthAssessment;
 import com.kniazkov.war.core.view.subscription.PositionSource;
 import com.kniazkov.war.engine.turn.GameState;
 import com.kniazkov.war.session.GameSession;
@@ -37,7 +38,19 @@ public final class CommandQueue implements AutoCloseable {
      * @param onFailure получатель сообщения о сбое, передаёт выбор игроку и возвращает управление
      */
     public CommandQueue(GameState game, Autosave autosave, Consumer<SaveFailure> onFailure) {
-        session = new GameSession(game);
+        this(game, autosave, onFailure, StrengthAssessment.NONE);
+    }
+
+    /**
+     * Открывает очередь с оценщиком начала раунда.
+     * @param game начальная позиция
+     * @param autosave запись перехода
+     * @param onFailure обработчик ошибки записи
+     * @param assessment внешний расчёт оценок наблюдателя
+     */
+    public CommandQueue(GameState game, Autosave autosave, Consumer<SaveFailure> onFailure,
+                        StrengthAssessment assessment) {
+        session = new GameSession(game, assessment);
         positions = new PositionPublisher(session);
         this.autosave = Objects.requireNonNull(autosave, "autosave");
         this.onFailure = Objects.requireNonNull(onFailure, "onFailure");

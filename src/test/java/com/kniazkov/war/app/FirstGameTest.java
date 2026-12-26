@@ -10,6 +10,7 @@ import com.kniazkov.war.core.turn.TurnPhase;
 import com.kniazkov.war.engine.turn.GameState;
 import com.kniazkov.war.generation.balance.BalancePlan;
 import com.kniazkov.war.generation.balance.BalanceResult;
+import com.kniazkov.war.session.position.SessionPosition;
 import com.kniazkov.war.session.queue.SaveFailure;
 import com.kniazkov.war.ui.desk.GamePanel;
 import com.kniazkov.war.ui.desk.Preferences;
@@ -21,6 +22,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -59,6 +61,7 @@ final class FirstGameTest {
                 assertEquals(TurnPhase.ORDERS, queue.current().game().turn().phase());
                 assertEquals(Side.RED, queue.current().game().turn().side().orElseThrow());
                 assertEquals(Side.BLUE, queue.current().game().snapshot().human().orElseThrow());
+                assertAssessment(queue.current());
             }
             EventQueue.invokeAndWait(() -> {
                 var panel = new GamePanel();
@@ -77,6 +80,14 @@ final class FirstGameTest {
             assertArrayEquals(position, Files.readAllBytes(root.resolve("games/1.wl")));
             assertArrayEquals(geography, Files.readAllBytes(root.resolve("games/1.map")));
         }
+    }
+
+    private static void assertAssessment(SessionPosition current) {
+        var history = current.forPlayer(Side.RED).strengthHistory();
+        assertEquals(1, history.size());
+        assertEquals(1, history.get(1).round());
+        assertEquals(Set.of(Side.RED, Side.BLUE), history.get(1).sides().keySet());
+        assertEquals(0, current.forPlayer(Side.BLUE).strengthHistory().size());
     }
 
     @Test
