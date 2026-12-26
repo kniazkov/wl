@@ -154,9 +154,7 @@ public interface RouteBoard {
         if (map().hasGround(cell)) {
             return true;
         }
-        var combined = new ArrayList<>(units(cell));
-        combined.addAll(arriving);
-        return StackSupport.INSTANCE.unsupported(map(), catalog(), cell, combined).isEmpty();
+        return StackSupport.INSTANCE.supported(map(), catalog(), cell, units(cell), arriving);
     }
 
     /**
