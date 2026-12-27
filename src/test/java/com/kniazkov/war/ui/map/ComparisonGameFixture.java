@@ -51,7 +51,8 @@ final class ComparisonGameFixture {
         var builder = new WorldMapBuilder(64).place(new MapObject(MapObject.Type.CASTLE, HOME))
                 .place(new MapObject(MapObject.Type.CASTLE, ENEMY)).terrain(new Cell(8, 8), Terrain.RIVER)
                 .bridge(new Cell(8, 8)).terrain(new Cell(8, 9), Terrain.RIVER).road(new Cell(7, 8))
-                .road(new Cell(9, 8)).terrain(new Cell(10, 10), Terrain.FOREST);
+                .road(new Cell(9, 8)).terrain(new Cell(10, 10), Terrain.FOREST)
+                .terrain(new Cell(13, 9), Terrain.HILLS).terrain(new Cell(14, 9), Terrain.HILLS);
         var unit = UnitCatalog.V1.spearman();
         var spec = new CastleSpec(35, List.of(unit));
         var world = new WorldState(builder.build(), Map.of(HOME, CastleState.starting(spec, Side.RED),

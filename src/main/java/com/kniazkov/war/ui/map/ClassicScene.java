@@ -12,16 +12,22 @@ import com.kniazkov.war.ui.map.vector.WorldBounds;
 import com.kniazkov.war.ui.map.vector.meadow.MeadowGround;
 import com.kniazkov.war.ui.map.vector.meadow.GrassField;
 import com.kniazkov.war.ui.map.vector.meadow.MeadowGroups;
+import com.kniazkov.war.ui.map.vector.hill.HillField;
+import com.kniazkov.war.ui.map.vector.hill.HillProjector;
+import com.kniazkov.war.ui.map.vector.hill.HillContours;
 import java.util.ArrayList;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 
-/** Новый луг и ещё не перенесённые рисунки из общего классического художника. */
+/** Новый грунт и рельеф, а также ещё не перенесённые рисунки из общего классического художника. */
 final class ClassicScene implements ScenePainter {
     private final ClassicBackground classic;
+    private final HillProjector hills;
 
     private ClassicScene(ClassicBackground classic) {
         this.classic = classic;
+        var field = new HillField(classic.geometry());
+        hills = field.bumpCount() == 0 ? null : new HillProjector(field);
     }
 
     static PreparedRaster prepare(ClassicBackground classic) {
@@ -37,12 +43,27 @@ final class ClassicScene implements ScenePainter {
         MeadowGround.draw(pen, geometry, area, figures);
         GrassField.draw(pen, geometry, area);
         MeadowGroups.draw(pen, figures);
+        // Светотень непрерывна на стыке HILLS/PLAIN. Другие плитки и общие
+        // неподвижные объекты лежат выше; в будущем дороги смогут читать исходную Y.
+        if (hills != null) {
+            var plan = hills.plan(area);
+            if (hills.mayShade(plan)) {
+                HillContours.draw(pen, hills.project(plan));
+            }
+        }
         draw(classic, pen, area, geometry.size());
     }
 
     @Override
-    public long scratchBytes(DeviceBounds padded) {
-        return MeadowGround.scratchBytes(padded);
+    public long scratchBytes(DeviceBounds padded, WorldBounds area) {
+        long bytes = MeadowGround.scratchBytes(padded);
+        if (hills != null) {
+            var plan = hills.plan(area);
+            if (hills.mayShade(plan)) {
+                bytes = Math.addExact(bytes, Math.addExact(plan.pixelBytes(), HillContours.scratchBytes(plan)));
+            }
+        }
+        return bytes;
     }
 
     private static void draw(ClassicBackground classic, Graphics2D pen, WorldBounds area, int size) {

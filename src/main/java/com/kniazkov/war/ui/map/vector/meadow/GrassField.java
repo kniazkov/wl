@@ -51,7 +51,7 @@ public final class GrassField {
         for (int y = top; y < bottom; y++) {
             checkpoint();
             for (int x = left; x < right; x++) {
-                if (geometry.meadowCell(x, y)) {
+                if (geometry.surfaceCell(x, y)) {
                     append(path, geometry, area, band, new Cell(x, y), blade);
                 }
             }

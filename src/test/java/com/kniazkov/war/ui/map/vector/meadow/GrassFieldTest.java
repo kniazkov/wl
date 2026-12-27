@@ -42,9 +42,10 @@ class GrassFieldTest {
     }
 
     @Test
-    void completeBoundsExcludeNonplainRoadBridgeAndAllCastleAliases() {
+    void completeBoundsAllowHillTextureButExcludeOtherTerrainRoadBridgeAndAllCastleAliases() {
         var builder = new WorldMapBuilder(64)
                 .terrain(new Cell(7, 8), Terrain.FOREST)
+                .terrain(new Cell(5, 8), Terrain.HILLS)
                 .terrain(new Cell(8, 8), Terrain.RIVER).bridge(new Cell(8, 8))
                 .road(new Cell(9, 8)).road(new Cell(10, 8))
                 .place(new MapObject(MapObject.Type.CASTLE, new Cell(12, 12)))
@@ -64,7 +65,7 @@ class GrassFieldTest {
                 } else {
                     for (int y = (int) Math.floor(bounds[1]); y <= (int) Math.floor(bounds[3]); y++) {
                         for (int x = (int) Math.floor(bounds[0]); x <= (int) Math.floor(bounds[2]); x++) {
-                            assertTrue(geometry.meadowCell(x, y), "Forbidden cell: " + x + "," + y);
+                            assertTrue(geometry.surfaceCell(x, y), "Forbidden cell: " + x + "," + y);
                         }
                     }
                 }
@@ -72,6 +73,8 @@ class GrassFieldTest {
             }
         }
         assertTrue(!geometry.meadowCell(12, 12) && !geometry.meadowCell(13, 13));
+        assertTrue(geometry.surfaceCell(5, 8) && !geometry.meadowCell(5, 8));
+        assertTrue(!geometry.surfaceCell(7, 8) && !geometry.surfaceCell(8, 8));
     }
 
     @Test

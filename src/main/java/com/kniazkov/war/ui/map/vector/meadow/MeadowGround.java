@@ -1,7 +1,6 @@
 package com.kniazkov.war.ui.map.vector.meadow;
 
 import com.kniazkov.war.core.map.Cell;
-import com.kniazkov.war.core.map.Terrain;
 import com.kniazkov.war.ui.map.vector.FigureLayer;
 import com.kniazkov.war.ui.map.vector.DeviceBounds;
 import com.kniazkov.war.ui.map.vector.LandscapeGeometry;
@@ -34,7 +33,7 @@ public final class MeadowGround {
             checkpoint();
             for (int x = 0; x < geometry.size(); x++) {
                 var owner = new Cell(x, y);
-                if (geometry.terrain(owner) == Terrain.PLAIN) {
+                if (LandscapeGeometry.ground(geometry.terrain(owner))) {
                     add(geometry, owner, result);
                 }
             }
@@ -73,7 +72,7 @@ public final class MeadowGround {
      * @param figures выборка полных фигур в глобальном порядке
      */
     public static void draw(Graphics2D pen, LandscapeGeometry geometry, WorldBounds area, List<VectorFigure> figures) {
-        var mask = PlainMask.path(geometry, area);
+        var mask = GroundMask.path(geometry, area);
         if (mask.getCurrentPoint() == null) {
             return;
         }

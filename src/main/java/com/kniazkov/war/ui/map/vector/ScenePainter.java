@@ -17,11 +17,12 @@ public interface ScenePainter {
     void draw(Graphics2D pen, LandscapeGeometry geometry, WorldBounds area, List<VectorFigure> figures);
 
     /**
-     * Верхняя граница дополнительных пиксельных буферов художника до начала вычисления.
+     * Верхняя граница рабочих буферов художника до начала вычисления.
      * @param padded физическая рабочая область
-     * @return число дополнительных байтов, без временной геометрии
+     * @param area та же рабочая область в мировых клетках
+     * @return число дополнительных байтов, включая резерв проекции и контуров
      */
-    default long scratchBytes(DeviceBounds padded) {
+    default long scratchBytes(DeviceBounds padded, WorldBounds area) {
         return 0;
     }
 }

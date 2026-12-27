@@ -1,7 +1,6 @@
 package com.kniazkov.war.ui.map;
 
 import com.kniazkov.war.core.map.Cell;
-import com.kniazkov.war.core.map.Terrain;
 import com.kniazkov.war.core.map.WorldMap;
 import com.kniazkov.war.ui.map.vector.LandscapeGeometry;
 import java.awt.BasicStroke;
@@ -42,12 +41,12 @@ final class ClassicBackground implements MapBackground {
         roads(g, visible, 5, new Color(0xFFDA92));
     }
 
-    void terrain(Graphics2D g, Rectangle area, boolean includePlain) {
+    void terrain(Graphics2D g, Rectangle area, boolean includeGround) {
         for (int y = area.y; y < area.y + area.height; y++) {
             for (int x = area.x; x < area.x + area.width; x++) {
                 var cell = new Cell(x, y);
                 var terrain = geometry.terrain(cell);
-                if (includePlain || terrain != Terrain.PLAIN) {
+                if (includeGround || !LandscapeGeometry.ground(terrain)) {
                     g.drawImage(tiles.tile(terrain, x, y), x * TILE, y * TILE, null);
                 }
                 if (geometry.hasBridge(cell)) {

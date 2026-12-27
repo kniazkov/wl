@@ -39,7 +39,7 @@ final class GrassBlade {
         // Проверяем полные габариты, а не только исходную клетку или кончик травинки.
         for (int row = (int) Math.floor(top); row <= (int) Math.floor(bottom); row++) {
             for (int column = (int) Math.floor(left); column <= (int) Math.floor(right); column++) {
-                if (!geometry.meadowCell(column, row)) {
+                if (!geometry.surfaceCell(column, row)) {
                     return false;
                 }
             }
