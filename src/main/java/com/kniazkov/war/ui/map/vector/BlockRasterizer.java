@@ -37,12 +37,16 @@ public final class BlockRasterizer {
         if (column < 0 || row < 0 || column >= count || row >= count) {
             throw new IndexOutOfBoundsException("Блок вне карты");
         }
-        int x = column * BLOCK_CELLS;
-        int y = row * BLOCK_CELLS;
-        var interior = new DeviceBounds(scale.edgeX(x), scale.edgeY(y),
-                scale.edgeX(Math.min(size, x + BLOCK_CELLS)), scale.edgeY(Math.min(size, y + BLOCK_CELLS)));
+        var interior = interior(size, column, row, scale);
         var expanded = padding.expand(interior, scale);
         return new RasterPlan(interior, expanded, expanded.world(scale));
+    }
+
+    static DeviceBounds interior(int size, int column, int row, RasterScale scale) {
+        int x = column * BLOCK_CELLS;
+        int y = row * BLOCK_CELLS;
+        return new DeviceBounds(scale.edgeX(x), scale.edgeY(y),
+                scale.edgeX(Math.min(size, x + BLOCK_CELLS)), scale.edgeY(Math.min(size, y + BLOCK_CELLS)));
     }
 
     /**
