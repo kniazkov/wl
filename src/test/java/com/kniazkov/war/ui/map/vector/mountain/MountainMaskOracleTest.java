@@ -46,7 +46,7 @@ class MountainMaskOracleTest {
         }
     }
 
-    private static ByteBuffer road(int mode) throws IOException {
+    static ByteBuffer road(int mode) throws IOException {
         if (mode >= 3) {
             return null;
         }
@@ -72,7 +72,7 @@ class MountainMaskOracleTest {
     }
 
     /** Только адаптер числового эталона: точная горизонтальная ось оригинальной сцены. */
-    private record Demo(MountainOracleFixtures.Fixture fixture, ByteBuffer road) implements MountainMaskRules {
+    record Demo(MountainOracleFixtures.Fixture fixture, ByteBuffer road) implements MountainMaskRules {
         @Override
         public boolean rock(int column, int row) {
             return fixture.rock(column, row);
