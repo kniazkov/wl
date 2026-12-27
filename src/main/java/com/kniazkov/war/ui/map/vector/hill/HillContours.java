@@ -1,6 +1,9 @@
 package com.kniazkov.war.ui.map.vector.hill;
 
 import com.kniazkov.war.ui.map.vector.RasterScale;
+import com.kniazkov.war.ui.map.vector.contour.Contour;
+import com.kniazkov.war.ui.map.vector.contour.ContourGrid;
+import com.kniazkov.war.ui.map.vector.contour.ContourRegion;
 import java.awt.AlphaComposite;
 import java.awt.Color;
 import java.awt.Graphics2D;
@@ -49,8 +52,16 @@ public final class HillContours {
         }
     }
 
-    static HillContour.Result contour(HillProjection projection, int direction, int level) {
-        return new HillContour(new HillContourGrid(projection, direction, threshold(level))).trace();
+    static Contour.Result contour(HillProjection projection, int direction, int level) {
+        return Contour.trace(grid(projection, direction, threshold(level)));
+    }
+
+    static ContourGrid grid(HillProjection projection, int direction, double level) {
+        return new ContourGrid(region(projection.plan()), projection::shade, direction, level, 0);
+    }
+
+    private static ContourRegion region(HillProjectionPlan plan) {
+        return new ContourRegion(plan.left(), plan.top(), plan.width(), plan.height());
     }
 
     static double threshold(int level) {
@@ -69,10 +80,6 @@ public final class HillContours {
      * @return рабочие байты геометрии сверх резерва самой проекции
      */
     public static long scratchBytes(HillProjectionPlan plan) {
-        long nodes = (long) plan.width() * plan.height();
-        long edges = 2 * nodes - plan.width() - plan.height();
-        int capacity = HillContour.capacity(Math.toIntExact(edges));
-        long visited = 8 * ((2 * nodes + 63) / 64);
-        return Math.addExact(9L * capacity, visited);
+        return Contour.scratchBytes(region(plan));
     }
 }

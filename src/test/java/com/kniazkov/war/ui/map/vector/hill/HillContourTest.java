@@ -1,5 +1,7 @@
 package com.kniazkov.war.ui.map.vector.hill;
 
+import com.kniazkov.war.ui.map.vector.contour.Contour;
+import com.kniazkov.war.ui.map.vector.contour.ContourGrid;
 import java.awt.AlphaComposite;
 import java.awt.Color;
 import java.awt.geom.PathIterator;
@@ -31,7 +33,7 @@ class HillContourTest {
                 var hash = MessageDigest.getInstance("SHA-256")
                         .digest(String.join("\n", segments).getBytes(StandardCharsets.UTF_8));
                 assertEquals(band.digest(), HexFormat.of().formatHex(hash), band.toString());
-                assertTrue(contour.edges() + contour.rings() <= HillContour.capacity(contour.edges()));
+                assertTrue(contour.edges() + contour.rings() <= Contour.capacity(contour.edges()));
             }
         }
     }
@@ -94,22 +96,22 @@ class HillContourTest {
         assertEquals(15, joined.crossings(1, 1));
         assertEquals(3, split.paired(1, 1, 0));
         assertEquals(1, joined.paired(1, 1, 0));
-        var a = new HillContour(split).trace();
-        var b = new HillContour(joined).trace();
+        var a = Contour.trace(split);
+        var b = Contour.trace(joined);
         assertEquals(2, a.rings());
         assertEquals(1, b.rings());
         assertEquals(8, a.edges());
         assertEquals(8, b.edges());
     }
 
-    private static HillContourGrid grid(float p, float q, float r, float s) {
+    private static ContourGrid grid(float p, float q, float r, float s) {
         var plan = new HillProjectionPlan(0, 0, 4, 4, 2);
         var buffer = new HillProjectionBuffer(16);
         buffer.shade(plan.index(1, 1), p);
         buffer.shade(plan.index(2, 1), q);
         buffer.shade(plan.index(2, 2), r);
         buffer.shade(plan.index(1, 2), s);
-        return new HillContourGrid(buffer.publish(plan), 1, 0.1);
+        return HillContours.grid(buffer.publish(plan), 1, 0.1);
     }
 
     @Test
@@ -153,7 +155,7 @@ class HillContourTest {
         var grid = grid(0.3f, -0.4f, 0.3f, -0.4f);
         Thread.currentThread().interrupt();
         try {
-            assertThrows(CancellationException.class, () -> new HillContour(grid).trace());
+            assertThrows(CancellationException.class, () -> Contour.trace(grid));
         } finally {
             Thread.interrupted();
         }
