@@ -24,6 +24,10 @@ final class ClassicBackground implements MapBackground {
         coast = new Coast(map);
     }
 
+    LandscapeGeometry geometry() {
+        return geometry;
+    }
+
     @Override
     public void draw(Graphics2D g, Rectangle visible) {
         terrain(g, visible);
