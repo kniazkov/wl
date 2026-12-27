@@ -3,6 +3,7 @@ package com.kniazkov.war.ui.map;
 import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.map.Direction;
 import com.kniazkov.war.core.map.WorldMap;
+import com.kniazkov.war.ui.map.vector.RoadLine;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -11,7 +12,7 @@ import java.util.List;
  * @param from начало отрезка
  * @param to конец отрезка, совпадает с началом для одиночной клетки
  */
-public record RoadSegment(Cell from, Cell to) {
+public record RoadSegment(Cell from, Cell to) implements RoadLine {
     /**
      * Собирает линии без повторов. Одну и ту же географию достаточно обработать один раз.
      * @param map неизменяемая карта
