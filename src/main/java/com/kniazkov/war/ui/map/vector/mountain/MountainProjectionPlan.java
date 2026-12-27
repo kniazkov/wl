@@ -12,7 +12,7 @@ import com.kniazkov.war.ui.map.vector.WorldBounds;
  */
 public record MountainProjectionPlan(int left, int top, int right, int bottom, int margin) {
     /** Обычная максимальная блочная сетка с запасом будущей осыпи и градиента. */
-    public static final int MAX_SIDE = MountainFieldPlan.BLOCK_SIDE + 2 * 14;
+    public static final int MAX_SIDE = MountainFieldPlan.BLOCK_SIDE + 32;
 
     /** Проверяет размер, ограничение запаса и возможность расширения исходного запроса. */
     public MountainProjectionPlan {

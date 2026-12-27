@@ -12,6 +12,18 @@ interface MountainMaskRules {
         return protectedPoint(x, y);
     }
 
+    default boolean screeExcluded(MountainScreeFragment fragment) {
+        var area = fragment.footprint();
+        for (int y = area.top(); y <= area.bottom(); y++) {
+            for (int x = area.left(); x <= area.right(); x++) {
+                if (contactExcluded(x, y)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     /** Признак передней стороны и расстояние до края проезда до проекции. */
     record Clearance(boolean near, double distance) {
     }

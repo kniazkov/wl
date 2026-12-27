@@ -18,7 +18,7 @@ public record MountainFieldPlan(int left, int top, int right, int bottom) {
     static final int BLOCK_SIDE = (BlockRasterizer.BLOCK_CELLS + 2 * RasterPadding.MAX_CELLS)
             * RasterScale.CELL_PIXELS + (int) Math.ceil((3 + 2 * RasterPadding.MAX_PIXELS) / RasterScale.MIN_RATIO) + 3;
     /** Дополнительный конечный запас: контакты ±12, градиент и концы проекции, высота скал. */
-    public static final int MAX_SIDE = BLOCK_SIDE + 2 * 14 + (int) Math.ceil(MountainField.MAX_HEIGHT) + 5;
+    public static final int MAX_SIDE = BLOCK_SIDE + 32 + (int) Math.ceil(MountainField.MAX_HEIGHT) + 5;
     /** Запас исходной абсциссы для деформации до 6.3px и билинейного соседнего отсчёта. */
     public static final int HALO_X = 8;
     /** Запас исходной ординаты для деформации до 4.88px и билинейного соседнего отсчёта. */

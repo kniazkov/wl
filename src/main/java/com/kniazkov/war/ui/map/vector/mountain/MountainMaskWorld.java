@@ -52,6 +52,27 @@ final class MountainMaskWorld implements MountainMaskRules {
                 && roads.nearest(x, y).map(point -> point.squaredDistance() <= 100).orElse(false);
     }
 
+    @Override
+    public boolean screeExcluded(MountainScreeFragment fragment) {
+        // Расстояние до фактической полилинии 1-липшицево: если её точка
+        // входит в полный прямоугольник с AA, расстояние от центра не больше
+        // радиуса прямоугольника плюс 10px исходной полосы дороги.
+        var area = fragment.footprint();
+        double reach = 10 + area.radius(fragment.x(), fragment.y());
+        if (roads.count() > 0 && roads.nearest(fragment.x(), fragment.y())
+                .map(point -> point.squaredDistance() <= reach * reach).orElse(false)) {
+            return true;
+        }
+        for (int y = area.top(); y <= area.bottom(); y++) {
+            for (int x = area.left(); x <= area.right(); x++) {
+                if (protectedPoint(x, y)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     long payloadBytes() {
         return passes.payloadBytes();
     }
