@@ -11,6 +11,7 @@ import java.util.function.IntConsumer;
 /** Неизменяемые параметры скал и их локальный индекс, без поля высот и растров. */
 public final class MountainTerrain {
     private final int size;
+    private final LandscapeGeometry geometry;
     private final MountainRoads roads;
     private final List<MountainCone> cones;
     private final MountainIndex index;
@@ -23,6 +24,7 @@ public final class MountainTerrain {
      * @param source реальные отрезки общего художника
      */
     public MountainTerrain(LandscapeGeometry geometry, List<? extends RoadLine> source) {
+        this.geometry = geometry;
         size = geometry.size();
         roads = new MountainRoads(geometry, source);
         var result = new ArrayList<MountainCone>();
@@ -89,6 +91,10 @@ public final class MountainTerrain {
     /** {@return размер исходного квадратного мира} */
     public int size() {
         return size;
+    }
+
+    LandscapeGeometry geometry() {
+        return geometry;
     }
 
     MountainIndex index() {
