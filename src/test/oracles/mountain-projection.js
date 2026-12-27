@@ -27,10 +27,15 @@ for(let mode=0;mode<6;mode++){
  const land=mode<3?relief(mode,.70):{hill:()=>true};
  land.road=mode<3?roadGeometry(land):{center:()=>-1000,cells:new Set()};
  const result=project(land,mode<4?mode:0,mode>=4?synthetic[mode-4]:null);
+ const road=Float64Array.from({length:result.W},(_,i)=>land.road.center(i-4));
+ fs.writeFileSync(path.join(output,'mode-'+mode+'-road.bin'),Buffer.from(road.buffer));
+ if(mode<3)fs.writeFileSync(path.join(output,'mode-'+mode+'-road.txt'),
+   Buffer.from(road.buffer).toString('base64').match(/.{1,76}/g).join('\n')+'\n');
  for(const key of ['sources','depths','tones','boost','base','a']){
   fs.writeFileSync(path.join(output,'mode-'+mode+'-'+key+'.bin'),Buffer.from(result[key].buffer));
  }
  console.log(JSON.stringify({mode,width:result.W,height:result.H,
   sources:digest(result.sources),depths:digest(result.depths),tones:digest(result.tones),boost:digest(result.boost),
-  boosted:result.boost.reduce((a,b)=>a+b,0),maxDepth:result.depths.reduce((a,b)=>Math.max(a,b),0)}));
+  base:digest(result.base),a:digest(result.a),road:digest(road),
+ boosted:result.boost.reduce((a,b)=>a+b,0),maxDepth:result.depths.reduce((a,b)=>Math.max(a,b),0)}));
 }

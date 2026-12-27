@@ -153,7 +153,8 @@ class MountainProjectionTest {
         var hill = hills.plan(raster.area());
         long hillWorking = hill.pixelBytes() + HillContours.scratchBytes(hill);
         long peak = raster.pixelBytes() + MeadowGround.scratchBytes(raster.padded())
-                + Math.max(hillWorking, projector.scratchBytes(contact));
+                + Math.max(hillWorking, Math.max(projector.scratchBytes(contact),
+                        MountainMasker.scratchBytes(contact)));
         assertTrue(peak <= RasterCache.DEFAULT_BUDGET);
     }
 
