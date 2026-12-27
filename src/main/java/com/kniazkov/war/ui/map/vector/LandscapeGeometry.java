@@ -119,6 +119,21 @@ public final class LandscapeGeometry {
         return Optional.of(new MapObject(OBJECTS[type - 1], new Cell(origin % size, origin / size)));
     }
 
+    /**
+     * Проверяет площадку для травы: все статические препятствия исключены целиком.
+     * @param x мировая колонка
+     * @param y мировая строка
+     * @return свободная исходная равнина в границах мира
+     */
+    public boolean meadowCell(int x, int y) {
+        if (x < 0 || x >= size || y < 0 || y >= size) {
+            return false;
+        }
+        int value = cells[y * size + x];
+        return (value & TERRAIN_MASK) == Terrain.PLAIN.ordinal()
+                && (value & (ROAD | BRIDGE | TERRAIN_MASK << OBJECT_SHIFT)) == 0;
+    }
+
     /** {@return отпечаток только отображаемых географических слоёв, без номера партии} */
     public long fingerprint() {
         return fingerprint;

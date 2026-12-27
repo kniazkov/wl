@@ -14,17 +14,20 @@ final class MeadowRasterFixture {
     }
 
     static BufferedImage assemble(PreparedRaster prepared, int column, int row, RasterScale scale) {
+        return assemble(prepared, column, row, scale, false);
+    }
+
+    static BufferedImage assemble(PreparedRaster prepared, int column, int row, RasterScale scale, boolean reverse) {
         var rasterizer = new BlockRasterizer(prepared.scene(), prepared.painter(), prepared.padding());
         var first = rasterizer.plan(column, row, scale).interior();
         var last = rasterizer.plan(column + 1, row + 1, scale).interior();
         var image = new BufferedImage(last.right() - first.left(), last.bottom() - first.top(),
                 BufferedImage.TYPE_INT_ARGB_PRE);
-        for (int y = row; y < row + 2; y++) {
-            for (int x = column; x < column + 2; x++) {
-                var block = rasterizer.rasterize(x, y, scale);
-                image.getRaster().setRect(block.bounds().left() - first.left(), block.bounds().top() - first.top(),
-                        block.image().getRaster());
-            }
+        for (int i = 0; i < 4; i++) {
+            int index = reverse ? 3 - i : i;
+            var block = rasterizer.rasterize(column + index % 2, row + index / 2, scale);
+            image.getRaster().setRect(block.bounds().left() - first.left(), block.bounds().top() - first.top(),
+                    block.image().getRaster());
         }
         return image;
     }

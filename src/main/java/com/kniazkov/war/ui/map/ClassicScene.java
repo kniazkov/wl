@@ -10,6 +10,7 @@ import com.kniazkov.war.ui.map.vector.RasterPadding;
 import com.kniazkov.war.ui.map.vector.VectorScene;
 import com.kniazkov.war.ui.map.vector.WorldBounds;
 import com.kniazkov.war.ui.map.vector.meadow.MeadowGround;
+import com.kniazkov.war.ui.map.vector.meadow.GrassField;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 
@@ -30,6 +31,7 @@ final class ClassicScene implements ScenePainter {
     @Override
     public void draw(Graphics2D pen, LandscapeGeometry geometry, WorldBounds area, List<VectorFigure> figures) {
         MeadowGround.draw(pen, geometry, area, figures);
+        GrassField.draw(pen, geometry, area);
         draw(classic, pen, area, geometry.size());
     }
 
