@@ -44,6 +44,14 @@ final class MountainMaskWorld implements MountainMaskRules {
         return passes.protectedPoint(x, y);
     }
 
+    @Override
+    public boolean contactExcluded(int x, int y) {
+        // Для подножия и тени сохраняется вся полоса настоящей дороги, не
+        // горизонтальная ось макета; площадки и проходы проверяются тем же индексом.
+        return protectedPoint(x, y) || roads.count() > 0
+                && roads.nearest(x, y).map(point -> point.squaredDistance() <= 100).orElse(false);
+    }
+
     long payloadBytes() {
         return passes.payloadBytes();
     }

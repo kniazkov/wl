@@ -8,6 +8,10 @@ interface MountainMaskRules {
 
     boolean protectedPoint(int x, int y);
 
+    default boolean contactExcluded(int x, int y) {
+        return protectedPoint(x, y);
+    }
+
     /** Признак передней стороны и расстояние до края проезда до проекции. */
     record Clearance(boolean near, double distance) {
     }
