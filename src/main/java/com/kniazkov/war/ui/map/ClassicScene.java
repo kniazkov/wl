@@ -11,6 +11,8 @@ import com.kniazkov.war.ui.map.vector.VectorScene;
 import com.kniazkov.war.ui.map.vector.WorldBounds;
 import com.kniazkov.war.ui.map.vector.meadow.MeadowGround;
 import com.kniazkov.war.ui.map.vector.meadow.GrassField;
+import com.kniazkov.war.ui.map.vector.meadow.MeadowGroups;
+import java.util.ArrayList;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 
@@ -24,7 +26,9 @@ final class ClassicScene implements ScenePainter {
 
     static PreparedRaster prepare(ClassicBackground classic) {
         // Описание сцены подготавливается работником. Существующая география карты неизменяема.
-        var scene = new VectorScene(classic.geometry(), MeadowGround.figures(classic.geometry()));
+        var figures = new ArrayList<>(MeadowGround.figures(classic.geometry()));
+        figures.addAll(MeadowGroups.figures(classic.geometry()));
+        var scene = new VectorScene(classic.geometry(), figures);
         return new PreparedRaster(scene, new ClassicScene(classic), RasterPadding.DEFAULT);
     }
 
@@ -32,6 +36,7 @@ final class ClassicScene implements ScenePainter {
     public void draw(Graphics2D pen, LandscapeGeometry geometry, WorldBounds area, List<VectorFigure> figures) {
         MeadowGround.draw(pen, geometry, area, figures);
         GrassField.draw(pen, geometry, area);
+        MeadowGroups.draw(pen, figures);
         draw(classic, pen, area, geometry.size());
     }
 
