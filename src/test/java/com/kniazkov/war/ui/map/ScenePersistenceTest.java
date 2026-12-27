@@ -20,6 +20,7 @@ import com.kniazkov.war.ui.map.vector.FigureLayer;
 import com.kniazkov.war.ui.map.vector.LandscapeGeometry;
 import com.kniazkov.war.ui.map.vector.RasterScale;
 import com.kniazkov.war.ui.map.vector.VectorFigure;
+import com.kniazkov.war.ui.map.vector.hill.HillField;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
@@ -67,6 +68,7 @@ final class ScenePersistenceTest {
             var reopened = meadow(withDrawing.game().world().map());
             assertEquals(meadow.figures(), reopened.figures());
             assertArrayEquals(meadow.pixels(), reopened.pixels());
+            assertArrayEquals(meadow.heights(), reopened.heights());
             assertEquals(first.variation(BRIDGE, FigureLayer.BRIDGE, 1, 0),
                     loaded.variation(BRIDGE, FigureLayer.BRIDGE, 1, 0));
             compareRandom(control.game(), withDrawing.game());
@@ -85,7 +87,8 @@ final class ScenePersistenceTest {
         var map = new WorldMapBuilder(size).place(new MapObject(MapObject.Type.CASTLE, HOME))
                 .place(new MapObject(MapObject.Type.CASTLE, ENEMY)).terrain(BRIDGE, Terrain.RIVER).bridge(BRIDGE)
                 .road(new Cell(7, 8)).road(new Cell(9, 8)).terrain(new Cell(8, 9), Terrain.RIVER)
-                .terrain(new Cell(10, 10), Terrain.FOREST).build();
+                .terrain(new Cell(10, 10), Terrain.FOREST).terrain(new Cell(11, 10), Terrain.HILLS)
+                .terrain(new Cell(12, 10), Terrain.HILLS).build();
         var spec = new CastleSpec(35, List.of(UnitCatalog.V1.spearman()));
         var world = new WorldState(map, Map.of(HOME, CastleState.starting(spec, Side.RED),
                 ENEMY, CastleState.starting(spec, Side.BLUE)));
@@ -115,10 +118,12 @@ final class ScenePersistenceTest {
         var prepared = ClassicScene.prepare(new ClassicBackground(map, RoadSegment.on(map)));
         var renderer = new BlockRasterizer(prepared.scene(), prepared.painter(), prepared.padding());
         var block = renderer.rasterize(0, 0, new RasterScale(1, 1));
-        return new Meadow(prepared.scene().figures(), MeadowRasterFixture.pixels(block.image()));
+        var hills = new HillField(prepared.scene().geometry());
+        double[] heights = {hills.elevation(414, 378), hills.elevation(450, 378), hills.maxHeight()};
+        return new Meadow(prepared.scene().figures(), MeadowRasterFixture.pixels(block.image()), heights);
     }
 
-    private record Meadow(List<VectorFigure> figures, int[] pixels) {
+    private record Meadow(List<VectorFigure> figures, int[] pixels, double[] heights) {
     }
 
     private static Saved save(GameState game, Path folder) throws IOException {
