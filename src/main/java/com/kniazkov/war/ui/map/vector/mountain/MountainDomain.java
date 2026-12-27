@@ -27,7 +27,11 @@ record MountainDomain(int width, int height) {
 
     int rows() {
         // В original mountainRange L=H+64: исходные склоны перед экранной нижней границей.
-        return height * CELL + 2 * OFFSET + 1 + 64;
+        return screenRows() + 64;
+    }
+
+    int screenRows() {
+        return height * CELL + 2 * OFFSET + 1;
     }
 
     int right() {

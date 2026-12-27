@@ -36,6 +36,10 @@ public final class MountainField {
         return Math.nextUp((float) (Math.nextUp((float) height) + MountainRoughness.MAX_EXTRA));
     }
 
+    MountainDomain domain() {
+        return domain;
+    }
+
     /** {@return консервативная максимальная высота именно этого поля} */
     public float maxHeight() {
         return maxHeight;
