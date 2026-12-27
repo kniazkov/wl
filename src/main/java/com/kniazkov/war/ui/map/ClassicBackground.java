@@ -2,6 +2,7 @@ package com.kniazkov.war.ui.map;
 
 import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.map.WorldMap;
+import com.kniazkov.war.ui.map.vector.LandscapeGeometry;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics2D;
@@ -12,13 +13,13 @@ import static com.kniazkov.war.ui.map.Camera.TILE;
 
 /** Прежний фон карты: только география, неизменяемый атлас и линии дорог. */
 final class ClassicBackground implements MapBackground {
-    private final WorldMap map;
+    private final LandscapeGeometry geometry;
     private final List<RoadSegment> roads;
     private final Tiles tiles = new Tiles();
     private final Coast coast;
 
     ClassicBackground(WorldMap map, List<RoadSegment> roads) {
-        this.map = map;
+        geometry = new LandscapeGeometry(map);
         this.roads = List.copyOf(roads);
         coast = new Coast(map);
     }
@@ -36,8 +37,8 @@ final class ClassicBackground implements MapBackground {
         for (int y = area.y; y < area.y + area.height; y++) {
             for (int x = area.x; x < area.x + area.width; x++) {
                 var cell = new Cell(x, y);
-                g.drawImage(tiles.tile(map.terrain(cell), x, y), x * TILE, y * TILE, null);
-                if (map.hasBridge(cell)) {
+                g.drawImage(tiles.tile(geometry.terrain(cell), x, y), x * TILE, y * TILE, null);
+                if (geometry.hasBridge(cell)) {
                     g.setColor(new Color(0x70412E));
                     g.fillRect(x * TILE + 7, y * TILE + 7, 22, 22);
                     g.setColor(new Color(0xCE824B));
