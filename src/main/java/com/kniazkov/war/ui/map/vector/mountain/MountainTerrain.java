@@ -86,6 +86,15 @@ public final class MountainTerrain {
         }
     }
 
+    /** {@return размер исходного квадратного мира} */
+    public int size() {
+        return size;
+    }
+
+    MountainIndex index() {
+        return index;
+    }
+
     /** {@return все конусы: вершины с отрогами по строкам, затем рёбра east/south} */
     public List<MountainCone> cones() {
         return cones;
