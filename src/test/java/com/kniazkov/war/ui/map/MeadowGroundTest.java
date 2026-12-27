@@ -76,10 +76,10 @@ class MeadowGroundTest {
     @Test
     void mixedTerrainKeepsRoadBridgeAndNonplainPriority() {
         var builder = new WorldMapBuilder(64)
-                .terrain(new Cell(10, 10), Terrain.FOREST)
+                .terrain(new Cell(6, 10), Terrain.FOREST)
                 .terrain(new Cell(11, 10), Terrain.HILLS)
                 .terrain(new Cell(12, 10), Terrain.MOUNTAINS)
-                .terrain(new Cell(13, 10), Terrain.SWAMP)
+                .terrain(new Cell(15, 10), Terrain.SWAMP)
                 .terrain(new Cell(8, 8), Terrain.RIVER).bridge(new Cell(8, 8))
                 .road(new Cell(7, 8)).road(new Cell(9, 8))
                 .place(new MapObject(MapObject.Type.CASTLE, new Cell(3, 3)));
@@ -89,7 +89,7 @@ class MeadowGroundTest {
         var rasterizer = new BlockRasterizer(prepared.scene(), prepared.painter(), prepared.padding());
         var image = rasterizer.rasterize(0, 0, new RasterScale(1, 1)).image();
         var direct = new Tiles();
-        for (var cell : List.of(new Cell(10, 10), new Cell(12, 10), new Cell(13, 10))) {
+        for (var cell : List.of(new Cell(6, 10), new Cell(15, 10))) {
             var tile = direct.tile(map.terrain(cell), cell.x(), cell.y());
             assertArrayEquals(tile.getRGB(0, 0, 36, 36, null, 0, 36),
                     image.getRGB(cell.x() * 36, cell.y() * 36, 36, 36, null, 0, 36));
@@ -97,6 +97,11 @@ class MeadowGroundTest {
         assertEquals(new Color(0xFFDA92).getRGB(), image.getRGB(8 * 36 + 18, 8 * 36 + 18));
         assertTrue(prepared.scene().figures().stream().noneMatch(figure ->
                 figure.layer() == FigureLayer.MEADOW && map.terrain(figure.owner()) != Terrain.PLAIN));
+        // Скалы в новом режиме не являются классической плиткой.
+        var rock = new Cell(12, 10);
+        var oldRock = direct.tile(Terrain.MOUNTAINS, rock.x(), rock.y());
+        assertFalse(java.util.Arrays.equals(oldRock.getRGB(0, 0, 36, 36, null, 0, 36),
+                image.getRGB(rock.x() * 36, rock.y() * 36, 36, 36, null, 0, 36)));
         var hill = new Cell(11, 10);
         var tile = direct.tile(Terrain.HILLS, hill.x(), hill.y());
         assertFalse(java.util.Arrays.equals(tile.getRGB(0, 0, 36, 36, null, 0, 36),

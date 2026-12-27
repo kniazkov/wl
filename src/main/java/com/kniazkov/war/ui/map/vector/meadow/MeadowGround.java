@@ -33,7 +33,7 @@ public final class MeadowGround {
             checkpoint();
             for (int x = 0; x < geometry.size(); x++) {
                 var owner = new Cell(x, y);
-                if (LandscapeGeometry.ground(geometry.terrain(owner))) {
+                if (LandscapeGeometry.reliefGround(geometry.terrain(owner))) {
                     add(geometry, owner, result);
                 }
             }

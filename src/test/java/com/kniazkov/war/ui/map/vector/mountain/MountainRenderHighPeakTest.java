@@ -11,6 +11,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MountainRenderHighPeakTest {
@@ -23,6 +24,7 @@ class MountainRenderHighPeakTest {
                 MountainNoise.world());
         var renderer = new MountainRenderer(new MountainProjector(field),
                 new MountainMasker(new MountainTerrain(geometry, List.of())));
+        assertTrue(renderer.mayDraw(renderer.plan(new WorldBounds(530 / 36.0, 500 / 36.0, 16, 16))));
         var full = render(renderer, 530, 500, 640, 650);
         var crop = render(renderer, 530, 500, 576, 576);
         int count = 0;
@@ -40,6 +42,21 @@ class MountainRenderHighPeakTest {
         for (int y = 0; y < crop.getHeight(); y++) {
             for (int x = 0; x < crop.getWidth(); x++) {
                 assertEquals(crop.getRGB(x, y), again.getRGB(x, y));
+            }
+        }
+    }
+
+    @Test
+    void omittedFarRegionReallyHasNoProjectionOrContactOrScree() {
+        var geometry = new LandscapeGeometry(new WorldMapBuilder(64)
+                .terrain(new Cell(16, 16), Terrain.MOUNTAINS).build());
+        var renderer = new MountainRenderer(new MountainTerrain(geometry, List.of()));
+        var area = new WorldBounds(0, 0, 2, 2);
+        assertFalse(renderer.mayDraw(renderer.plan(area)));
+        var image = render(renderer, 0, 0, 72, 72);
+        for (int y = 0; y < image.getHeight(); y++) {
+            for (int x = 0; x < image.getWidth(); x++) {
+                assertEquals(0, image.getRGB(x, y));
             }
         }
     }

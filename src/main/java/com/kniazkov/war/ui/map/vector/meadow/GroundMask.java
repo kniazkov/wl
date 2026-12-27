@@ -6,7 +6,7 @@ import com.kniazkov.war.ui.map.vector.WorldBounds;
 import java.awt.geom.Path2D;
 import java.awt.geom.Rectangle2D;
 
-/** Маска только запрашиваемой области: горизонтальные полосы общего грунта равнины и холмов. */
+/** Маска только запрашиваемой области: горизонтальные полосы общего грунта равнины, холмов и скал. */
 final class GroundMask {
     private GroundMask() {
     }
@@ -20,11 +20,11 @@ final class GroundMask {
         for (int y = top; y < bottom; y++) {
             int x = left;
             while (x < right) {
-                if (!LandscapeGeometry.ground(geometry.terrain(new Cell(x, y)))) {
+                if (!LandscapeGeometry.reliefGround(geometry.terrain(new Cell(x, y)))) {
                     x++;
                 } else {
                     int first = x++;
-                    while (x < right && LandscapeGeometry.ground(geometry.terrain(new Cell(x, y)))) {
+                    while (x < right && LandscapeGeometry.reliefGround(geometry.terrain(new Cell(x, y)))) {
                         x++;
                     }
                     path.append(new Rectangle2D.Double(first, y, x - first, 1), false);

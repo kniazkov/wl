@@ -26,6 +26,10 @@ public final class MountainProjector {
         return MountainProjectionPlan.forArea(area, margin);
     }
 
+    boolean mayProject(MountainProjectionPlan plan) {
+        return field.mayRise(plan.sourcePlan());
+    }
+
     /**
      * Консервативный общий резерв: учитывает даже сумму всех буферов фаз,
      * хотя временный максимум конусов исчезает до выделения массивов проекции.
