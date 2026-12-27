@@ -5,7 +5,7 @@ package com.kniazkov.war.ui.map.vector;
  * @param interior публикуемая область в физических пикселях
  * @param padded временная область в физических пикселях
  * @param area та же временная область в мировых клеточных единицах
- * @param scratchBytes дополнительная верхняя граница пиксельных буферов художника
+ * @param scratchBytes дополнительная верхняя граница рабочих буферов художника
  */
 public record RasterPlan(DeviceBounds interior, DeviceBounds padded, WorldBounds area, long scratchBytes) {
     /** Проверяет неотрицательный рабочий резерв. */
@@ -26,8 +26,8 @@ public record RasterPlan(DeviceBounds interior, DeviceBounds padded, WorldBounds
     }
 
     /**
-     * Оценивает консервативно оба ARGB_PRE буфера и пиксельный резерв художника.
-     * @return число байтов пикселей, без заголовков Java и временной геометрии художника
+     * Оценивает консервативно оба ARGB_PRE буфера и рабочий резерв художника.
+     * @return число байтов учитываемых буферов, без заголовков Java
      */
     public long pixelBytes() {
         return Math.addExact(Math.addExact(interior.bytes(), padded.bytes()), scratchBytes);

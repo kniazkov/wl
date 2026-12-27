@@ -1,6 +1,7 @@
 package com.kniazkov.war.ui.map.vector.hill;
 
 import com.kniazkov.war.ui.map.vector.WorldBounds;
+import com.kniazkov.war.ui.map.vector.RasterScale;
 import java.util.Objects;
 import java.util.concurrent.CancellationException;
 
@@ -25,6 +26,29 @@ public final class HillProjector {
      */
     public HillProjectionPlan plan(WorldBounds area) {
         return HillProjectionPlan.forArea(area, margin);
+    }
+
+    /**
+     * Проверяет, может ли область содержать светотень. Если в соседстве всех
+     * экранных узлов нет HILLS, HillFade равен нулю независимо от высоты.
+     * Это только отсечение рисования: полная проекция глубины остаётся доступна.
+     * @param plan логическая рабочая сетка
+     * @return возможна ненулевая светотень
+     */
+    public boolean mayShade(HillProjectionPlan plan) {
+        int cell = RasterScale.CELL_PIXELS;
+        int left = Math.floorDiv(plan.left(), cell) - 1;
+        int top = Math.floorDiv(plan.top(), cell) - 1;
+        int right = Math.floorDiv(plan.right() - 1, cell) + 1;
+        int bottom = Math.floorDiv(plan.bottom() - 1, cell) + 1;
+        for (int y = top; y <= bottom; y++) {
+            for (int x = left; x <= right; x++) {
+                if (field.hill(x, y)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /**

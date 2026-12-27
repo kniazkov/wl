@@ -120,17 +120,41 @@ public final class LandscapeGeometry {
     }
 
     /**
+     * Исходная непрерывная поверхность равнины и холмов, без изменения игрового рельефа.
+     * @param terrain тип клетки
+     * @return поверхность общего грунта
+     */
+    public static boolean ground(Terrain terrain) {
+        return terrain == Terrain.PLAIN || terrain == Terrain.HILLS;
+    }
+
+    /**
      * Проверяет площадку для травы: все статические препятствия исключены целиком.
      * @param x мировая колонка
      * @param y мировая строка
      * @return свободная исходная равнина в границах мира
      */
     public boolean meadowCell(int x, int y) {
+        return freeGround(x, y, false);
+    }
+
+    /**
+     * Мелкая фактура грунта допускается на холмах, но не крупные луговые группы.
+     * @param x мировая колонка
+     * @param y мировая строка
+     * @return свободная клетка общей поверхности
+     */
+    public boolean surfaceCell(int x, int y) {
+        return freeGround(x, y, true);
+    }
+
+    private boolean freeGround(int x, int y, boolean hills) {
         if (x < 0 || x >= size || y < 0 || y >= size) {
             return false;
         }
         int value = cells[y * size + x];
-        return (value & TERRAIN_MASK) == Terrain.PLAIN.ordinal()
+        int terrain = value & TERRAIN_MASK;
+        return (terrain == Terrain.PLAIN.ordinal() || hills && terrain == Terrain.HILLS.ordinal())
                 && (value & (ROAD | BRIDGE | TERRAIN_MASK << OBJECT_SHIFT)) == 0;
     }
 

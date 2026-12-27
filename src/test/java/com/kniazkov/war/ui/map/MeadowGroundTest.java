@@ -6,6 +6,7 @@ import com.kniazkov.war.core.map.Terrain;
 import com.kniazkov.war.core.setup.map.WorldMapBuilder;
 import com.kniazkov.war.ui.map.vector.BlockRasterizer;
 import com.kniazkov.war.ui.map.vector.LandscapeGeometry;
+import com.kniazkov.war.ui.map.vector.FigureLayer;
 import com.kniazkov.war.ui.map.vector.RasterCache;
 import com.kniazkov.war.ui.map.vector.RasterKey;
 import com.kniazkov.war.ui.map.vector.RasterScale;
@@ -17,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 class MeadowGroundTest {
     @Test
@@ -87,14 +89,18 @@ class MeadowGroundTest {
         var rasterizer = new BlockRasterizer(prepared.scene(), prepared.painter(), prepared.padding());
         var image = rasterizer.rasterize(0, 0, new RasterScale(1, 1)).image();
         var direct = new Tiles();
-        for (var cell : List.of(new Cell(10, 10), new Cell(11, 10), new Cell(12, 10), new Cell(13, 10))) {
+        for (var cell : List.of(new Cell(10, 10), new Cell(12, 10), new Cell(13, 10))) {
             var tile = direct.tile(map.terrain(cell), cell.x(), cell.y());
             assertArrayEquals(tile.getRGB(0, 0, 36, 36, null, 0, 36),
                     image.getRGB(cell.x() * 36, cell.y() * 36, 36, 36, null, 0, 36));
         }
         assertEquals(new Color(0xFFDA92).getRGB(), image.getRGB(8 * 36 + 18, 8 * 36 + 18));
         assertTrue(prepared.scene().figures().stream().noneMatch(figure ->
-                map.terrain(figure.owner()) != Terrain.PLAIN));
+                figure.layer() == FigureLayer.MEADOW && map.terrain(figure.owner()) != Terrain.PLAIN));
+        var hill = new Cell(11, 10);
+        var tile = direct.tile(Terrain.HILLS, hill.x(), hill.y());
+        assertFalse(java.util.Arrays.equals(tile.getRGB(0, 0, 36, 36, null, 0, 36),
+                image.getRGB(hill.x() * 36, hill.y() * 36, 36, 36, null, 0, 36)));
     }
 
     @Test

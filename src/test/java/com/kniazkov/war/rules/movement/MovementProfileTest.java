@@ -34,6 +34,18 @@ final class MovementProfileTest {
     private static final Cell MOUNTAIN = new Cell(21, 3);
 
     @Test
+    void spearAndOrcKeepTheLogicalBoundaryOfHills() {
+        var plain = new Cell(1, 1);
+        var hill = new Cell(2, 1);
+        var map = new WorldMapBuilder(64).terrain(hill, Terrain.HILLS).build();
+        var spear = MovementProfile.of(TYPES, TYPES.spearman());
+        var orc = MovementProfile.of(TYPES, TYPES.orc());
+        assertEquals(OptionalInt.of(2), spear.entryCost(map, plain));
+        assertEquals(OptionalInt.of(4), spear.entryCost(map, hill));
+        assertEquals(OptionalInt.of(2), orc.entryCost(map, hill));
+    }
+
+    @Test
     void everyProfileAcrossTerrainStructuresRoadWaterBridgeAndAliasesHasExactPrice() {
         var map = map();
         for (var cell : cells()) {
