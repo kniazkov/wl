@@ -183,11 +183,17 @@ class MapBackgroundComparisonTest {
         var g = image.createGraphics();
         try {
             var words = new Words(language);
-            var font = g.getFontMetrics(new Font(Font.SANS_SERIF, Font.BOLD, 14));
             for (String key : List.of("background.classic", "background.vector")) {
                 String label = words.text(key);
                 assertNotEquals(key, label);
-                assertTrue(font.stringWidth(label) < 256);
+                for (String family : List.of(Font.SANS_SERIF, Font.DIALOG, Font.SERIF,
+                        Font.MONOSPACED, Font.DIALOG_INPUT)) {
+                    var font = g.getFontMetrics(new Font(family, Font.BOLD, 14));
+                    int width = font.stringWidth(label);
+                    // Оставляем запас слева и справа, независимо от подстановки шрифта конкретной ОС.
+                    assertTrue(width <= Camera.MINI - 16,
+                            () -> language + ": " + family + " / " + label + " = " + width);
+                }
             }
         } finally {
             g.dispose();
