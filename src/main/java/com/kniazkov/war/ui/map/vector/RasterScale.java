@@ -12,12 +12,13 @@ public record RasterScale(double x, double y) {
     public static final int CELL_PIXELS = 36;
     // Даже при предельном уменьшении и максимальном запасе рабочая область
     // меньше минимального мира из 64 клеток; меньший масштаб требует резервного фона.
-    private static final double MIN = 0.25;
+    /** Минимальное поддержанное физическое масштабирование. */
+    public static final double MIN_RATIO = 0.25;
     private static final double MAX = 2.000000001;
 
     /** Ограничивает размер буфера; небольшой допуск учитывает точность умножения масштаба ОС на ratio. */
     public RasterScale {
-        if (!Double.isFinite(x) || !Double.isFinite(y) || x < MIN || y < MIN || x > MAX || y > MAX) {
+        if (!Double.isFinite(x) || !Double.isFinite(y) || x < MIN_RATIO || y < MIN_RATIO || x > MAX || y > MAX) {
             throw new IllegalArgumentException("Недопустимый физический масштаб карты");
         }
     }

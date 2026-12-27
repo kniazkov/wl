@@ -21,6 +21,8 @@ import com.kniazkov.war.ui.map.vector.LandscapeGeometry;
 import com.kniazkov.war.ui.map.vector.RasterScale;
 import com.kniazkov.war.ui.map.vector.VectorFigure;
 import com.kniazkov.war.ui.map.vector.hill.HillField;
+import com.kniazkov.war.ui.map.vector.hill.HillProjector;
+import com.kniazkov.war.ui.map.vector.WorldBounds;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
@@ -119,7 +121,10 @@ final class ScenePersistenceTest {
         var renderer = new BlockRasterizer(prepared.scene(), prepared.painter(), prepared.padding());
         var block = renderer.rasterize(0, 0, new RasterScale(1, 1));
         var hills = new HillField(prepared.scene().geometry());
-        double[] heights = {hills.elevation(414, 378), hills.elevation(450, 378), hills.maxHeight()};
+        var projector = new HillProjector(hills);
+        var projection = projector.project(projector.plan(new WorldBounds(10, 9, 13, 11)));
+        double[] heights = {hills.elevation(414, 378), hills.elevation(450, 378), hills.maxHeight(),
+                projection.sourceY(414, 378), projection.shade(414, 378)};
         return new Meadow(prepared.scene().figures(), MeadowRasterFixture.pixels(block.image()), heights);
     }
 
