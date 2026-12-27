@@ -12,6 +12,7 @@ import com.kniazkov.war.core.view.Inspection;
 import com.kniazkov.war.core.view.RuinsInspectionView;
 import com.kniazkov.war.ui.desk.Ink;
 import com.kniazkov.war.ui.desk.Sheet;
+import java.awt.Color;
 import java.awt.Font;
 import java.awt.Rectangle;
 import java.util.List;
@@ -59,6 +60,33 @@ final class MapDetails {
                     units(sheet, stack.units().stream().map(unit -> unit.type()).toList())));
             view.stack(cell).ifPresent(stack -> line(sheet, area, 38, units(sheet, stack.types())));
         }
+    }
+
+    void bar(Sheet sheet, Rectangle area, Playback playback, Squad squad, Orders orders) {
+        if (playback.opposing()) {
+            playback.column(sheet, area);
+        } else if (squad.shown().isEmpty()) {
+            draw(sheet, squad.cell(), area);
+        } else {
+            UnitCards.draw(sheet, area, squad.shown(), squad.members(), unit -> {
+                if (orders.ready()) {
+                    squad.toggle(unit);
+                }
+            });
+        }
+    }
+
+    void overlay(Sheet sheet, Cell cell, Rectangle area, boolean modal) {
+        if (cell == null || modal) {
+            return;
+        }
+        sheet.block();
+        var g = sheet.pen();
+        g.setColor(new Color(255, 255, 255, 26));
+        g.fillRect(0, 0, sheet.width(), sheet.height());
+        draw(sheet, cell, area);
+        g.setColor(Ink.GOLD);
+        g.drawRect(area.x, area.y, area.width - 1, area.height - 1);
     }
 
     private Optional<Town> castle(Cell cell) {

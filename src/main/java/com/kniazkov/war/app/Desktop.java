@@ -9,6 +9,7 @@ import com.kniazkov.war.ui.desk.GamePanel;
 import com.kniazkov.war.ui.desk.Page;
 import com.kniazkov.war.ui.desk.Preferences;
 import com.kniazkov.war.ui.desk.Words;
+import com.kniazkov.war.ui.map.RasterDisplay;
 import com.kniazkov.war.ui.menu.DeletePage;
 import com.kniazkov.war.ui.menu.Notice;
 import com.kniazkov.war.ui.menu.OptionsPage;
@@ -30,6 +31,7 @@ final class Desktop {
     private final GameProfile profile;
     private final GamePanel panel;
     private final DesktopJobs jobs;
+    private final RasterDisplay raster;
     private final ExecutorService files = Executors.newSingleThreadExecutor();
     private final ExecutorService workers = Executors.newFixedThreadPool(2, Thread.ofPlatform().daemon().factory());
     private Preferences options;
@@ -47,6 +49,7 @@ final class Desktop {
         this.profile = profile;
         options = profile.settings();
         panel = window.panel();
+        raster = new RasterDisplay(panel::repaint);
         jobs = new DesktopJobs(panel, files, () -> closing);
     }
 
@@ -133,6 +136,7 @@ final class Desktop {
         try {
             match = new Match(number, queue, panel, this::pause, this::menu,
                     problem -> error("readError", problem, this::menu, () -> open(number)));
+            match.page().useRaster(raster);
             match.resume();
         } catch (RuntimeException problem) {
             stopLoad();
@@ -204,6 +208,7 @@ final class Desktop {
             return;
         }
         closing = true;
+        raster.close();
         if (creation != null) {
             creation.cancel();
         }

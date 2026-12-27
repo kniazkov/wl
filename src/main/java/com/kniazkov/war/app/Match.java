@@ -222,5 +222,6 @@ final class Match implements AutoCloseable {
         paused = true;
         input.close();
         page.skip();
+        page.closeGraphics();
     }
 }

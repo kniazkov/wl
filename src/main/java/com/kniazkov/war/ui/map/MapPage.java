@@ -4,11 +4,9 @@ import com.kniazkov.war.core.command.request.CommandRequest;
 import com.kniazkov.war.core.event.MoveEvent;
 import com.kniazkov.war.core.event.RejectionReason;
 import com.kniazkov.war.core.map.Cell;
-import com.kniazkov.war.ui.desk.Ink;
 import com.kniazkov.war.ui.desk.Page;
 import com.kniazkov.war.ui.desk.Sheet;
 import com.kniazkov.war.ui.input.CommandControls;
-import java.awt.Color;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.event.KeyEvent;
@@ -21,6 +19,7 @@ public final class MapPage implements Page, CommandControls {
     private final Runnable menu;
     private final Runnable finish;
     private final Landscape world;
+    private final ComparisonBackground background;
     private final Overview mini;
     private final Routes routes;
     private final Camera camera;
@@ -53,7 +52,8 @@ public final class MapPage implements Page, CommandControls {
         playback = new Playback(camera, refresh, initial.player().key().spectator());
         squad = new Squad(home);
         var roads = RoadSegment.on(view.map());
-        world = new Landscape(view, roads);
+        background = new ComparisonBackground(view.map(), roads);
+        world = new Landscape(view, background);
         mini = new Overview(view, roads);
         routes = new Routes(view.map());
         orders = new Orders(camera, squad, send, refresh);
@@ -148,11 +148,12 @@ public final class MapPage implements Page, CommandControls {
                     p -> camera.cell(p).map(this::origin).ifPresent(orders::click));
         }
         var details = new MapDetails(view);
-        bar(sheet, new Rectangle(0, height, width, 96), details);
+        details.bar(sheet, new Rectangle(0, height, width, 96), playback, squad, orders);
         buttons.finances(sheet, width, state);
         mini.sidebar(sheet, camera, width + 16, state.player().key().spectator());
+        background.button(sheet, width + 16);
         buttons.draw(sheet, state, playback);
-        inspection(sheet, width, height, details);
+        details.overlay(sheet, temporary, new Rectangle(0, top ? 50 : height - 124, width, 96), orders.modal());
         playback.overlay(sheet);
         if (playback.controlsVisible() && temporary == null) {
             buttons.watch(sheet, state, playback);
@@ -162,31 +163,22 @@ public final class MapPage implements Page, CommandControls {
         }
     }
 
-    private void bar(Sheet sheet, Rectangle bar, MapDetails details) {
-        if (playback.opposing()) {
-            playback.column(sheet, bar);
-        } else if (squad.shown().isEmpty()) {
-            details.draw(sheet, squad.cell(), bar);
-        } else {
-            UnitCards.draw(sheet, bar, squad.shown(), squad.members(), unit -> {
-                if (orders.ready()) {
-                    squad.toggle(unit);
-                }
-            });
-        }
+    @Override
+    public void repaintWith(Runnable repaint) {
+        background.repaintWith(repaint);
     }
 
-    private void inspection(Sheet sheet, int width, int height, MapDetails details) {
-        if (temporary != null && !orders.modal()) {
-            sheet.block();
-            var g = sheet.pen();
-            g.setColor(new Color(255, 255, 255, 26));
-            g.fillRect(0, 0, sheet.width(), sheet.height());
-            int y = top ? 50 : height - 124;
-            details.draw(sheet, temporary, new Rectangle(0, y, width, 96));
-            g.setColor(Ink.GOLD);
-            g.drawRect(0, y, width - 1, 95);
-        }
+    /**
+     * Подключает принадлежащий окну исполнитель для последовательных партий.
+     * @param raster общий исполнитель
+     */
+    public void useRaster(RasterDisplay raster) {
+        background.use(raster);
+    }
+
+    /** Освобождает фон карты при окончательном выходе из сеанса. */
+    public void closeGraphics() {
+        background.close();
     }
 
     @Override

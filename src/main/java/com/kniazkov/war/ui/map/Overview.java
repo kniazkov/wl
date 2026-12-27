@@ -50,9 +50,9 @@ final class Overview {
         sheet.drag(new Rectangle(x, 16, MINI, MINI), p -> camera.navigate(p.x - x, p.y - 16));
         for (var mode : Overview.Mode.values()) {
             int left = x + mode.ordinal() % 2 * 131;
-            int y = 282 + mode.ordinal() / 2 * 36;
+            int y = 282 + mode.ordinal() / 2 * 28;
             String label = spectator && mode == Mode.OWN ? "activeTroops" : "mode." + mode;
-            sheet.button(new Rectangle(left, y, 125, 31), sheet.text(label), Style.of(mode() == mode),
+            sheet.button(new Rectangle(left, y, 125, 24), sheet.text(label), Style.of(mode() == mode),
                     () -> select(mode));
         }
     }

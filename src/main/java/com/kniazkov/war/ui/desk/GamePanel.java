@@ -78,6 +78,7 @@ public final class GamePanel extends JPanel {
     public void showPage(Page next) {
         page.inspect(Optional.empty());
         page = next;
+        page.repaintWith(this::repaint);
         reset();
         requestFocusInWindow();
     }
