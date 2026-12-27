@@ -26,6 +26,7 @@ import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -134,6 +135,33 @@ final class MapNavigationTest {
     void minimapStillCentersImmediatelyAndDoesNotOrderMovement() throws Exception {
         EventQueue.invokeAndWait(() -> {
             open(1);
+            click(234, 126);
+            press(916, 50);
+            drag(1000, 148);
+            release(1000, 148);
+            assertTrue(sent.isEmpty());
+            click(432, 252);
+            expectMove(30, 33);
+        });
+    }
+
+    @Test
+    void allCastleCornersOpenIdenticalSelectionAndMinimapStillUsesWorldCoordinates() throws Exception {
+        EventQueue.invokeAndWait(() -> {
+            open(1);
+            int[] expected = null;
+            for (var cell : List.of(HOME, new Cell(4, 3), new Cell(3, 4), new Cell(4, 4))) {
+                click(cell.x() * 36 + 18, cell.y() * 36 + 18);
+                var pixels = screen.getRGB(0, 0, screen.getWidth(), screen.getHeight(), null, 0, screen.getWidth());
+                if (expected == null) {
+                    expected = pixels;
+                } else {
+                    assertArrayEquals(expected, pixels);
+                }
+                assertTrue(sent.isEmpty());
+                page.back();
+                paint();
+            }
             click(234, 126);
             press(916, 50);
             drag(1000, 148);
