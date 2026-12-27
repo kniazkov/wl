@@ -3,6 +3,7 @@ package com.kniazkov.war.ui.map;
 import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.map.MapObject;
 import com.kniazkov.war.core.map.Terrain;
+import com.kniazkov.war.core.map.WorldMap;
 import com.kniazkov.war.core.setup.castle.CastleSpec;
 import com.kniazkov.war.core.setup.map.WorldMapBuilder;
 import com.kniazkov.war.core.side.Side;
@@ -14,8 +15,11 @@ import com.kniazkov.war.engine.visibility.PositionInspection;
 import com.kniazkov.war.session.archive.SavedGames;
 import com.kniazkov.war.session.queue.SaveFailure;
 import com.kniazkov.war.storage.GameDirectory;
+import com.kniazkov.war.ui.map.vector.BlockRasterizer;
 import com.kniazkov.war.ui.map.vector.FigureLayer;
 import com.kniazkov.war.ui.map.vector.LandscapeGeometry;
+import com.kniazkov.war.ui.map.vector.RasterScale;
+import com.kniazkov.war.ui.map.vector.VectorFigure;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
@@ -50,7 +54,7 @@ final class ScenePersistenceTest {
             var game = game(size);
             var control = save(game, root.resolve("control-" + size));
             var before = game.snapshot();
-            paint(game);
+            var meadow = paint(game);
             assertEquals(before, game.snapshot());
             var withDrawing = save(game, root.resolve("drawing-" + size));
             assertArrayEquals(control.map(), withDrawing.map());
@@ -60,6 +64,9 @@ final class ScenePersistenceTest {
             var first = new LandscapeGeometry(game.world().map());
             var loaded = new LandscapeGeometry(withDrawing.game().world().map());
             assertEquals(first.fingerprint(), loaded.fingerprint());
+            var reopened = meadow(withDrawing.game().world().map());
+            assertEquals(meadow.figures(), reopened.figures());
+            assertArrayEquals(meadow.pixels(), reopened.pixels());
             assertEquals(first.variation(BRIDGE, FigureLayer.BRIDGE, 1, 0),
                     loaded.variation(BRIDGE, FigureLayer.BRIDGE, 1, 0));
             compareRandom(control.game(), withDrawing.game());
@@ -86,7 +93,7 @@ final class ScenePersistenceTest {
         return GameState.start(world, Side.RED, 991);
     }
 
-    private static void paint(GameState game) {
+    private static Meadow paint(GameState game) {
         var view = new PositionInspection(game.world(), Side.RED);
         var landscape = new Landscape(view, RoadSegment.on(view.map()));
         var camera = new Camera(view.map().size(), BRIDGE);
@@ -101,6 +108,17 @@ final class ScenePersistenceTest {
         } finally {
             g.dispose();
         }
+        return meadow(view.map());
+    }
+
+    private static Meadow meadow(WorldMap map) {
+        var prepared = ClassicScene.prepare(new ClassicBackground(map, RoadSegment.on(map)));
+        var renderer = new BlockRasterizer(prepared.scene(), prepared.painter(), prepared.padding());
+        var block = renderer.rasterize(0, 0, new RasterScale(1, 1));
+        return new Meadow(prepared.scene().figures(), MeadowRasterFixture.pixels(block.image()));
+    }
+
+    private record Meadow(List<VectorFigure> figures, int[] pixels) {
     }
 
     private static Saved save(GameState game, Path folder) throws IOException {

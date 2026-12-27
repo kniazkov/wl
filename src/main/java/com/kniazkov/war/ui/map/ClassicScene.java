@@ -1,23 +1,41 @@
 package com.kniazkov.war.ui.map;
 
 import com.kniazkov.war.ui.map.vector.PreparedRaster;
+import com.kniazkov.war.ui.map.vector.DeviceBounds;
+import com.kniazkov.war.ui.map.vector.LandscapeGeometry;
+import com.kniazkov.war.ui.map.vector.ScenePainter;
+import com.kniazkov.war.ui.map.vector.VectorFigure;
+import java.util.List;
 import com.kniazkov.war.ui.map.vector.RasterPadding;
 import com.kniazkov.war.ui.map.vector.VectorScene;
 import com.kniazkov.war.ui.map.vector.WorldBounds;
+import com.kniazkov.war.ui.map.vector.meadow.MeadowGround;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
-import java.util.List;
 
-/** Начальное наполнение нового пути: ещё не перенесённые рисунки из общего классического художника. */
-final class ClassicScene {
-    private ClassicScene() {
+/** Новый луг и ещё не перенесённые рисунки из общего классического художника. */
+final class ClassicScene implements ScenePainter {
+    private final ClassicBackground classic;
+
+    private ClassicScene(ClassicBackground classic) {
+        this.classic = classic;
     }
 
     static PreparedRaster prepare(ClassicBackground classic) {
         // Описание сцены подготавливается работником. Существующая география карты неизменяема.
-        var scene = new VectorScene(classic.geometry(), List.of());
-        return new PreparedRaster(scene, (pen, geometry, area, figures) ->
-                draw(classic, pen, area, geometry.size()), RasterPadding.DEFAULT);
+        var scene = new VectorScene(classic.geometry(), MeadowGround.figures(classic.geometry()));
+        return new PreparedRaster(scene, new ClassicScene(classic), RasterPadding.DEFAULT);
+    }
+
+    @Override
+    public void draw(Graphics2D pen, LandscapeGeometry geometry, WorldBounds area, List<VectorFigure> figures) {
+        MeadowGround.draw(pen, geometry, area, figures);
+        draw(classic, pen, area, geometry.size());
+    }
+
+    @Override
+    public long scratchBytes(DeviceBounds padded) {
+        return MeadowGround.scratchBytes(padded);
     }
 
     private static void draw(ClassicBackground classic, Graphics2D pen, WorldBounds area, int size) {
@@ -29,7 +47,9 @@ final class ClassicScene {
         try {
             // Растеризатор работает в клетках, старый художник в логических пикселях.
             g.scale(1.0 / Camera.TILE, 1.0 / Camera.TILE);
-            classic.draw(g, new Rectangle(x, y, right - x, bottom - y));
+            var visible = new Rectangle(x, y, right - x, bottom - y);
+            classic.terrain(g, visible, false);
+            classic.features(g, visible);
         } finally {
             g.dispose();
         }

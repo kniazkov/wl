@@ -1,6 +1,7 @@
 package com.kniazkov.war.ui.map;
 
 import com.kniazkov.war.core.map.Cell;
+import com.kniazkov.war.core.map.Terrain;
 import com.kniazkov.war.core.map.WorldMap;
 import com.kniazkov.war.ui.map.vector.LandscapeGeometry;
 import java.awt.BasicStroke;
@@ -30,18 +31,25 @@ final class ClassicBackground implements MapBackground {
 
     @Override
     public void draw(Graphics2D g, Rectangle visible) {
-        terrain(g, visible);
+        terrain(g, visible, true);
+        features(g, visible);
+    }
+
+    void features(Graphics2D g, Rectangle visible) {
         coast.draw(g, visible);
         // Оба штриха всей сети остаются в прежнем порядке, в том числе вне рамки кадра.
         roads(g, visible, 8, new Color(0x813F2B));
         roads(g, visible, 5, new Color(0xFFDA92));
     }
 
-    private void terrain(Graphics2D g, Rectangle area) {
+    void terrain(Graphics2D g, Rectangle area, boolean includePlain) {
         for (int y = area.y; y < area.y + area.height; y++) {
             for (int x = area.x; x < area.x + area.width; x++) {
                 var cell = new Cell(x, y);
-                g.drawImage(tiles.tile(geometry.terrain(cell), x, y), x * TILE, y * TILE, null);
+                var terrain = geometry.terrain(cell);
+                if (includePlain || terrain != Terrain.PLAIN) {
+                    g.drawImage(tiles.tile(terrain, x, y), x * TILE, y * TILE, null);
+                }
                 if (geometry.hasBridge(cell)) {
                     g.setColor(new Color(0x70412E));
                     g.fillRect(x * TILE + 7, y * TILE + 7, 22, 22);

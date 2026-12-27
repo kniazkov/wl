@@ -1,0 +1,112 @@
+package com.kniazkov.war.ui.map;
+
+import com.kniazkov.war.core.map.Cell;
+import com.kniazkov.war.core.map.MapObject;
+import com.kniazkov.war.core.map.Terrain;
+import com.kniazkov.war.core.setup.map.WorldMapBuilder;
+import com.kniazkov.war.ui.map.vector.BlockRasterizer;
+import com.kniazkov.war.ui.map.vector.LandscapeGeometry;
+import com.kniazkov.war.ui.map.vector.RasterCache;
+import com.kniazkov.war.ui.map.vector.RasterKey;
+import com.kniazkov.war.ui.map.vector.RasterScale;
+import com.kniazkov.war.ui.map.vector.meadow.MeadowGround;
+import java.awt.Color;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class MeadowGroundTest {
+    @Test
+    void deterministicCompactWorldDescriptionAndSharedSamples() {
+        for (int size : List.of(64, 128, 256)) {
+            var geometry = new LandscapeGeometry(new WorldMapBuilder(size).build());
+            var first = MeadowGround.figures(geometry);
+            var second = MeadowGround.figures(new LandscapeGeometry(new WorldMapBuilder(size).build()));
+            assertEquals(first, second);
+            double density = (double) first.size() / (size * size);
+            assertTrue(density > 1.35 && density < 1.7, () -> "Плотность " + density);
+            assertEquals(192, MeadowGround.sampleCount());
+            assertTrue(first.stream().allMatch(figure -> figure.sample() < MeadowGround.sampleCount()));
+            assertTrue(first.stream().anyMatch(figure -> figure.bounds().left() < figure.owner().x() - 2));
+        }
+    }
+
+    @Test
+    void fourBlockSeamMatchesIndependentOnePassAtAllScales() {
+        var map = new WorldMapBuilder(64).build();
+        var prepared = ClassicScene.prepare(new ClassicBackground(map, List.of()));
+        for (double ratio : List.of(0.25, 0.5, 0.75, 1.0, 1.2349, 1.25, 1.5, 1.75, 2.0)) {
+            var scale = new RasterScale(ratio, ratio);
+            var assembled = MeadowRasterFixture.assemble(prepared, 1, 1, scale);
+            var reference = MeadowRasterFixture.onePass(prepared, 1, 1, scale);
+            int split = scale.edgeX(32) - scale.edgeX(16);
+            var diff = MeadowRasterFixture.compare(assembled, reference, split, split);
+            assertEquals(0, diff.seam(), () -> ratio + ": " + diff);
+            assertEquals(0, diff.changed(), () -> ratio + ": " + diff);
+        }
+    }
+
+    @Test
+    void mixedTerrainKeepsRoadBridgeAndNonplainPriority() {
+        var builder = new WorldMapBuilder(64)
+                .terrain(new Cell(10, 10), Terrain.FOREST)
+                .terrain(new Cell(11, 10), Terrain.HILLS)
+                .terrain(new Cell(12, 10), Terrain.MOUNTAINS)
+                .terrain(new Cell(13, 10), Terrain.SWAMP)
+                .terrain(new Cell(8, 8), Terrain.RIVER).bridge(new Cell(8, 8))
+                .road(new Cell(7, 8)).road(new Cell(9, 8))
+                .place(new MapObject(MapObject.Type.CASTLE, new Cell(3, 3)));
+        var map = builder.build();
+        var classic = new ClassicBackground(map, RoadSegment.on(map));
+        var prepared = ClassicScene.prepare(classic);
+        var rasterizer = new BlockRasterizer(prepared.scene(), prepared.painter(), prepared.padding());
+        var image = rasterizer.rasterize(0, 0, new RasterScale(1, 1)).image();
+        var direct = new Tiles();
+        for (var cell : List.of(new Cell(10, 10), new Cell(11, 10), new Cell(12, 10), new Cell(13, 10))) {
+            var tile = direct.tile(map.terrain(cell), cell.x(), cell.y());
+            assertArrayEquals(tile.getRGB(0, 0, 36, 36, null, 0, 36),
+                    image.getRGB(cell.x() * 36, cell.y() * 36, 36, 36, null, 0, 36));
+        }
+        assertEquals(new Color(0xFFDA92).getRGB(), image.getRGB(8 * 36 + 18, 8 * 36 + 18));
+        assertTrue(prepared.scene().figures().stream().noneMatch(figure ->
+                map.terrain(figure.owner()) != Terrain.PLAIN));
+    }
+
+    @Test
+    void edgeAndEvictionPreservePixelsAndReleaseWorkingBuffers() {
+        var map = new WorldMapBuilder(64).build();
+        var prepared = ClassicScene.prepare(new ClassicBackground(map, List.of()));
+        var scale = new RasterScale(1, 1);
+        var edge = MeadowRasterFixture.assemble(prepared, 0, 0, scale);
+        var full = MeadowRasterFixture.onePass(prepared, 0, 0, scale);
+        assertEquals(0, MeadowRasterFixture.compare(edge, full, 576, 576).changed());
+        var renderer = new BlockRasterizer(prepared.scene(), prepared.painter(), prepared.padding());
+        var key = new RasterKey(prepared.scene(), "meadow", scale, 0, 0);
+        var other = new RasterKey(prepared.scene(), "meadow", scale, 1, 0);
+        var plan = renderer.plan(0, 0, scale);
+        long paddedBytes = 4L * plan.padded().width() * plan.padded().height();
+        assertEquals(paddedBytes, plan.scratchBytes());
+        assertEquals(4L * plan.interior().width() * plan.interior().height() + 2 * paddedBytes,
+                plan.pixelBytes());
+        var tooSmall = new RasterCache(plan.pixelBytes() - 1);
+        assertTrue(tooSmall.reserve(key, plan).isEmpty());
+        assertEquals(0, tooSmall.usedBytes());
+        var cache = new RasterCache(plan.pixelBytes());
+        int[] old = raster(cache, renderer, key);
+        raster(cache, renderer, other);
+        assertTrue(cache.find(key).isEmpty());
+        assertArrayEquals(old, raster(cache, renderer, key));
+        assertEquals(0, cache.reservedBytes());
+        assertTrue(cache.usedBytes() <= cache.budget());
+    }
+
+    private static int[] raster(RasterCache cache, BlockRasterizer renderer, RasterKey key) {
+        var token = cache.reserve(key, renderer.plan(key.column(), key.row(), key.scale())).orElseThrow();
+        var block = renderer.rasterize(key.column(), key.row(), key.scale());
+        assertTrue(cache.complete(token, block));
+        return MeadowRasterFixture.pixels(block.image());
+    }
+}
