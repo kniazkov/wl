@@ -50,6 +50,28 @@ class MeadowGroundTest {
     }
 
     @Test
+    void grassMixedMapAcrossFourBlocksMatchesOnePass() {
+        var map = new WorldMapBuilder(64)
+                .terrain(new Cell(31, 32), Terrain.FOREST)
+                .terrain(new Cell(32, 31), Terrain.HILLS)
+                .terrain(new Cell(32, 32), Terrain.RIVER).bridge(new Cell(32, 32))
+                .road(new Cell(31, 32)).road(new Cell(33, 32))
+                .place(new MapObject(MapObject.Type.CASTLE, new Cell(30, 30)))
+                .place(new MapObject(MapObject.Type.TEMPLE, new Cell(34, 32))).build();
+        var prepared = ClassicScene.prepare(new ClassicBackground(map, RoadSegment.on(map)));
+        for (double ratio : List.of(0.25, 0.5, 0.75, 1.0, 1.2349, 1.25, 1.5, 1.75, 2.0)) {
+            var scale = new RasterScale(ratio, ratio);
+            var assembled = MeadowRasterFixture.assemble(prepared, 1, 1, scale);
+            var reference = MeadowRasterFixture.onePass(prepared, 1, 1, scale);
+            int split = scale.edgeX(32) - scale.edgeX(16);
+            var diff = MeadowRasterFixture.compare(assembled, reference, split, split);
+            assertEquals(0, diff.changed(), () -> ratio + ": " + diff);
+            var reversed = MeadowRasterFixture.assemble(prepared, 1, 1, scale, true);
+            assertEquals(0, MeadowRasterFixture.compare(assembled, reversed, split, split).changed());
+        }
+    }
+
+    @Test
     void mixedTerrainKeepsRoadBridgeAndNonplainPriority() {
         var builder = new WorldMapBuilder(64)
                 .terrain(new Cell(10, 10), Terrain.FOREST)
