@@ -16,7 +16,7 @@ code=code.replace('base.fill(-50);','base.fill(-50);\n'+arrays)
          .replace('a[n+W]+=.105;val-=.19','a[n+W]+=.105;boost[n+W]=1;val-=.19')
          .replace('if(depth<12)val-=.135*(1-depth/12);',
          'if(depth<12)val-=.135*(1-depth/12);\n       sources[n]=front-4;depths[n]=depth;tones[n]=Math.min(1,Math.max(.05,val));');
-code+='\nreturn {sources,depths,tones,boost,base,a,toe,shadow,W,H,groups};}';
+code+='\nreturn {sources,depths,tones,boost,base,a,toe,shadow,fragments,W,H,groups};}';
 const project=new Function(code+'\nreturn mountainRange;')();
 const synthetic=[
   [[],[],[],[],[8],[],[],[],[],[]],
@@ -34,6 +34,8 @@ for(let mode=0;mode<6;mode++){
  for(const key of ['sources','depths','tones','boost','base','a','toe','shadow']){
   fs.writeFileSync(path.join(output,'mode-'+mode+'-'+key+'.bin'),Buffer.from(result[key].buffer));
  }
+ fs.writeFileSync(path.join(output,'mode-'+mode+'-original-fragments.svg'),
+   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 360" width="576" height="360">'+result.fragments+'</svg>');
  console.log(JSON.stringify({mode,width:result.W,height:result.H,
   sources:digest(result.sources),depths:digest(result.depths),tones:digest(result.tones),boost:digest(result.boost),
   base:digest(result.base),a:digest(result.a),road:digest(road),toe:digest(result.toe),shadow:digest(result.shadow),
