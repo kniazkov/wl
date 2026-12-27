@@ -3,13 +3,14 @@ package com.kniazkov.war.ui.map;
 import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.view.PlayerPosition;
 import com.kniazkov.war.core.view.RecruitmentView;
+import com.kniazkov.war.ui.map.vector.RasterScale;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.util.Optional;
 
 /** Преобразования основной карты и рамки миникарты в общих координатах. */
 final class Camera {
-    static final int TILE = 36;
+    static final int TILE = RasterScale.CELL_PIXELS;
     static final int MINI = 256;
     private final int size;
     private int centerX;
