@@ -39,7 +39,7 @@ public final class BlockRasterizer {
         }
         var interior = interior(size, column, row, scale);
         var expanded = padding.expand(interior, scale);
-        return new RasterPlan(interior, expanded, expanded.world(scale));
+        return new RasterPlan(interior, expanded, expanded.world(scale), painter.scratchBytes(expanded));
     }
 
     static DeviceBounds interior(int size, int column, int row, RasterScale scale) {

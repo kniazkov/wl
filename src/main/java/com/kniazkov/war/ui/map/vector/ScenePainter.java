@@ -15,4 +15,13 @@ public interface ScenePainter {
      * @param figures пересекающие рабочую область полные фигуры в глобальном порядке
      */
     void draw(Graphics2D pen, LandscapeGeometry geometry, WorldBounds area, List<VectorFigure> figures);
+
+    /**
+     * Верхняя граница дополнительных пиксельных буферов художника до начала вычисления.
+     * @param padded физическая рабочая область
+     * @return число дополнительных байтов, без временной геометрии
+     */
+    default long scratchBytes(DeviceBounds padded) {
+        return 0;
+    }
 }
