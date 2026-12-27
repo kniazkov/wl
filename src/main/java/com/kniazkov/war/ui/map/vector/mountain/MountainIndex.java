@@ -2,6 +2,7 @@ package com.kniazkov.war.ui.map.vector.mountain;
 
 import com.kniazkov.war.ui.map.vector.RasterScale;
 import java.util.List;
+import java.util.BitSet;
 import java.util.function.IntConsumer;
 
 /** Упакованные списки кандидатов по исходным клеткам, включая конечный запас за краем карты. */
@@ -64,6 +65,20 @@ final class MountainIndex {
         for (int i = offsets[k]; i < offsets[k + 1]; i++) {
             consumer.accept(references[i]);
         }
+    }
+
+    BitSet region(int left, int top, int right, int bottom, int count) {
+        var ids = new BitSet(count);
+        int first = Math.clamp(cell(left), 0, side);
+        int end = Math.clamp(cell(right - 1) + 1, 0, side);
+        int last = Math.clamp(cell(bottom - 1) + 1, 0, side);
+        for (int y = Math.clamp(cell(top), 0, side); y < last; y++) {
+            MountainRandom.checkpoint();
+            for (int i = offsets[y * side + first]; i < offsets[y * side + end]; i++) {
+                ids.set(references[i]);
+            }
+        }
+        return ids;
     }
 
     int references() {
