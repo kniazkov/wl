@@ -15,6 +15,8 @@ import com.kniazkov.war.ui.map.vector.meadow.MeadowGroups;
 import com.kniazkov.war.ui.map.vector.hill.HillField;
 import com.kniazkov.war.ui.map.vector.hill.HillProjector;
 import com.kniazkov.war.ui.map.vector.hill.HillContours;
+import com.kniazkov.war.ui.map.vector.mountain.MountainRenderer;
+import com.kniazkov.war.ui.map.vector.mountain.MountainTerrain;
 import java.util.ArrayList;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
@@ -23,11 +25,14 @@ import java.awt.Rectangle;
 final class ClassicScene implements ScenePainter {
     private final ClassicBackground classic;
     private final HillProjector hills;
+    private final MountainRenderer mountains;
 
     private ClassicScene(ClassicBackground classic) {
         this.classic = classic;
         var field = new HillField(classic.geometry());
         hills = field.bumpCount() == 0 ? null : new HillProjector(field);
+        var peaks = new MountainTerrain(classic.geometry(), classic.roads());
+        mountains = peaks.peakCount() == 0 ? null : new MountainRenderer(peaks);
     }
 
     static PreparedRaster prepare(ClassicBackground classic) {
@@ -43,27 +48,59 @@ final class ClassicScene implements ScenePainter {
         MeadowGround.draw(pen, geometry, area, figures);
         GrassField.draw(pen, geometry, area);
         MeadowGroups.draw(pen, figures);
-        // Светотень непрерывна на стыке HILLS/PLAIN. Другие плитки и общие
-        // неподвижные объекты лежат выше; в будущем дороги смогут читать исходную Y.
+        drawHills(pen, area);
+        // Старые леса, вода, берега и настоящая дорога лежат под передними
+        // склонами. Маска гор сохраняет проход и площадки, но допускает
+        // частичное укрытие дороги; игровые отметки рисует Landscape после фона.
+        draw(classic, pen, area, geometry.size());
+        drawMountains(pen, area);
+    }
+
+    private void drawHills(Graphics2D pen, WorldBounds area) {
         if (hills != null) {
             var plan = hills.plan(area);
             if (hills.mayShade(plan)) {
                 HillContours.draw(pen, hills.project(plan));
             }
         }
-        draw(classic, pen, area, geometry.size());
+    }
+
+    private void drawMountains(Graphics2D pen, WorldBounds area) {
+        if (mountains != null) {
+            var plan = mountains.plan(area);
+            if (mountains.mayDraw(plan)) {
+                mountains.draw(pen, plan);
+            }
+        }
     }
 
     @Override
     public long scratchBytes(DeviceBounds padded, WorldBounds area) {
-        long bytes = MeadowGround.scratchBytes(padded);
+        // Поля обеих светотеней существуют только в своих отдельных вызовах.
+        // Растеризатор добавляет padded/interior; резерв грунта оставляем
+        // консервативно на весь вызов, как и до появления скал.
+        return Math.addExact(MeadowGround.scratchBytes(padded),
+                Math.max(hillBytes(area), mountainBytes(area)));
+    }
+
+    private long hillBytes(WorldBounds area) {
         if (hills != null) {
             var plan = hills.plan(area);
             if (hills.mayShade(plan)) {
-                bytes = Math.addExact(bytes, Math.addExact(plan.pixelBytes(), HillContours.scratchBytes(plan)));
+                return Math.addExact(plan.pixelBytes(), HillContours.scratchBytes(plan));
             }
         }
-        return bytes;
+        return 0;
+    }
+
+    private long mountainBytes(WorldBounds area) {
+        if (mountains != null) {
+            var plan = mountains.plan(area);
+            if (mountains.mayDraw(plan)) {
+                return mountains.scratchBytes(plan);
+            }
+        }
+        return 0;
     }
 
     private static void draw(ClassicBackground classic, Graphics2D pen, WorldBounds area, int size) {

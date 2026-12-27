@@ -28,6 +28,10 @@ final class ClassicBackground implements MapBackground {
         return geometry;
     }
 
+    List<RoadSegment> roads() {
+        return roads;
+    }
+
     @Override
     public void draw(Graphics2D g, Rectangle visible) {
         terrain(g, visible, true);
@@ -46,7 +50,7 @@ final class ClassicBackground implements MapBackground {
             for (int x = area.x; x < area.x + area.width; x++) {
                 var cell = new Cell(x, y);
                 var terrain = geometry.terrain(cell);
-                if (includeGround || !LandscapeGeometry.ground(terrain)) {
+                if (includeGround || !LandscapeGeometry.reliefGround(terrain)) {
                     g.drawImage(tiles.tile(terrain, x, y), x * TILE, y * TILE, null);
                 }
                 if (geometry.hasBridge(cell)) {

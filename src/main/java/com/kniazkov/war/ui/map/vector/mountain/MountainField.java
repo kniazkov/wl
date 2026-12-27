@@ -40,6 +40,10 @@ public final class MountainField {
         return domain;
     }
 
+    boolean mayRise(MountainFieldPlan plan) {
+        return index.any(plan);
+    }
+
     /** {@return консервативная максимальная высота именно этого поля} */
     public float maxHeight() {
         return maxHeight;

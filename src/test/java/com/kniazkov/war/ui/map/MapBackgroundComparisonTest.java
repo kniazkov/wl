@@ -43,19 +43,28 @@ class MapBackgroundComparisonTest {
 
     @Test
     void realGamePanelSwitchPreservesSelectionCameraMiniAndCommand() throws Exception {
-        var control = play(root.resolve("classic"), false);
-        var comparison = play(root.resolve("comparison"), true);
+        var control = play(root.resolve("classic"), false, false);
+        var comparison = play(root.resolve("comparison"), true, false);
         assertArrayEquals(control.map(), comparison.map());
         assertArrayEquals(control.position(), comparison.position());
         assertEquals(control.snapshot(), comparison.snapshot());
     }
 
-    private Played play(Path directory, boolean vector) throws Exception {
+    @Test
+    void realMountainsDoNotChangeGamePanelCommandsRoutesMinimapOrSavedBytes() throws Exception {
+        var control = play(root.resolve("mountain-classic"), false, true);
+        var comparison = play(root.resolve("mountain-comparison"), true, true);
+        assertArrayEquals(control.map(), comparison.map());
+        assertArrayEquals(control.position(), comparison.position());
+        assertEquals(control.snapshot(), comparison.snapshot());
+    }
+
+    private Played play(Path directory, boolean vector, boolean mountains) throws Exception {
         try (var files = GameDirectory.open(directory)) {
             var games = new SavedGames(files, "1.0", CLOCK);
-            long number = games.create(ComparisonGameFixture.game(Optional.of(Side.RED)));
+            long number = games.create(ComparisonGameFixture.game(Optional.of(Side.RED), mountains));
             try (var queue = games.open(number, SaveFailure::exit)) {
-                playOne(queue, files, number, vector);
+                playOne(queue, files, number, vector, mountains);
             }
             try (var reopened = games.open(number, SaveFailure::exit)) {
                 var snapshot = reopened.current().game().snapshot();
@@ -65,7 +74,7 @@ class MapBackgroundComparisonTest {
     }
 
     private static void playOne(CommandQueue queue, GameDirectory files, long number,
-                                boolean vector) throws Exception {
+                                boolean vector, boolean mountains) throws Exception {
         var initial = queue.current();
         var before = files.readPosition(number, LIMIT);
         var page = edt(() -> new ComparisonGameFixture(initial, vector ? "ru" : "en"));
@@ -75,7 +84,7 @@ class MapBackgroundComparisonTest {
                 return null;
             });
             if (vector) {
-                compareModes(page);
+                compareModes(page, mountains);
                 assertArrayEquals(before, files.readPosition(number, LIMIT));
             }
             edt(() -> {
@@ -98,14 +107,14 @@ class MapBackgroundComparisonTest {
         }
     }
 
-    private static void compareModes(ComparisonGameFixture page) throws Exception {
+    private static void compareModes(ComparisonGameFixture page, boolean mountains) throws Exception {
         var classic = edt(page::paint);
         assertEquals(0, page.raster().usedBytes());
         edt(() -> {
             page.toggle();
             return null;
         });
-        eventually(() -> page.raster().activeCount() == 0);
+        awaitBackground(page, mountains);
         long bytes = page.raster().usedBytes();
         assertTrue(bytes > 0);
         assertEquals(0, page.raster().reservedBytes());
@@ -128,7 +137,19 @@ class MapBackgroundComparisonTest {
             page.toggle();
             return null;
         });
-        eventually(() -> page.raster().activeCount() == 0);
+        awaitBackground(page, mountains);
+    }
+
+    private static void awaitBackground(ComparisonGameFixture page, boolean mountains) throws InterruptedException {
+        if (!mountains) {
+            eventually(() -> page.raster().activeCount() == 0);
+            return;
+        }
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
+        while (page.raster().activeCount() != 0 && System.nanoTime() < deadline) {
+            TimeUnit.MILLISECONDS.sleep(10);
+        }
+        assertEquals(0, page.raster().activeCount(), "Фон должен закончить работу, а не остаться заменой");
     }
 
     private static void update(ComparisonGameFixture page, SessionPosition next, boolean vector) throws Exception {

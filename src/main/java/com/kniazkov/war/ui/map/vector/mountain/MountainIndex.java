@@ -81,6 +81,21 @@ final class MountainIndex {
         return ids;
     }
 
+    boolean any(MountainFieldPlan plan) {
+        // Та же полуоткрытая область с запасом, что и у MountainBase.
+        int first = Math.clamp(cell(plan.left() - MountainFieldPlan.HALO_X), 0, side);
+        int end = Math.clamp(cell(plan.right() + MountainFieldPlan.HALO_X - 1) + 1, 0, side);
+        int top = Math.clamp(cell(plan.top() - MountainFieldPlan.HALO_Y), 0, side);
+        int last = Math.clamp(cell(plan.bottom() + MountainFieldPlan.HALO_Y - 1) + 1, 0, side);
+        for (int y = top; y < last; y++) {
+            MountainRandom.checkpoint();
+            if (offsets[y * side + first] < offsets[y * side + end]) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     int references() {
         return references.length;
     }

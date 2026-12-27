@@ -90,7 +90,8 @@ final class ScenePersistenceTest {
                 .place(new MapObject(MapObject.Type.CASTLE, ENEMY)).terrain(BRIDGE, Terrain.RIVER).bridge(BRIDGE)
                 .road(new Cell(7, 8)).road(new Cell(9, 8)).terrain(new Cell(8, 9), Terrain.RIVER)
                 .terrain(new Cell(10, 10), Terrain.FOREST).terrain(new Cell(11, 10), Terrain.HILLS)
-                .terrain(new Cell(12, 10), Terrain.HILLS).build();
+                .terrain(new Cell(12, 10), Terrain.HILLS).terrain(new Cell(13, 10), Terrain.MOUNTAINS)
+                .terrain(new Cell(13, 11), Terrain.MOUNTAINS).build();
         var spec = new CastleSpec(35, List.of(UnitCatalog.V1.spearman()));
         var world = new WorldState(map, Map.of(HOME, CastleState.starting(spec, Side.RED),
                 ENEMY, CastleState.starting(spec, Side.BLUE)));
