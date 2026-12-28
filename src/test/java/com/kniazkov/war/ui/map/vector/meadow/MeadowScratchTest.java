@@ -1,5 +1,6 @@
 package com.kniazkov.war.ui.map.vector.meadow;
 
+import com.kniazkov.war.ui.map.vector.RasterScratch;
 import com.kniazkov.war.ui.map.vector.WorldBounds;
 import java.awt.geom.AffineTransform;
 import java.awt.image.DataBufferInt;
@@ -12,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 class MeadowScratchTest {
     @Test
     void arbitraryRequestShapesShareOneBoundedBackingArray() {
-        var scratch = new MeadowScratch(AffineTransform.getScaleInstance(36, 54),
+        var scratch = new RasterScratch(AffineTransform.getScaleInstance(36, 54),
                 new WorldBounds(0, 0, 2, 2));
         var first = scratch.raster(32, 32);
         var last = scratch.raster(72, 108);

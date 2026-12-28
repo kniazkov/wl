@@ -1,5 +1,6 @@
 package com.kniazkov.war.ui.map.vector.meadow;
 
+import com.kniazkov.war.ui.map.vector.RasterScratch;
 import com.kniazkov.war.ui.map.vector.VectorFigure;
 import java.awt.Color;
 import java.awt.Paint;
@@ -23,9 +24,9 @@ final class MeadowGradient implements Paint {
     private final double rx;
     private final double ry;
     private final VectorFigure figure;
-    private final MeadowScratch scratch;
+    private final RasterScratch scratch;
 
-    MeadowGradient(Color tint, double rx, double ry, VectorFigure figure, MeadowScratch scratch) {
+    MeadowGradient(Color tint, double rx, double ry, VectorFigure figure, RasterScratch scratch) {
         this.tint = tint;
         this.rx = rx * figure.scale();
         this.ry = ry * figure.scale();
