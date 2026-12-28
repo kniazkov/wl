@@ -20,6 +20,15 @@ final class ShoreDetailField {
         return owners;
     }
 
+    ShorePlan owners(int reach) {
+        if (reach < 0 || reach > ShoreDetailPlan.OWNER_HALO) {
+            throw new IllegalArgumentException("Недопустимый запас владельцев береговых деталей");
+        }
+        int inset = ShoreDetailPlan.OWNER_HALO - reach;
+        return new ShorePlan(owners.left() + inset, owners.top() + inset,
+                owners.right() - inset, owners.bottom() - inset);
+    }
+
     ShoreField shore() {
         return materials.shore();
     }
