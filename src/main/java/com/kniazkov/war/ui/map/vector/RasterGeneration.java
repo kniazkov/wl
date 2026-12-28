@@ -2,6 +2,8 @@ package com.kniazkov.war.ui.map.vector;
 
 import java.util.ArrayDeque;
 import java.util.HashSet;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Set;
 
 /** Состояние актуального поколения, доступ только под монитором планировщика. */
@@ -11,6 +13,7 @@ final class RasterGeneration {
     private final String variant;
     private final RasterScale scale;
     private final Set<BlockPosition> attempted = new HashSet<>();
+    private final Map<BlockPosition, RasterPlan> plans = new HashMap<>();
     private final ArrayDeque<BlockPosition> pending = new ArrayDeque<>();
     private RasterDemand demand = RasterDemand.EMPTY;
     private PreparedRaster prepared;
@@ -55,6 +58,7 @@ final class RasterGeneration {
         }
         demand = next;
         attempted.clear();
+        plans.clear();
         sceneAttempted = false;
         pending.clear();
         return true;
@@ -73,6 +77,7 @@ final class RasterGeneration {
             sceneAttempted = true;
         } else {
             attempted.add(position);
+            plans.remove(position);
             pending.remove(position);
         }
     }
@@ -89,8 +94,12 @@ final class RasterGeneration {
         return new RasterKey(prepared.scene(), variant, scale, position.column(), position.row());
     }
 
-    RasterPlan plan(BlockPosition position) {
-        return rasterizer.plan(position.column(), position.row(), scale);
+    RasterPlan planned(BlockPosition position) {
+        return plans.get(position);
+    }
+
+    void planned(BlockPosition position, RasterPlan plan) {
+        plans.put(position, plan);
     }
 
     BlockRasterizer rasterizer() {

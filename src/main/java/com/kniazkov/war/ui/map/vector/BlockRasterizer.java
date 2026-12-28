@@ -59,9 +59,20 @@ public final class BlockRasterizer {
      * @return готовое изображение без рабочего запаса
      */
     public RasterBlock rasterize(int column, int row, RasterScale scale) {
-        var plan = plan(column, row, scale);
+        return rasterize(plan(column, row, scale), scale);
+    }
+
+    // План уже вычислен работником и именно под него выдан резерв.
+    RasterBlock rasterize(RasterPlan plan, RasterScale scale) {
         var buffer = draw(plan, scale);
         return new RasterBlock(scale, plan.interior(), crop(buffer, plan));
+    }
+
+    // Только две физические области, без обращения к художнику. Дешёвая
+    // нижняя граница для приоритета и отказа от заведомо лишнего плана.
+    long minimumBytes(int column, int row, RasterScale scale) {
+        var inner = interior(scene.geometry().size(), column, row, scale);
+        return Math.addExact(inner.bytes(), padding.expand(inner, scale).bytes());
     }
 
     private BufferedImage draw(RasterPlan plan, RasterScale scale) {
