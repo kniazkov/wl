@@ -12,6 +12,7 @@ import com.kniazkov.war.ui.map.vector.contour.ContourRegion;
 import com.kniazkov.war.ui.map.vector.contour.ContourStripPlan;
 import com.kniazkov.war.ui.map.vector.water.ShorePlan;
 import com.kniazkov.war.ui.map.vector.water.WaterRenderPlan;
+import com.kniazkov.war.ui.map.vector.water.WaterWavePlan;
 import com.kniazkov.war.ui.map.vector.water.Shoreline;
 import com.kniazkov.war.ui.map.vector.water.ShoreMaterials;
 import org.junit.jupiter.api.Test;
@@ -50,7 +51,8 @@ class WaterInputMemoryTest {
                         shore.width(), shore.height()));
                 long water = new WaterRenderPlan(shore).scratchBytes();
                 assertTrue(water >= 24L * shore.width() * shore.height() + contour.scratchBytes());
-                long combined = Math.max(water, raster.scratchBytes());
+                long wave = new WaterWavePlan(shore).scratchBytes();
+                long combined = Math.max(Math.max(water, wave), raster.scratchBytes());
                 var plan = new RasterPlan(raster.interior(), raster.padded(), raster.area(), combined);
                 assertTrue(plan.pixelBytes() <= RasterCache.DEFAULT_BUDGET, "Резерв: " + plan.pixelBytes());
                 assertTrue(shore.width() <= ShorePlan.MAX_SIDE);
