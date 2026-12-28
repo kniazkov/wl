@@ -89,7 +89,7 @@ class MeadowGroundTest {
         var rasterizer = new BlockRasterizer(prepared.scene(), prepared.painter(), prepared.padding());
         var image = rasterizer.rasterize(0, 0, new RasterScale(1, 1)).image();
         var direct = new Tiles();
-        for (var cell : List.of(new Cell(6, 10), new Cell(15, 10))) {
+        for (var cell : List.of(new Cell(15, 10))) {
             var tile = direct.tile(map.terrain(cell), cell.x(), cell.y());
             assertArrayEquals(tile.getRGB(0, 0, 36, 36, null, 0, 36),
                     image.getRGB(cell.x() * 36, cell.y() * 36, 36, 36, null, 0, 36));
@@ -97,6 +97,11 @@ class MeadowGroundTest {
         assertEquals(new Color(0xFFDA92).getRGB(), image.getRGB(8 * 36 + 18, 8 * 36 + 18));
         assertTrue(prepared.scene().figures().stream().noneMatch(figure ->
                 figure.layer() == FigureLayer.MEADOW && map.terrain(figure.owner()) != Terrain.PLAIN));
+        // Лес также перенесён, но его классическая плитка сохранена в старом фоне.
+        var forest = new Cell(6, 10);
+        var oldForest = direct.tile(Terrain.FOREST, forest.x(), forest.y());
+        assertFalse(java.util.Arrays.equals(oldForest.getRGB(0, 0, 36, 36, null, 0, 36),
+                image.getRGB(forest.x() * 36, forest.y() * 36, 36, 36, null, 0, 36)));
         // Скалы в новом режиме не являются классической плиткой.
         var rock = new Cell(12, 10);
         var oldRock = direct.tile(Terrain.MOUNTAINS, rock.x(), rock.y());

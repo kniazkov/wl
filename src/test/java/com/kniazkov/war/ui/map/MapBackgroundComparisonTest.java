@@ -59,10 +59,23 @@ class MapBackgroundComparisonTest {
         assertEquals(control.snapshot(), comparison.snapshot());
     }
 
+    @Test
+    void realForestStackRoutesMinimapAndSavedBytesStayIndependentOfBackground() throws Exception {
+        var control = play(root.resolve("forest-classic"), false, true, true);
+        var comparison = play(root.resolve("forest-comparison"), true, true, true);
+        assertArrayEquals(control.map(), comparison.map());
+        assertArrayEquals(control.position(), comparison.position());
+        assertEquals(control.snapshot(), comparison.snapshot());
+    }
+
     private Played play(Path directory, boolean vector, boolean mountains) throws Exception {
+        return play(directory, vector, mountains, false);
+    }
+
+    private Played play(Path directory, boolean vector, boolean mountains, boolean forest) throws Exception {
         try (var files = GameDirectory.open(directory)) {
             var games = new SavedGames(files, "1.0", CLOCK);
-            long number = games.create(ComparisonGameFixture.game(Optional.of(Side.RED), mountains));
+            long number = games.create(ComparisonGameFixture.game(Optional.of(Side.RED), mountains, forest));
             try (var queue = games.open(number, SaveFailure::exit)) {
                 playOne(queue, files, number, vector, mountains);
             }

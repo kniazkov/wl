@@ -70,6 +70,31 @@ final class FigureIndex {
         return selected.stream().map(figures::get).filter(figure -> figure.bounds().intersects(area)).toList();
     }
 
+    boolean contains(WorldBounds area, FigureLayer layer) {
+        if (area.empty()) {
+            return false;
+        }
+        if (contains(wide, area, layer)) {
+            return true;
+        }
+        for (var entry : buckets.entrySet()) {
+            if (entry.getKey().intersects(area) && contains(entry.getValue(), area, layer)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean contains(List<Integer> entries, WorldBounds area, FigureLayer layer) {
+        for (int index : entries) {
+            var figure = figures.get(index);
+            if (figure.layer() == layer && figure.bounds().intersects(area)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     long memberships() {
         return wide.size() + buckets.values().stream().mapToLong(List::size).sum();
     }

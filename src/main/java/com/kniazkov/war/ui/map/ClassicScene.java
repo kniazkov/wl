@@ -1,6 +1,9 @@
 package com.kniazkov.war.ui.map;
 
 import com.kniazkov.war.ui.map.vector.PreparedRaster;
+import com.kniazkov.war.ui.map.vector.FigureLayer;
+import com.kniazkov.war.ui.map.vector.forest.ForestPainter;
+import com.kniazkov.war.ui.map.vector.forest.ForestPlanting;
 import com.kniazkov.war.ui.map.vector.DeviceBounds;
 import com.kniazkov.war.ui.map.vector.LandscapeGeometry;
 import com.kniazkov.war.ui.map.vector.ScenePainter;
@@ -24,11 +27,13 @@ import java.awt.Rectangle;
 /** Новый грунт и рельеф, а также ещё не перенесённые рисунки из общего классического художника. */
 final class ClassicScene implements ScenePainter {
     private final ClassicBackground classic;
+    private final VectorScene scene;
     private final HillProjector hills;
     private final MountainRenderer mountains;
 
-    private ClassicScene(ClassicBackground classic) {
+    private ClassicScene(ClassicBackground classic, VectorScene scene) {
         this.classic = classic;
+        this.scene = scene;
         var field = new HillField(classic.geometry());
         hills = field.bumpCount() == 0 ? null : new HillProjector(field);
         var peaks = new MountainTerrain(classic.geometry(), classic.roads());
@@ -39,8 +44,9 @@ final class ClassicScene implements ScenePainter {
         // Описание сцены подготавливается работником. Существующая география карты неизменяема.
         var figures = new ArrayList<>(MeadowGround.figures(classic.geometry()));
         figures.addAll(MeadowGroups.figures(classic.geometry()));
+        figures.addAll(ForestPlanting.figures(classic.geometry(), classic.roads()));
         var scene = new VectorScene(classic.geometry(), figures);
-        return new PreparedRaster(scene, new ClassicScene(classic), RasterPadding.DEFAULT);
+        return new PreparedRaster(scene, new ClassicScene(classic, scene), RasterPadding.DEFAULT);
     }
 
     @Override
@@ -49,11 +55,14 @@ final class ClassicScene implements ScenePainter {
         GrassField.draw(pen, geometry, area);
         MeadowGroups.draw(pen, figures);
         drawHills(pen, area);
-        // Старые леса, вода, берега и настоящая дорога лежат под передними
+        // Вода, берега и настоящая дорога лежат под передними
         // склонами. Маска гор сохраняет проход и площадки, но допускает
         // частичное укрытие дороги; игровые отметки рисует Landscape после фона.
         draw(classic, pen, area, geometry.size());
         drawMountains(pen, area);
+        // Крона не обязана находиться внутри наземной клетки. Лес остаётся
+        // видимым даже в долине; здания и армии Landscape рисует поверх фона.
+        ForestPainter.draw(pen, area, figures);
     }
 
     private void drawHills(Graphics2D pen, WorldBounds area) {
@@ -79,8 +88,12 @@ final class ClassicScene implements ScenePainter {
         // Поля обеих светотеней существуют только в своих отдельных вызовах.
         // Растеризатор добавляет padded/interior; резерв грунта оставляем
         // консервативно на весь вызов, как и до появления скал.
-        return Math.addExact(MeadowGround.scratchBytes(padded),
+        long relief = Math.addExact(MeadowGround.scratchBytes(padded),
                 Math.max(hillBytes(area), mountainBytes(area)));
+        // Лес использует собственный рабочий массив после завершения рельефа.
+        // Наличие полного выступа проверяем по тому же индексу, не по клетке.
+        long forest = scene.contains(area, FigureLayer.FOREST) ? ForestPainter.scratchBytes(padded) : 0;
+        return Math.max(relief, forest);
     }
 
     private long hillBytes(WorldBounds area) {
