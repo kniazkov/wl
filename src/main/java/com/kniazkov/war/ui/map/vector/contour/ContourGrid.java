@@ -32,6 +32,24 @@ public final class ContourGrid {
         frame = exterior * direction - level;
     }
 
+    private ContourGrid(ContourGrid source, ContourRegion region) {
+        sample = source.sample;
+        this.region = region;
+        direction = source.direction;
+        level = source.level;
+        frame = source.frame;
+    }
+
+    ContourRegion region() {
+        return region;
+    }
+
+    ContourGrid strip(ContourRegion part) {
+        // Полоса меняет только внешнюю рамку: знак и исходный порог
+        // уже вычислены, повторное округление frame недопустимо.
+        return new ContourGrid(this, part);
+    }
+
     int width() {
         return region.width();
     }
