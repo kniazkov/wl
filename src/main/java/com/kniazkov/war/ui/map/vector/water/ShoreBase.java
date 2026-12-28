@@ -25,18 +25,26 @@ public final class ShoreBase {
      * @return неизменяемые сглаженное расстояние и веса
      */
     public ShoreBaseField sample(ShorePlan plan) {
+        return sample(plan, ShoreSource.GUARD);
+    }
+
+    ShoreBaseField sampleInner(ShorePlan plan) {
+        return sample(plan, ShoreSource.GUARD - 1);
+    }
+
+    private ShoreBaseField sample(ShorePlan plan, int guard) {
         WaterTopology.checkpoint();
         // Расширенные массивы живут только внутри этого вызова. Веса
         // выделяются позже, после окончания всех шести проходов.
         var buffer = new ShoreBuffer(plan);
-        distances(plan, buffer);
+        distances(plan, buffer, guard);
         buffer.beginWeights();
-        weights(plan, buffer);
+        weights(plan, buffer, guard);
         return buffer.publish();
     }
 
-    private void distances(ShorePlan plan, ShoreBuffer buffer) {
-        var window = ShoreWindow.of(plan, source);
+    private void distances(ShorePlan plan, ShoreBuffer buffer, int guard) {
+        var window = ShoreWindow.of(plan, source, guard);
         var raw = new float[Math.multiplyExact(window.width(), window.height())];
         var sampler = new ShoreSampler(source);
         for (int y = window.top(); y < window.bottom(); y++) {
@@ -50,20 +58,20 @@ public final class ShoreBase {
         ShoreBlur.smooth(raw, window);
         for (int y = plan.top(); y < plan.bottom(); y++) {
             WaterTopology.checkpoint();
-            int sourceY = source.y(y);
+            int sourceY = source.y(y, guard);
             for (int x = plan.left(); x < plan.right(); x++) {
-                buffer.distance(plan.index(x, y), raw[window.index(source.x(x), sourceY)]);
+                buffer.distance(plan.index(x, y), raw[window.index(source.x(x, guard), sourceY)]);
             }
         }
     }
 
-    private void weights(ShorePlan plan, ShoreBuffer buffer) {
+    private void weights(ShorePlan plan, ShoreBuffer buffer, int guard) {
         var sampler = new ShoreSampler(source);
         for (int y = plan.top(); y < plan.bottom(); y++) {
             WaterTopology.checkpoint();
-            int sourceY = source.y(y);
+            int sourceY = source.y(y, guard);
             for (int x = plan.left(); x < plan.right(); x++) {
-                sampler.weights(source.x(x), sourceY, buffer, plan.index(x, y));
+                sampler.weights(source.x(x, guard), sourceY, buffer, plan.index(x, y));
             }
         }
     }

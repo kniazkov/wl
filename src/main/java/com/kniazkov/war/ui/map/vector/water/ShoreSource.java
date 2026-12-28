@@ -26,11 +26,19 @@ record ShoreSource(int columns, int rows, TerrainAt source) {
     }
 
     int x(int logical) {
-        return Math.clamp(logical, -GUARD, columns * CELL + GUARD);
+        return x(logical, GUARD);
     }
 
     int y(int logical) {
-        return Math.clamp(logical, -GUARD, rows * CELL + GUARD);
+        return y(logical, GUARD);
+    }
+
+    int x(int logical, int guard) {
+        return Math.clamp(logical, -guard, columns * CELL + guard);
+    }
+
+    int y(int logical, int guard) {
+        return Math.clamp(logical, -guard, rows * CELL + guard);
     }
 
     @FunctionalInterface
