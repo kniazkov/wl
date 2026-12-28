@@ -1,6 +1,7 @@
 package com.kniazkov.war.ui.map.vector.meadow;
 
 import com.kniazkov.war.core.map.Cell;
+import com.kniazkov.war.ui.map.vector.RasterScratch;
 import com.kniazkov.war.ui.map.vector.FigureLayer;
 import com.kniazkov.war.ui.map.vector.DeviceBounds;
 import com.kniazkov.war.ui.map.vector.LandscapeGeometry;
@@ -82,13 +83,13 @@ public final class MeadowGround {
             local.setColor(BASE);
             local.fill(new Rectangle2D.Double(0, 0, geometry.size(), geometry.size()));
             local.clip(mask);
-            patches(local, figures, new MeadowScratch(local.getTransform(), area));
+            patches(local, figures, new RasterScratch(local.getTransform(), area));
         } finally {
             local.dispose();
         }
     }
 
-    private static void patches(Graphics2D pen, List<VectorFigure> figures, MeadowScratch scratch) {
+    private static void patches(Graphics2D pen, List<VectorFigure> figures, RasterScratch scratch) {
         var mid = new Path2D[PatchCatalog.COLORS];
         for (int color = 0; color < mid.length; color++) {
             mid[color] = new Path2D.Double();
@@ -110,7 +111,7 @@ public final class MeadowGround {
         }
     }
 
-    private static void radial(Graphics2D pen, PatchSample sample, VectorFigure figure, MeadowScratch scratch) {
+    private static void radial(Graphics2D pen, PatchSample sample, VectorFigure figure, RasterScratch scratch) {
         pen.setPaint(sample.gradient(figure, scratch));
         pen.fill(sample.transform(figure).createTransformedShape(sample.shape()));
     }
@@ -127,7 +128,7 @@ public final class MeadowGround {
      * @return максимум байтов единственного массива
      */
     public static long scratchBytes(DeviceBounds padded) {
-        return Math.multiplyExact(4L, (long) padded.width() * padded.height());
+        return RasterScratch.bytes(padded);
     }
 
     /** {@return число общих образцов вне зависимости от размера карты} */

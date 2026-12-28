@@ -82,6 +82,12 @@ public final class TreeSample {
         return result;
     }
 
+    void blockDraw(ForestPaths paths) {
+        for (var part : parts) {
+            paths.draw(part);
+        }
+    }
+
     // Только читающий обход для числового эталона: мутабельный Path2D не утекает из образца.
     void visit(BiConsumer<Color, PathIterator> consumer) {
         for (var part : parts) {

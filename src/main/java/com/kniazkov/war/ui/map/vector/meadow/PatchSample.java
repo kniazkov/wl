@@ -1,5 +1,6 @@
 package com.kniazkov.war.ui.map.vector.meadow;
 
+import com.kniazkov.war.ui.map.vector.RasterScratch;
 import com.kniazkov.war.ui.map.vector.VectorFigure;
 import com.kniazkov.war.ui.map.vector.WorldBounds;
 import java.awt.Color;
@@ -59,7 +60,7 @@ final class PatchSample {
         return color;
     }
 
-    MeadowGradient gradient(VectorFigure figure, MeadowScratch scratch) {
+    MeadowGradient gradient(VectorFigure figure, RasterScratch scratch) {
         return new MeadowGradient(tint, rx, ry, figure, scratch);
     }
 
