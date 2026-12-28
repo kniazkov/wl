@@ -42,13 +42,36 @@ public final class Shoreline {
         for (int y = plan.top(); y < plan.bottom(); y++) {
             WaterTopology.checkpoint();
             for (int x = plan.left(); x < plan.right(); x++) {
-                int u = source.x(x, ShoreSource.GUARD - 1);
-                int v = source.y(y, ShoreSource.GUARD - 1);
-                double original = perturbation.distance(u, v, field.distance(x, y), field.stone(x, y));
-                buffer.distance(plan.index(x, y), (float) protection.distance(u, v, original));
+                buffer.distance(plan.index(x, y), (float) precise(field, x, y));
             }
         }
         return buffer.publish(field);
+    }
+
+    /**
+     * Подготавливает исходную кромку и чистые отсчёты семи материалов одной области.
+     * Ни один массив материала не выделяется до отдельного запроса рабочего буфера.
+     * @param plan ограниченная мировая область
+     * @return материалы, связанные именно с этим источником географии и шума
+     */
+    public ShoreMaterials materials(ShorePlan plan) {
+        return new ShoreMaterials(this, sample(plan));
+    }
+
+    double precise(ShoreBaseField field, int x, int y) {
+        int u = innerX(x);
+        int v = innerY(y);
+        double original = perturbation.distance(u, v, field.distance(x, y), field.stone(x, y));
+        // Исходные материалы используют double до записи dist[k] в Float32.
+        return protection.distance(u, v, original);
+    }
+
+    int innerX(int x) {
+        return source.x(x, ShoreSource.GUARD - 1);
+    }
+
+    int innerY(int y) {
+        return source.y(y, ShoreSource.GUARD - 1);
     }
 
     double original(ShoreBaseField field, int x, int y) {
