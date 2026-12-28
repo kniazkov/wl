@@ -78,6 +78,10 @@ public final class Shoreline {
         return perturbation.distance(x, y, field.distance(x, y), field.stone(x, y));
     }
 
+    ShoreSource source() {
+        return source;
+    }
+
     ShoreNoise noise() {
         return noise;
     }
