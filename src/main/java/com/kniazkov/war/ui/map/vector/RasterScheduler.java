@@ -19,6 +19,7 @@ public final class RasterScheduler implements AutoCloseable {
     public static final int MAX_PENDING = 64;
     private static final int MAX_WORKERS = 2;
     private final RasterCache cache;
+    private final RasterDispatch dispatch;
     private final ExecutorService executor;
     private final List<RasterJob> active = new ArrayList<>();
     private LongConsumer listener;
@@ -35,6 +36,7 @@ public final class RasterScheduler implements AutoCloseable {
     public RasterScheduler(long budget, LongConsumer listener) {
         this.listener = Objects.requireNonNull(listener, "listener");
         cache = new RasterCache(budget);
+        dispatch = new RasterDispatch(this, cache);
         executor = new ThreadPoolExecutor(MAX_WORKERS, MAX_WORKERS, 0, TimeUnit.MILLISECONDS,
                 new ArrayBlockingQueue<>(MAX_WORKERS), Thread.ofPlatform()
                         .daemon(true).name("wl-raster-", 0).factory());
@@ -73,10 +75,10 @@ public final class RasterScheduler implements AutoCloseable {
         if (current(generation) && current.demand(Objects.requireNonNull(demand, "demand"))) {
             for (var job : active) {
                 if (!job.canceled() && job.generation() == generation) {
-                    if (current.wants(job.position())) {
-                        current.attempted(job.position());
-                    } else {
+                    if (!current.wants(job.position())) {
                         cancel(job);
+                    } else if (!job.planning()) {
+                        current.attempted(job.position());
                     }
                 }
             }
@@ -89,49 +91,16 @@ public final class RasterScheduler implements AutoCloseable {
             return;
         }
         current.refill(cache, MAX_PENDING);
-        while (active.size() < MAX_WORKERS && scheduleOne()) {
+        while (active.size() < MAX_WORKERS && dispatch.scheduleOne(current)) {
             current.refill(cache, MAX_PENDING);
         }
     }
 
-    private boolean scheduleOne() {
-        if (current.needsScene()) {
-            var generation = current;
-            current.attempted(null);
-            submit(new RasterJob(this, current.id(), null, null,
-                    () -> new RasterJob.Result(generation.prepare(), null)));
-            return true;
-        }
-        var position = current.next();
-        if (position == null) {
-            return false;
-        }
-        return scheduleBlock(position);
+    boolean planning(long generation) {
+        return active.stream().anyMatch(job -> job.planning() && !job.canceled() && job.generation() == generation);
     }
 
-    private boolean scheduleBlock(BlockPosition position) {
-        var plan = current.plan(position);
-        if (plan.pixelBytes() > cache.budget()) {
-            current.attempted(position);
-            return true;
-        }
-        // Соседи не вытесняют готовую видимую область ради упреждающей загрузки.
-        if (!current.visible(position) && plan.pixelBytes() > cache.budget() - cache.usedBytes()) {
-            return false;
-        }
-        var token = cache.reserve(current.key(position), plan);
-        if (token.isEmpty()) {
-            return false;
-        }
-        var rasterizer = current.rasterizer();
-        var scale = current.scale();
-        current.attempted(position);
-        submit(new RasterJob(this, current.id(), position, token.orElseThrow(),
-                () -> new RasterJob.Result(null, rasterizer.rasterize(position.column(), position.row(), scale))));
-        return true;
-    }
-
-    private void submit(RasterJob job) {
+    void submit(RasterJob job) {
         // Не более двух submitted включая ещё не начатые задачи; отмену тоже ждём через finally.
         active.add(job);
         try {
@@ -152,7 +121,7 @@ public final class RasterScheduler implements AutoCloseable {
         boolean valid = current(job.generation()) && !job.canceled();
         try {
             publish(job, result, valid);
-            if (valid) {
+            if (valid && (!job.planning() || result == null)) {
                 listener.accept(job.generation());
             }
         } finally {
@@ -165,7 +134,17 @@ public final class RasterScheduler implements AutoCloseable {
     }
 
     private void publish(RasterJob job, RasterJob.Result result, boolean valid) {
-        if (valid && result != null) {
+        if (!valid) {
+            return;
+        }
+        if (job.planning()) {
+            if (result == null) {
+                // Неудачный план, как неудачный растр, повторится только после нового спроса.
+                current.attempted(job.position());
+            } else {
+                current.planned(job.position(), result.plan());
+            }
+        } else if (result != null) {
             if (job.position() == null) {
                 current.prepared(result.prepared());
             } else {

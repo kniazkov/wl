@@ -1,5 +1,6 @@
 package com.kniazkov.war.ui.map.vector;
 
+import java.util.concurrent.CancellationException;
 import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -36,6 +37,10 @@ final class RasterJob implements Runnable {
         return reservation;
     }
 
+    boolean planning() {
+        return position != null && reservation == null;
+    }
+
     boolean canceled() {
         return canceled;
     }
@@ -66,14 +71,17 @@ final class RasterJob implements Runnable {
             if (owner.start(this)) {
                 result = calculation.get();
             }
+        } catch (CancellationException canceledWork) {
+            // Штатный кооперативный выход сцены, плана или растеризации.
+            LOG.finer("Подготовка фона отменена");
         } catch (RuntimeException failure) {
-            LOG.log(Level.FINE, "Не удалось подготовить фон карты", failure);
+            LOG.log(Level.WARNING, "Не удалось подготовить фон карты", failure);
         } finally {
             // Даже отменённое вычисление возвращает резерв лишь после выхода из художника.
             owner.finished(this, result);
         }
     }
 
-    record Result(PreparedRaster prepared, RasterBlock block) {
+    record Result(PreparedRaster prepared, RasterPlan plan, RasterBlock block) {
     }
 }
