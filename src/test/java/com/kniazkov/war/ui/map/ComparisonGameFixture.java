@@ -52,6 +52,10 @@ final class ComparisonGameFixture {
     }
 
     static GameState game(Optional<Side> human, boolean mountains) {
+        return game(human, mountains, false);
+    }
+
+    static GameState game(Optional<Side> human, boolean mountains, boolean forest) {
         var builder = new WorldMapBuilder(64).place(new MapObject(MapObject.Type.CASTLE, HOME))
                 .place(new MapObject(MapObject.Type.CASTLE, ENEMY)).terrain(new Cell(8, 8), Terrain.RIVER)
                 .bridge(new Cell(8, 8)).terrain(new Cell(8, 9), Terrain.RIVER).road(new Cell(7, 8))
@@ -63,6 +67,12 @@ final class ComparisonGameFixture {
                     builder.terrain(new Cell(x, y), Terrain.MOUNTAINS);
                 }
             }
+        }
+        if (forest) {
+            // Реальный выбранный стек находится под кроной. Цель задания и
+            // обычные клетки пути остаются игровыми, не экранной проекцией.
+            builder.terrain(FIELD, Terrain.FOREST).terrain(new Cell(6, 4), Terrain.FOREST)
+                    .terrain(new Cell(7, 4), Terrain.FOREST).terrain(new Cell(9, 5), Terrain.FOREST);
         }
         var unit = UnitCatalog.V1.spearman();
         var spec = new CastleSpec(35, List.of(unit));

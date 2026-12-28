@@ -6,6 +6,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -26,6 +27,9 @@ final class VectorSceneTest {
         assertEquals(List.of(shadow, border, second, tree), scene.figures());
         var adjacent = new WorldBounds(16, 16, 17, 17);
         assertEquals(List.of(shadow, second, tree), scene.query(adjacent));
+        assertTrue(scene.contains(adjacent, FigureLayer.FOREST));
+        assertTrue(scene.contains(adjacent, FigureLayer.GROUND));
+        assertFalse(scene.contains(adjacent, FigureLayer.ROAD));
         assertEquals(List.of(shadow, border, second, tree), scene.query(new WorldBounds(15, 15, 17, 17)));
         assertEquals(List.of(shadow, border, second, tree),
                 new VectorScene(geometry, scene.figures().reversed()).query(new WorldBounds(15, 15, 17, 17)));
@@ -48,6 +52,9 @@ final class VectorSceneTest {
         assertEquals(List.of(tiny, huge, edge), scene.query(new WorldBounds(0, 0, 1, 1)));
         assertEquals(List.of(huge), scene.query(new WorldBounds(0, 63, 64, 64)));
         assertTrue(scene.query(new WorldBounds(0, 0, 0, 1)).isEmpty());
+        assertTrue(scene.contains(new WorldBounds(-0.9, -0.9, -0.1, -0.1), FigureLayer.FOREST));
+        assertFalse(scene.contains(new WorldBounds(0, 0, 0, 1), FigureLayer.WATER));
+        assertFalse(scene.contains(new WorldBounds(1, 1, 2, 2), FigureLayer.FOREST));
         assertTrue(new VectorScene(geometry, List.of()).query(new WorldBounds(0, 0, 64, 64)).isEmpty());
         assertThrows(IllegalArgumentException.class, () -> new WorldBounds(1, 0, 0, 1));
         assertThrows(IllegalArgumentException.class, () -> new WorldBounds(Double.NaN, 0, 1, 1));
@@ -90,6 +97,8 @@ final class VectorSceneTest {
                     var area = new WorldBounds(x, y, x + 16, y + 16);
                     var expected = records.stream().filter(item -> item.bounds().intersects(area)).toList();
                     assertEquals(expected, scene.query(area));
+                    assertEquals(!expected.isEmpty(), scene.contains(area, FigureLayer.MEADOW));
+                    assertFalse(scene.contains(area, FigureLayer.FOREST));
                 }
             }
         }

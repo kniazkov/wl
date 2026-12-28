@@ -49,6 +49,16 @@ public final class VectorScene {
         return index.query(Objects.requireNonNull(area, "area"));
     }
 
+    /**
+     * Проверяет необходимость фазы художника без выделения и сортировки списка фигур.
+     * @param area рабочая область
+     * @param layer интересующий слой
+     * @return пересекается ли полная область какой-либо фигуры слоя с рабочей областью
+     */
+    public boolean contains(WorldBounds area, FigureLayer layer) {
+        return index.contains(Objects.requireNonNull(area, "area"), Objects.requireNonNull(layer, "layer"));
+    }
+
     /** {@return число ссылок на фигуры в пространственном индексе, включая широкие фигуры} */
     public long indexedReferences() {
         return index.memberships();

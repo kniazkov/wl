@@ -129,13 +129,13 @@ public final class LandscapeGeometry {
     }
 
     /**
-     * Подложка новой светотени продолжается и под скалами; допустимость
+     * Подложка новой светотени продолжается под скалами и лесом; допустимость
      * травы и крупных групп по-прежнему определяется отдельными предикатами.
      * @param terrain исходный тип клетки
      * @return общая поверхность нового фона
      */
     public static boolean reliefGround(Terrain terrain) {
-        return ground(terrain) || terrain == Terrain.MOUNTAINS;
+        return ground(terrain) || terrain == Terrain.MOUNTAINS || terrain == Terrain.FOREST;
     }
 
     /**
