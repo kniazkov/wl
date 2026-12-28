@@ -8,6 +8,8 @@ import com.kniazkov.war.ui.map.vector.RasterCache;
 import com.kniazkov.war.ui.map.vector.RasterPadding;
 import com.kniazkov.war.ui.map.vector.RasterPlan;
 import com.kniazkov.war.ui.map.vector.RasterScale;
+import com.kniazkov.war.ui.map.vector.contour.ContourRegion;
+import com.kniazkov.war.ui.map.vector.contour.ContourStripPlan;
 import com.kniazkov.war.ui.map.vector.water.ShorePlan;
 import com.kniazkov.war.ui.map.vector.water.Shoreline;
 import com.kniazkov.war.ui.map.vector.water.ShoreMaterials;
@@ -31,7 +33,10 @@ class WaterInputMemoryTest {
             for (double y : ForestRasterTest.SCALES) {
                 var raster = renderer.plan(1, 1, new RasterScale(x, y));
                 var shore = ShorePlan.forArea(raster.area());
-                long combined = Math.max(ShoreMaterials.scratchBytes(shore), raster.scratchBytes());
+                var contour = new ContourStripPlan(new ContourRegion(shore.left(), shore.top(),
+                        shore.width(), shore.height()));
+                long water = ShoreMaterials.scratchBytes(shore) + contour.scratchBytes();
+                long combined = Math.max(water, raster.scratchBytes());
                 var plan = new RasterPlan(raster.interior(), raster.padded(), raster.area(), combined);
                 assertTrue(plan.pixelBytes() <= RasterCache.DEFAULT_BUDGET, "Резерв: " + plan.pixelBytes());
                 assertTrue(shore.width() <= ShorePlan.MAX_SIDE);
