@@ -3,14 +3,17 @@ package com.kniazkov.war.ui.map;
 import com.kniazkov.war.core.event.MoveEvent.Fight;
 import java.util.BitSet;
 
-/** Два кадра поединка. Места в обоих рядах закреплены до закрытия окна. */
+/** Начальная пауза, затем два кадра поединка. Места в обоих рядах закреплены до закрытия окна. */
 final class DuelSequence {
+    private static final int DUEL = 2000;
+    private static final int FIGHTERS = 1400;
     private final Fight battle;
     private final int resultDelay;
     private final int speedIndex;
     private final BitSet top = new BitSet();
     private final BitSet bottom = new BitSet();
     private int index;
+    private boolean opening = true;
     private boolean swords;
 
     DuelSequence(Fight battle, boolean humanAttack, int speed) {
@@ -43,14 +46,20 @@ final class DuelSequence {
         if (finished()) {
             return resultDelay;
         }
-        // Округляем границы, чтобы восемь поединков даже при 8× заняли ровно 500 мс.
-        int start = index * 1000;
-        int split = (start + 700) >> speedIndex;
-        return swords ? ((start + 1000) >> speedIndex) - split : split - (start >> speedIndex);
+        if (opening) {
+            return DUEL >> speedIndex;
+        }
+        // Округляем абсолютные границы, а не длительности кадров независимо:
+        // восемь поединков даже при 8× занимают ровно 1000 мс, без дрейфа.
+        int start = index * DUEL;
+        int split = (start + FIGHTERS) >> speedIndex;
+        return swords ? ((start + DUEL) >> speedIndex) - split : split - (start >> speedIndex);
     }
 
     void advance() {
-        if (!swords) {
+        if (opening) {
+            opening = false;
+        } else if (!swords) {
             swords = true;
         } else {
             remove();
@@ -58,6 +67,7 @@ final class DuelSequence {
     }
 
     void result() {
+        opening = false;
         while (!finished()) {
             remove();
         }

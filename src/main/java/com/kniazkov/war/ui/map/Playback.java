@@ -8,13 +8,14 @@ import com.kniazkov.war.ui.desk.Sheet;
 import java.awt.Rectangle;
 import java.util.ArrayDeque;
 import java.util.List;
+import java.util.function.Function;
 
 /** Покадровый показ уже записанной команды. Таймер не обращается к правилам или генератору случайных чисел. */
 final class Playback {
     private static final List<String> SPEED = List.of("0.5×", "1×", "2×", "4×", "8×");
     private static final List<Integer> DELAY = List.of(667, 333, 167, 83, 42);
     private final ArrayDeque<MoveEvent> events = new ArrayDeque<>();
-    private final FrameTimer timer = new FrameTimer(this::tick);
+    private final FrameTimer timer;
     private final boolean spectator;
     private final Camera camera;
     private final Runnable refresh;
@@ -29,9 +30,14 @@ final class Playback {
     private Runnable waiting;
 
     Playback(Camera camera, Runnable refresh, boolean spectator) {
+        this(camera, refresh, spectator, FrameTimer::new);
+    }
+
+    Playback(Camera camera, Runnable refresh, boolean spectator, Function<Runnable, FrameTimer> clock) {
         this.spectator = spectator;
         this.refresh = refresh;
         this.camera = camera;
+        timer = clock.apply(this::tick);
     }
 
     void begin(MapStacks armies, List<MoveEvent> actions, Runnable paint, Runnable complete) {

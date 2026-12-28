@@ -30,13 +30,16 @@ final class DuelSequenceTest {
         var battle = new Fight(Side.RED, TARGET, Side.BLUE, List.of(TYPES.dragon()),
                 Collections.nCopies(3, TYPES.knight()), List.of(new Defeat(false, 0, List.of(1, 2))));
         var frames = new DuelSequence(battle, true, 1);
-        assertEquals(350, frames.delay());
+        assertEquals(1000, frames.delay());
         assertFalse(frames.crossed(false, 0));
+        frames.advance();
+        assertFalse(frames.crossed(false, 0));
+        assertEquals(700, frames.delay());
         frames.advance();
         assertTrue(frames.crossed(false, 0));
         assertFalse(frames.crossed(true, 0));
         assertFalse(frames.vacant(false, 1));
-        assertEquals(150, frames.delay());
+        assertEquals(300, frames.delay());
         frames.advance();
         assertTrue(frames.finished());
         assertFalse(frames.crossed(false, 0));
@@ -57,10 +60,9 @@ final class DuelSequenceTest {
                 total += frames.delay();
                 frames.advance();
             }
-            assertEquals(8000 >> speed, total);
+            assertEquals(18000 >> speed, total);
             assertEquals(500, frames.delay());
             var skipped = new DuelSequence(battle, true, speed);
-            skipped.advance();
             skipped.result();
             assertTrue(skipped.finished());
             assertEquals(5000, skipped.delay());
@@ -113,7 +115,7 @@ final class DuelSequenceTest {
                 panel.paint(g);
                 int top = screen.getRGB(120, 64);
                 int bottom = screen.getRGB(120, 330);
-                for (int i = 0; i < 16; i++) {
+                for (int i = 0; i < 17; i++) {
                     frames.advance();
                 }
                 panel.paint(g);
