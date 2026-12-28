@@ -1,0 +1,83 @@
+package com.kniazkov.war.ui.map.vector.water;
+
+import java.util.Objects;
+
+/** Мировая береговая кромка с независимыми ограниченными запросами. */
+public final class Shoreline {
+    private final ShoreSource source;
+    private final ShoreBase base;
+    private final ShorePerturbation perturbation;
+    private final ShoreProtection protection;
+    private final ShoreNoise noise;
+
+    /**
+     * Подготавливает стабильный шум и клеточный индекс по неизменяемой географии.
+     * @param topology топология открытой воды
+     */
+    public Shoreline(WaterTopology topology) {
+        this(ShoreSource.of(Objects.requireNonNull(topology)), seed(topology.geography().fingerprint()));
+    }
+
+    Shoreline(ShoreSource source, int seed) {
+        WaterTopology.checkpoint();
+        this.source = source;
+        base = new ShoreBase(source);
+        var cells = new ShoreCells(source);
+        noise = new ShoreNoise(seed);
+        perturbation = new ShorePerturbation(cells, noise);
+        protection = new ShoreProtection(cells);
+    }
+
+    /**
+     * Вычисляет окончательное знаковое поле; истинный край продолжен ближайшим
+     * внутренним guard-отсчётом, как в исходном land.shore.
+     * @param plan ограниченная мировая область
+     * @return неизменяемый региональный результат
+     */
+    public ShoreField sample(ShorePlan plan) {
+        var field = base.sampleInner(plan);
+        var buffer = new ShoreFieldBuffer(plan);
+        // У истинного края исходные weights и blur доступны также на guard ±4.
+        // Для итогового шума используем guard ±3: оригинал не записывает наружную строку.
+        for (int y = plan.top(); y < plan.bottom(); y++) {
+            WaterTopology.checkpoint();
+            for (int x = plan.left(); x < plan.right(); x++) {
+                int u = source.x(x, ShoreSource.GUARD - 1);
+                int v = source.y(y, ShoreSource.GUARD - 1);
+                double original = perturbation.distance(u, v, field.distance(x, y), field.stone(x, y));
+                buffer.distance(plan.index(x, y), (float) protection.distance(u, v, original));
+            }
+        }
+        return buffer.publish(field);
+    }
+
+    double original(ShoreBaseField field, int x, int y) {
+        return perturbation.distance(x, y, field.distance(x, y), field.stone(x, y));
+    }
+
+    ShoreNoise noise() {
+        return noise;
+    }
+
+    /**
+     * Верхняя граница одновременной полезной нагрузки рабочих полей, без
+     * двух внешних ARGB-изображений. Сначала освобождаются поля blur,
+     * затем выделяется пятый массив результата.
+     * @param plan ограниченная мировая область
+     * @return максимальный рабочий резерв в байтах
+     */
+    public static long scratchBytes(ShorePlan plan) {
+        long result = plan.resultBytes() + plan.resultBytes() / 4;
+        return Math.max(plan.scratchBytes(), result);
+    }
+
+    /** {@return полезная нагрузка общей таблицы шума и клеточного индекса} */
+    public long indexBytes() {
+        return ShoreNoise.MEMORY + (long) source.columns() * source.rows();
+    }
+
+    private static int seed(long fingerprint) {
+        return (int) (fingerprint ^ (fingerprint >>> 32)) ^ 84615;
+    }
+
+}
