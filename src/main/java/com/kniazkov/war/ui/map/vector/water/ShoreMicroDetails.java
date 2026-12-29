@@ -69,7 +69,7 @@ public final class ShoreMicroDetails {
         }
     }
 
-    private void paint(ShoreDetailField field, ShoreField.Side side, ShoreDetailRenderer.Canvas canvas) {
+    void paint(ShoreDetailField field, ShoreField.Side side, ShoreDetailRenderer.Canvas canvas) {
         for (var band : MicroDetailBand.values()) {
             if (band.side() == side) {
                 canvas.compound(band.color(), band.opacity(), path -> visit(field, band, mark -> mark.append(path)));

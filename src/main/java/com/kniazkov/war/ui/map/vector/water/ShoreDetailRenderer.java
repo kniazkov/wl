@@ -17,7 +17,7 @@ final class ShoreDetailRenderer {
     }
 
     // Перо использует мировые логические пиксели (не клетки); масштаб ОС уже применён.
-    void draw(Graphics2D pen, ShoreDetailPlan plan, Painter painter) {
+    void draw(Graphics2D pen, ShoreDetailPlan plan, Painter... painters) {
         var transform = pen.getTransform();
         validate(transform);
         for (int i = 0; i < plan.count(); i++) {
@@ -25,17 +25,22 @@ final class ShoreDetailRenderer {
             var core = plan.core(i);
             var bounds = bounds(plan, i, core, transform);
             if (bounds != null) {
-                strip(pen, transform, bounds, new ShoreDetailField(core, line), painter);
+                strip(pen, transform, bounds, new ShoreDetailField(core, line), painters);
             }
         }
         WaterTopology.checkpoint();
     }
 
     private static void strip(Graphics2D pen, AffineTransform transform, DeviceBounds bounds,
-                              ShoreDetailField field, Painter painter) {
-        for (var side : new ShoreField.Side[]{ShoreField.Side.LAND, ShoreField.Side.WATER}) {
-            WaterTopology.checkpoint();
-            paintSide(pen, transform, bounds, field, side, painter);
+                              ShoreDetailField field, Painter... painters) {
+        // Независимые физические полосы не пересекаются. Внутри полосы
+        // сохраняем порядок всех фаз; поле читается повторно, путь каждой
+        // отдельной фазы освобождается до следующей.
+        for (var painter : painters) {
+            for (var side : new ShoreField.Side[]{ShoreField.Side.LAND, ShoreField.Side.WATER}) {
+                WaterTopology.checkpoint();
+                paintSide(pen, transform, bounds, field, side, painter);
+            }
         }
     }
 

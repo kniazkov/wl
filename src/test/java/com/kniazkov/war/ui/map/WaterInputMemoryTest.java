@@ -62,6 +62,8 @@ class WaterInputMemoryTest {
                 assertEquals(detail, micro.scratchBytes(micro.plan(raster.area()), new RasterScale(x, y)));
                 long stone = new ShoreDetailPlan(shore).stoneBytes(new RasterScale(x, y));
                 assertEquals(stone, stones.scratchBytes(stones.plan(raster.area()), new RasterScale(x, y)));
+                assertTrue(raster.scratchBytes() >= Math.max(Math.max(water, wave), Math.max(detail, stone)),
+                        "Реальный ClassicScene обязан зарезервировать художника заранее");
                 long combined = Math.max(Math.max(Math.max(water, wave), Math.max(detail, stone)),
                         raster.scratchBytes());
                 var plan = new RasterPlan(raster.interior(), raster.padded(), raster.area(), combined);

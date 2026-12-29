@@ -2,6 +2,7 @@ package com.kniazkov.war.ui.map.vector.meadow;
 
 import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.ui.map.vector.FigureLayer;
+import com.kniazkov.war.ui.map.vector.GroundRoots;
 import com.kniazkov.war.ui.map.vector.LandscapeGeometry;
 import com.kniazkov.war.ui.map.vector.RasterScale;
 import com.kniazkov.war.ui.map.vector.WorldBounds;
@@ -29,11 +30,22 @@ public final class GrassField {
      * @param area рабочая область с запасом
      */
     public static void draw(Graphics2D pen, LandscapeGeometry geometry, WorldBounds area) {
+        draw(pen, geometry, area, GroundRoots.ALL);
+    }
+
+    /**
+     * Рисует прежние штрихи, отбрасывая погружённые в новый контур корни.
+     * @param pen перо мировой растеризации
+     * @param geometry исходная география
+     * @param area рабочая область
+     * @param roots предикат сухой опоры
+     */
+    public static void draw(Graphics2D pen, LandscapeGeometry geometry, WorldBounds area, GroundRoots roots) {
         var local = (Graphics2D) pen.create();
         try {
             for (var band : GrassBand.values()) {
                 local.setColor(band.color());
-                local.fill(batch(geometry, area, band));
+                local.fill(batch(geometry, area, band, roots));
             }
         } finally {
             local.dispose();
@@ -41,6 +53,10 @@ public final class GrassField {
     }
 
     static Path2D batch(LandscapeGeometry geometry, WorldBounds area, GrassBand band) {
+        return batch(geometry, area, band, GroundRoots.ALL);
+    }
+
+    private static Path2D batch(LandscapeGeometry geometry, WorldBounds area, GrassBand band, GroundRoots roots) {
         int left = lower(area.left(), geometry.size());
         int right = upper(area.right(), geometry.size());
         int top = lower(area.top(), geometry.size());
@@ -48,20 +64,20 @@ public final class GrassField {
         // Единственный примитивный контур цвета; число владельцев ограничено областью и halo.
         var path = new Path2D.Double(Path2D.WIND_NON_ZERO, 512);
         var blade = new GrassBlade();
+        var context = new RootContext(geometry, area, roots);
         for (int y = top; y < bottom; y++) {
             checkpoint();
             for (int x = left; x < right; x++) {
                 if (geometry.surfaceCell(x, y)) {
-                    append(path, geometry, area, band, new Cell(x, y), blade);
+                    append(path, context, band, new Cell(x, y), blade);
                 }
             }
         }
         return path;
     }
 
-    private static void append(Path2D path, LandscapeGeometry geometry, WorldBounds area,
-                               GrassBand band, Cell owner, GrassBlade blade) {
-        var random = new MeadowRandom(geometry.variation(owner, FigureLayer.MEADOW, band.ordinal(), 0));
+    private static void append(Path2D path, RootContext context, GrassBand band, Cell owner, GrassBlade blade) {
+        var random = new MeadowRandom(context.geometry().variation(owner, FigureLayer.MEADOW, band.ordinal(), 0));
         int count = clusters(owner, random);
         for (int i = 0; i < count; i++) {
             double x = owner.x() + random.next();
@@ -69,7 +85,7 @@ public final class GrassField {
             double theta = direction(x, y);
             for (int j = 0; j < BLADES; j++) {
                 blade.set(random, band, x, y, theta);
-                if (blade.allowed(geometry, area)) {
+                if (blade.allowed(context.geometry(), context.area()) && blade.dry(context.roots())) {
                     blade.append(path);
                 }
             }
@@ -95,6 +111,9 @@ public final class GrassField {
 
     private static int upper(double coordinate, int size) {
         return Math.clamp((int) Math.ceil(coordinate) + HALO, 0, size);
+    }
+
+    private record RootContext(LandscapeGeometry geometry, WorldBounds area, GroundRoots roots) {
     }
 
     private static void checkpoint() {

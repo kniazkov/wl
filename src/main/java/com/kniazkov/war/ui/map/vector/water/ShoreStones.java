@@ -68,7 +68,7 @@ public final class ShoreStones {
         }
     }
 
-    private void paint(ShoreDetailField field, ShoreField.Side side, ShoreDetailRenderer.Canvas canvas) {
+    void paint(ShoreDetailField field, ShoreField.Side side, ShoreDetailRenderer.Canvas canvas) {
         visit(field, side, stone -> {
             for (var face : stone.faces()) {
                 canvas.single(face.color(), face.opacity(), face::append);

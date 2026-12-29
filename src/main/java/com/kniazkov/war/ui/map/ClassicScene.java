@@ -2,6 +2,7 @@ package com.kniazkov.war.ui.map;
 
 import com.kniazkov.war.ui.map.vector.PreparedRaster;
 import com.kniazkov.war.ui.map.vector.FigureLayer;
+import com.kniazkov.war.ui.map.vector.GroundRoots;
 import com.kniazkov.war.ui.map.vector.forest.ForestPainter;
 import com.kniazkov.war.ui.map.vector.forest.ForestPlanting;
 import com.kniazkov.war.ui.map.vector.DeviceBounds;
@@ -20,6 +21,11 @@ import com.kniazkov.war.ui.map.vector.hill.HillProjector;
 import com.kniazkov.war.ui.map.vector.hill.HillContours;
 import com.kniazkov.war.ui.map.vector.mountain.MountainRenderer;
 import com.kniazkov.war.ui.map.vector.mountain.MountainTerrain;
+import com.kniazkov.war.ui.map.vector.water.WaterLandscape;
+import com.kniazkov.war.ui.map.vector.water.WaterTopology;
+import com.kniazkov.war.ui.map.vector.RasterScale;
+import com.kniazkov.war.ui.map.vector.forest.ForestFootprint;
+import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
@@ -30,6 +36,7 @@ final class ClassicScene implements ScenePainter {
     private final VectorScene scene;
     private final HillProjector hills;
     private final MountainRenderer mountains;
+    private final WaterLandscape water;
 
     private ClassicScene(ClassicBackground classic, VectorScene scene) {
         this.classic = classic;
@@ -38,6 +45,8 @@ final class ClassicScene implements ScenePainter {
         hills = field.bumpCount() == 0 ? null : new HillProjector(field);
         var peaks = new MountainTerrain(classic.geometry(), classic.roads());
         mountains = peaks.peakCount() == 0 ? null : new MountainRenderer(peaks);
+        var topology = new WaterTopology(classic.geometry());
+        water = topology.hasWater() ? new WaterLandscape(topology) : null;
     }
 
     static PreparedRaster prepare(ClassicBackground classic) {
@@ -51,18 +60,92 @@ final class ClassicScene implements ScenePainter {
 
     @Override
     public void draw(Graphics2D pen, LandscapeGeometry geometry, WorldBounds area, List<VectorFigure> figures) {
+        boolean coast = water != null && water.nearWater(area);
+        if (coast) {
+            // Неровные островки суши внутри исходной WATER клетки тоже
+            // должны иметь непрозрачный грунт; старую плитку не рисуем.
+            pen.setColor(MeadowGround.BASE);
+            pen.fill(new Rectangle2D.Double(0, 0, geometry.size(), geometry.size()));
+        }
         MeadowGround.draw(pen, geometry, area, figures);
-        GrassField.draw(pen, geometry, area);
-        MeadowGroups.draw(pen, figures);
+        var rooted = plants(pen, geometry, area, figures, coast);
         drawHills(pen, area);
         // Вода, берега и настоящая дорога лежат под передними
         // склонами. Маска гор сохраняет проход и площадки, но допускает
         // частичное укрытие дороги; игровые отметки рисует Landscape после фона.
-        draw(classic, pen, area, geometry.size());
+        if (coast) {
+            drawWater(pen, geometry, area);
+        } else {
+            draw(classic, pen, area, geometry.size());
+        }
         drawMountains(pen, area);
         // Крона не обязана находиться внутри наземной клетки. Лес остаётся
         // видимым даже в долине; здания и армии Landscape рисует поверх фона.
-        ForestPainter.draw(pen, area, figures);
+        ForestPainter.draw(pen, area, rooted);
+    }
+
+    private List<VectorFigure> plants(Graphics2D pen, LandscapeGeometry geometry, WorldBounds area,
+                                      List<VectorFigure> figures, boolean coast) {
+        if (!coast) {
+            GrassField.draw(pen, geometry, area);
+            MeadowGroups.draw(pen, figures);
+            return figures;
+        }
+        var roots = water.roots(area);
+        GrassField.draw(pen, geometry, area, roots);
+        // Поле не переживает эту фазу. Отбор корня не обрезает видимую крону
+        // или тень; порядок оставшихся фигур является исходным глобальным.
+        var rooted = figures.stream().filter(f -> dry(f, roots)).toList();
+        MeadowGroups.draw(pen, rooted);
+        return rooted;
+    }
+
+    private static boolean dry(VectorFigure figure, GroundRoots roots) {
+        if (figure.layer() == FigureLayer.FOREST) {
+            var base = ForestFootprint.base(figure.x(), figure.y(), figure.scale());
+            if (!roots.dry(figure.x(), figure.y())) {
+                return false;
+            }
+            // Проверяем и полную опору ствола по всем ближайшим отсчётам.
+            int cell = RasterScale.CELL_PIXELS;
+            for (int y = (int) Math.round(base.top() * cell); y <= Math.round(base.bottom() * cell); y++) {
+                for (int x = (int) Math.round(base.left() * cell); x <= Math.round(base.right() * cell); x++) {
+                    if (!roots.dry((double) x / cell, (double) y / cell)) {
+                        return false;
+                    }
+                }
+            }
+        } else if (figure.layer() == FigureLayer.MEADOW) {
+            return roots.dry(figure.x(), figure.y());
+        }
+        return true;
+    }
+
+    private void drawWater(Graphics2D pen, LandscapeGeometry geometry, WorldBounds area) {
+        var visible = visible(area, geometry.size());
+        var before = (Graphics2D) pen.create();
+        try {
+            before.scale(1.0 / Camera.TILE, 1.0 / Camera.TILE);
+            classic.otherTerrain(before, visible);
+            classic.riverCoast(before, visible);
+        } finally {
+            before.dispose();
+        }
+        var sea = (Graphics2D) pen.create();
+        try {
+            RiverMouths.clip(sea, geometry, area);
+            water.draw(sea, area);
+        } finally {
+            sea.dispose();
+        }
+        var after = (Graphics2D) pen.create();
+        try {
+            after.scale(1.0 / Camera.TILE, 1.0 / Camera.TILE);
+            classic.bridges(after, visible);
+            classic.roadFeatures(after, visible);
+        } finally {
+            after.dispose();
+        }
     }
 
     private void drawHills(Graphics2D pen, WorldBounds area) {
@@ -93,7 +176,8 @@ final class ClassicScene implements ScenePainter {
         // Лес использует собственный рабочий массив после завершения рельефа.
         // Наличие полного выступа проверяем по тому же индексу, не по клетке.
         long forest = scene.contains(area, FigureLayer.FOREST) ? ForestPainter.scratchBytes(padded) : 0;
-        return Math.max(relief, forest);
+        long coast = water == null ? 0 : water.scratchBytes(padded, area);
+        return Math.max(Math.max(relief, forest), coast);
     }
 
     private long hillBytes(WorldBounds area) {
@@ -116,16 +200,20 @@ final class ClassicScene implements ScenePainter {
         return 0;
     }
 
-    private static void draw(ClassicBackground classic, Graphics2D pen, WorldBounds area, int size) {
+    private static Rectangle visible(WorldBounds area, int size) {
         int x = Math.clamp((int) Math.floor(area.left()), 0, size);
         int y = Math.clamp((int) Math.floor(area.top()), 0, size);
         int right = Math.clamp((int) Math.ceil(area.right()), 0, size);
         int bottom = Math.clamp((int) Math.ceil(area.bottom()), 0, size);
+        return new Rectangle(x, y, right - x, bottom - y);
+    }
+
+    private static void draw(ClassicBackground classic, Graphics2D pen, WorldBounds area, int size) {
         var g = (Graphics2D) pen.create();
         try {
             // Растеризатор работает в клетках, старый художник в логических пикселях.
             g.scale(1.0 / Camera.TILE, 1.0 / Camera.TILE);
-            var visible = new Rectangle(x, y, right - x, bottom - y);
+            var visible = visible(area, size);
             classic.terrain(g, visible, false);
             classic.features(g, visible);
         } finally {
