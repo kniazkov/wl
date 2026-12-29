@@ -66,6 +66,14 @@ public final class RiverGeometry {
         return projection.sample(RiverDomain.boundary(geography, col, row, x, y));
     }
 
+    int sectionSlots() {
+        return sections.length;
+    }
+
+    RiverSection section(int index) {
+        return sections[index];
+    }
+
     private void project(int col, int row, RiverProjection projection, boolean onlyMouths) {
         int size = topology.geography().size();
         for (int j = Math.max(0, row - 1); j < Math.min(size, row + 2); j++) {

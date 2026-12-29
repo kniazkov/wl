@@ -1,6 +1,8 @@
 package com.kniazkov.war.ui.map.vector.water;
 
+import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.map.Terrain;
+import com.kniazkov.war.ui.map.vector.LandscapeGeometry;
 import com.kniazkov.war.ui.map.vector.RasterScale;
 import java.util.Objects;
 
@@ -19,6 +21,11 @@ record ShoreSource(int columns, int rows, TerrainAt source) {
     static ShoreSource of(WaterTopology water) {
         int size = water.geography().size();
         return new ShoreSource(size, size, water::clampedTerrain);
+    }
+
+    static ShoreSource of(LandscapeGeometry geography) {
+        int size = geography.size();
+        return new ShoreSource(size, size, (x, y) -> geography.terrain(new Cell(x, y)));
     }
 
     Terrain terrain(int x, int y) {
