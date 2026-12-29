@@ -8,15 +8,21 @@ final class MicroDetailGenerator {
     private final MicroDetailSamples samples;
     private final ShoreNoise noise;
     private final Consumer<MicroDetailMark> receiver;
+    private final Consumer<StoneCandidate> stones;
 
     MicroDetailGenerator(MicroDetailSamples samples, ShoreNoise noise, Consumer<MicroDetailMark> receiver) {
+        this(samples, noise, receiver, stone -> { });
+    }
+
+    MicroDetailGenerator(MicroDetailSamples samples, ShoreNoise noise, Consumer<MicroDetailMark> receiver,
+                         Consumer<StoneCandidate> stones) {
         this.samples = samples;
         this.noise = noise;
         this.receiver = receiver;
+        this.stones = stones;
     }
 
-    // Возвращает лишь диагностический факт испытания будущего камня.
-    // Ни фигуры, ни массив, ни сортировка камней здесь не создаются.
+    // Один общий поток испытаний: прежние краски и принятый кандидат камня.
     boolean trial(int x, int y, WaveRandom random) {
         double distance = samples.distance().at(x, y);
         if (distance < -14 || distance > 26) {
@@ -89,9 +95,9 @@ final class MicroDetailGenerator {
                 * (.12 + 2.18 * p.stone() + 1.45 * p.hill() + .32 * p.wood())
                 * (d < 10 ? 1 : p.stone())
                 * Math.clamp(.7 + 1.45 * noise.at(p.guardX() / 14, p.guardY() / 13), .08, 1.5)) {
-            // В оригинале следующая выборка задаёт радиус камня.
-            // Её потребляем для точного общего RNG, но камень не рисуем.
-            random.next();
+            double radius = (.39 + Math.pow(random.next(), 2.6)
+                    * (1.2 + 3.6 * p.stone() + p.hill())) * (d > 8 ? .76 : 1);
+            stones.accept(new StoneCandidate(p.x(), p.y(), p.u(), p.v(), radius, d));
             return true;
         }
         return false;
