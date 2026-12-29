@@ -1,18 +1,28 @@
 package com.kniazkov.war.ui.map.vector.water;
 
 /** Неизменяемая таблица мирового шума из макета, без игрового генератора. */
-final class ShoreNoise {
+public final class ShoreNoise {
     static final int MEMORY = 65536 * Float.BYTES;
     private final float[] table = new float[65536];
 
-    ShoreNoise(int seed) {
+    /**
+     * Неизменяемая графическая таблица от заданного начального состояния.
+     * @param seed начальное состояние
+     */
+    public ShoreNoise(int seed) {
         for (int index = 0; index < table.length; index++) {
             seed = seed * 1664525 + 1013904223;
             table[index] = (float) (Integer.toUnsignedLong(seed) / 4294967296.0 * 2 - 1);
         }
     }
 
-    double at(double x, double y) {
+    /**
+     * Сглаженный отсчёт в мировой шкале шума.
+     * @param x абсцисса
+     * @param y ордината
+     * @return интерполированное значение
+     */
+    public double at(double x, double y) {
         int i = (int) Math.floor(x);
         int j = (int) Math.floor(y);
         double u = x - i;

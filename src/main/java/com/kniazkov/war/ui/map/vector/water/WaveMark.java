@@ -2,9 +2,30 @@ package com.kniazkov.war.ui.map.vector.water;
 
 import java.awt.geom.Path2D;
 
-/** Один гребень: относительные команды SVG, независимо округлённые до десятых. */
-record WaveMark(WaveBand band, int x, int y, int qx, int qy, int dx, int dy, int lx, int ly) {
-    static WaveMark of(WaveBand band, double x, double y, double length, double height, double slope) {
+/**
+ * Один гребень: относительные команды SVG, независимо округлённые до десятых.
+ * @param band цветовая группа
+ * @param x начало по горизонтали
+ * @param y начало по вертикали
+ * @param qx горизонтальная координата управляющей точки
+ * @param qy вертикальная координата управляющей точки
+ * @param dx горизонтальное смещение конца кривой
+ * @param dy вертикальное смещение конца кривой
+ * @param lx горизонтальное смещение последней вершины
+ * @param ly вертикальное смещение последней вершины
+ */
+public record WaveMark(WaveBand band, int x, int y, int qx, int qy, int dx, int dy, int lx, int ly) {
+    /**
+     * Образует исходную форму ветрового гребня до ориентации по руслу.
+     * @param band цветовая группа
+     * @param x мировая абсцисса начала
+     * @param y мировая ордината начала
+     * @param length длина
+     * @param height высота
+     * @param slope наклон
+     * @return квантованная фигура
+     */
+    public static WaveMark of(WaveBand band, double x, double y, double length, double height, double slope) {
         return new WaveMark(band, tenth(x), tenth(y), tenth(length * .48), tenth(-height + slope * .55),
                 tenth(length), tenth(slope), tenth(-length * .63), tenth(height * .45 - slope * .6));
     }

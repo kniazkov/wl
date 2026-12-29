@@ -46,6 +46,10 @@ public final class RiverLandscapeField {
         return new RiverMaterials(perspective, field, sea, shoreline::noiseAt);
     }
 
+    double waveNoise(double x, double y) {
+        return shoreline.noiseAt(x, y);
+    }
+
     /** {@return численная полезная нагрузка общего индекса и таблицы шума} */
     public long bytes() {
         return perspective.bytes() + shoreline.indexBytes();
