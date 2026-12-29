@@ -7,11 +7,19 @@ import java.awt.Color;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Один из 47 последовательных уровней утверждённой береговой палитры. */
-record WaterContourBand(ShoreMaterial material, double level, Color color, float opacity) {
+/**
+ * Один из 47 последовательных уровней утверждённой береговой палитры.
+ * Общие с рекой цвета и пороги хранятся только здесь.
+ * @param material численный материал
+ * @param level порог контура
+ * @param color цвет заливки
+ * @param opacity прозрачность заливки
+ */
+public record WaterContourBand(ShoreMaterial material, double level, Color color, float opacity) {
     private static final List<WaterContourBand> BANDS = create();
 
-    static List<WaterContourBand> bands() {
+    /** {@return неизменяемый порядок заливок открытой воды} */
+    public static List<WaterContourBand> bands() {
         return BANDS;
     }
 
