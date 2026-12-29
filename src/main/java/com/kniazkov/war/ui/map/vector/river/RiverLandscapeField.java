@@ -33,6 +33,19 @@ public final class RiverLandscapeField {
         return new RiverField(perspective, shoreline, shoreline.sample(plan));
     }
 
+    /**
+     * Одна региональная фаза всех материалов. Морское и речное поля
+     * разделяют один неизменяемый ShoreField и одну таблицу шума.
+     * @param plan ограниченная мировая область
+     * @return неизменяемый источник материалов
+     */
+    public RiverMaterials materials(ShorePlan plan) {
+        RiverCancellation.check();
+        var sea = shoreline.materials(plan);
+        var field = new RiverField(perspective, shoreline, sea.shore());
+        return new RiverMaterials(perspective, field, sea, shoreline::noiseAt);
+    }
+
     /** {@return численная полезная нагрузка общего индекса и таблицы шума} */
     public long bytes() {
         return perspective.bytes() + shoreline.indexBytes();
