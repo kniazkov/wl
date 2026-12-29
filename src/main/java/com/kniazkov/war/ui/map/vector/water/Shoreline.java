@@ -1,5 +1,6 @@
 package com.kniazkov.war.ui.map.vector.water;
 
+import com.kniazkov.war.ui.map.vector.LandscapeGeometry;
 import java.util.Objects;
 
 /** Мировая береговая кромка с независимыми ограниченными запросами. */
@@ -16,6 +17,15 @@ public final class Shoreline {
      */
     public Shoreline(WaterTopology topology) {
         this(ShoreSource.of(Objects.requireNonNull(topology)), seed(topology.geography().fingerprint()));
+    }
+
+    /**
+     * Чистое численное поле из той же географии, без построения
+     * контуров открытой воды для других художников.
+     * @param geography исходная общая география
+     */
+    public Shoreline(LandscapeGeometry geography) {
+        this(ShoreSource.of(Objects.requireNonNull(geography)), seed(geography.fingerprint()));
     }
 
     Shoreline(ShoreSource source, int seed) {
@@ -76,6 +86,16 @@ public final class Shoreline {
 
     double original(ShoreBaseField field, int x, int y) {
         return perturbation.distance(x, y, field.distance(x, y), field.stone(x, y));
+    }
+
+    /**
+     * Общий неизменяемый шум береговых фаз; координаты уже включают guard.
+     * @param x координата шума
+     * @param y координата шума
+     * @return гладкий билинейный отсчёт
+     */
+    public double noiseAt(double x, double y) {
+        return noise.at(x, y);
     }
 
     ShoreSource source() {

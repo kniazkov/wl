@@ -57,6 +57,24 @@ final class RiverSection {
         }
     }
 
+    int chords() {
+        return segments.length / RiverStrokes.STRIDE;
+    }
+
+    long endpoint(int chord, boolean last) {
+        int offset = chord * RiverStrokes.STRIDE + (last ? 2 : 0);
+        return RiverArcKey.of(segments[offset], segments[offset + 1]);
+    }
+
+    void project(RiverPerspectiveProjection projection, float[] travel, boolean onlyMouths) {
+        for (int i = 0; i < chords(); i++) {
+            int offset = i * RiverStrokes.STRIDE;
+            if (!onlyMouths || segments[offset + 6] > 0) {
+                projection.consider(segments, offset, travel[2 * i], travel[2 * i + 1]);
+            }
+        }
+    }
+
     long bytes() {
         return (long) segments.length * Float.BYTES;
     }
