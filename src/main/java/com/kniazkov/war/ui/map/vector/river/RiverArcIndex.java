@@ -44,6 +44,10 @@ final class RiverArcIndex {
         section.project(query, travel[index], onlyMouths);
     }
 
+    float distance(int owner, int chord, boolean last) {
+        return travel[owner][chord * 2 + (last ? 1 : 0)];
+    }
+
     long bytes() {
         return 2L * Float.BYTES * chords;
     }

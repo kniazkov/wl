@@ -62,6 +62,10 @@ public final class RiverPerspective {
         }
     }
 
+    float chordTravel(int owner, int chord, boolean last) {
+        return index.distance(owner, chord, last);
+    }
+
     /** {@return полезная нагрузка геометрии и общей продольной координаты} */
     public long bytes() {
         return geometry.bytes() + index.bytes();

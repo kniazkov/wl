@@ -61,6 +61,12 @@ final class RiverSection {
         return segments.length / RiverStrokes.STRIDE;
     }
 
+    RiverPoint point(int chord, boolean last) {
+        int offset = chord * RiverStrokes.STRIDE;
+        int xy = offset + (last ? 2 : 0);
+        return new RiverPoint(segments[xy], segments[xy + 1], segments[offset + (last ? 5 : 4)]);
+    }
+
     long endpoint(int chord, boolean last) {
         int offset = chord * RiverStrokes.STRIDE + (last ? 2 : 0);
         return RiverArcKey.of(segments[offset], segments[offset + 1]);
