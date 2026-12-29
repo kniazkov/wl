@@ -60,12 +60,25 @@ public record ShoreDetailPlan(ShorePlan visible) {
     }
 
     long scratchBytes(double x, double y) {
+        return phaseBytes(x, y, false);
+    }
+
+    /**
+     * Рассчитывает верхнюю границу последней фазы деталей.
+     * @param scale итоговый физический масштаб
+     * @return максимум фазы камней с одним примитивным рядом и одной гранью
+     */
+    public long stoneBytes(RasterScale scale) {
+        return phaseBytes(scale.x(), scale.y(), true);
+    }
+
+    private long phaseBytes(double x, double y, boolean stones) {
         long maximum = 0;
         for (int i = 0; i < count(); i++) {
             var core = core(i);
             var field = field(core);
             var owners = owners(core);
-            long details = 72L * owners.width() * owners.height();
+            long details = stones ? StoneRow.bytes(owners.width()) + 72 : 72L * owners.width() * owners.height();
             // Даже дробный внешний край добавляет не более двух пикселей.
             long width = (long) Math.ceil((core.width() - 1) * x) + 2;
             long height = (long) Math.ceil((core.height() - 1) * y) + 2;

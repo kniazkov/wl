@@ -106,11 +106,20 @@ final class ShoreDetailRenderer {
         }
 
         void compound(Color color, float opacity, Consumer<ShoreDetailPath> draw) {
+            fill(color, opacity, draw, owners);
+        }
+
+        // Камни заполняются по одной грани: огромный compound path не нужен.
+        void single(Color color, float opacity, Consumer<ShoreDetailPath> draw) {
+            fill(color, opacity, draw, 1);
+        }
+
+        private void fill(Color color, float opacity, Consumer<ShoreDetailPath> draw, int capacity) {
             WaterTopology.checkpoint();
             // Путь переиспользуется между цветами и отдельными камнями;
             // в одном Canvas он не может расти или удерживать прежние фигуры.
             if (path == null) {
-                path = new ShoreDetailPath(owners);
+                path = new ShoreDetailPath(capacity);
             }
             path.reset();
             draw.accept(path);

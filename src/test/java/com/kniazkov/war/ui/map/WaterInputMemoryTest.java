@@ -13,6 +13,7 @@ import com.kniazkov.war.ui.map.vector.contour.ContourStripPlan;
 import com.kniazkov.war.ui.map.vector.water.ShorePlan;
 import com.kniazkov.war.ui.map.vector.water.ShoreDetailPlan;
 import com.kniazkov.war.ui.map.vector.water.ShoreMicroDetails;
+import com.kniazkov.war.ui.map.vector.water.ShoreStones;
 import com.kniazkov.war.ui.map.vector.water.WaterTopology;
 import com.kniazkov.war.ui.map.vector.water.WaterRenderPlan;
 import com.kniazkov.war.ui.map.vector.water.WaterWavePlan;
@@ -45,6 +46,7 @@ class WaterInputMemoryTest {
                 .terrain(new Cell(middle + 2, middle + 3), Terrain.MOUNTAINS).build();
         var prepared = ClassicScene.prepare(new ClassicBackground(map, RoadSegment.on(map)));
         var micro = new ShoreMicroDetails(new WaterTopology(prepared.scene().geometry()));
+        var stones = new ShoreStones(new WaterTopology(prepared.scene().geometry()));
         var renderer = new BlockRasterizer(prepared.scene(), prepared.painter(),
                 new RasterPadding(RasterPadding.MAX_CELLS, RasterPadding.MAX_PIXELS));
         for (double x : ForestRasterTest.SCALES) {
@@ -58,7 +60,10 @@ class WaterInputMemoryTest {
                 long wave = new WaterWavePlan(shore).scratchBytes();
                 long detail = new ShoreDetailPlan(shore).scratchBytes(new RasterScale(x, y));
                 assertEquals(detail, micro.scratchBytes(micro.plan(raster.area()), new RasterScale(x, y)));
-                long combined = Math.max(Math.max(Math.max(water, wave), detail), raster.scratchBytes());
+                long stone = new ShoreDetailPlan(shore).stoneBytes(new RasterScale(x, y));
+                assertEquals(stone, stones.scratchBytes(stones.plan(raster.area()), new RasterScale(x, y)));
+                long combined = Math.max(Math.max(Math.max(water, wave), Math.max(detail, stone)),
+                        raster.scratchBytes());
                 var plan = new RasterPlan(raster.interior(), raster.padded(), raster.area(), combined);
                 assertTrue(plan.pixelBytes() <= RasterCache.DEFAULT_BUDGET, "Резерв: " + plan.pixelBytes());
                 assertTrue(shore.width() <= ShorePlan.MAX_SIDE);
