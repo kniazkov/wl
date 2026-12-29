@@ -2,6 +2,7 @@ package com.kniazkov.war.ui.map;
 
 import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.map.WorldMap;
+import com.kniazkov.war.core.map.Terrain;
 import com.kniazkov.war.ui.map.vector.LandscapeGeometry;
 import java.awt.BasicStroke;
 import java.awt.Color;
@@ -40,6 +41,14 @@ final class ClassicBackground implements MapBackground {
 
     void features(Graphics2D g, Rectangle visible) {
         coast.draw(g, visible);
+        roadFeatures(g, visible);
+    }
+
+    void riverCoast(Graphics2D g, Rectangle visible) {
+        coast.draw(g, visible, true);
+    }
+
+    void roadFeatures(Graphics2D g, Rectangle visible) {
         // Оба штриха всей сети остаются в прежнем порядке, в том числе вне рамки кадра.
         roads(g, visible, 8, new Color(0x813F2B));
         roads(g, visible, 5, new Color(0xFFDA92));
@@ -53,13 +62,38 @@ final class ClassicBackground implements MapBackground {
                 if (includeGround || !LandscapeGeometry.reliefGround(terrain)) {
                     g.drawImage(tiles.tile(terrain, x, y), x * TILE, y * TILE, null);
                 }
-                if (geometry.hasBridge(cell)) {
-                    g.setColor(new Color(0x70412E));
-                    g.fillRect(x * TILE + 7, y * TILE + 7, 22, 22);
-                    g.setColor(new Color(0xCE824B));
-                    g.fillRect(x * TILE + 9, y * TILE + 9, 18, 18);
+                bridge(g, cell);
+            }
+        }
+    }
+
+    void otherTerrain(Graphics2D g, Rectangle area) {
+        for (int y = area.y; y < area.y + area.height; y++) {
+            for (int x = area.x; x < area.x + area.width; x++) {
+                var terrain = geometry.terrain(new Cell(x, y));
+                if (!LandscapeGeometry.reliefGround(terrain) && terrain != Terrain.WATER) {
+                    g.drawImage(tiles.tile(terrain, x, y), x * TILE, y * TILE, null);
                 }
             }
+        }
+    }
+
+    void bridges(Graphics2D g, Rectangle area) {
+        for (int y = area.y; y < area.y + area.height; y++) {
+            for (int x = area.x; x < area.x + area.width; x++) {
+                bridge(g, new Cell(x, y));
+            }
+        }
+    }
+
+    private void bridge(Graphics2D g, Cell cell) {
+        if (geometry.hasBridge(cell)) {
+            int x = cell.x();
+            int y = cell.y();
+            g.setColor(new Color(0x70412E));
+            g.fillRect(x * TILE + 7, y * TILE + 7, 22, 22);
+            g.setColor(new Color(0xCE824B));
+            g.fillRect(x * TILE + 9, y * TILE + 9, 18, 18);
         }
     }
 

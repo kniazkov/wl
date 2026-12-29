@@ -69,7 +69,7 @@ public final class BankStrata {
         }
     }
 
-    private void paint(ShoreDetailField field, ShoreField.Side side, ShoreDetailRenderer.Canvas canvas) {
+    void paint(ShoreDetailField field, ShoreField.Side side, ShoreDetailRenderer.Canvas canvas) {
         if (side == ShoreField.Side.LAND) {
             for (var band : BankStratumBand.values()) {
                 canvas.compound(band.color(), band.opacity(), path -> visit(field,

@@ -21,10 +21,14 @@ final class Coast {
     }
 
     void draw(Graphics2D g, Rectangle visible) {
+        draw(g, visible, false);
+    }
+
+    void draw(Graphics2D g, Rectangle visible, boolean riverOnly) {
         var shore = new Path2D.Double();
         for (int y = visible.y; y <= visible.y + visible.height; y++) {
             for (int x = visible.x; x <= visible.x + visible.width; x++) {
-                corner(g, shore, x, y);
+                corner(g, shore, x, y, riverOnly);
             }
         }
         g.setColor(new Color(0x774E3D));
@@ -40,11 +44,18 @@ final class Coast {
         return map.terrain(new Cell(Math.clamp(x, 0, last), Math.clamp(y, 0, last)));
     }
 
-    private void corner(Graphics2D g, Path2D path, int x, int y) {
+    private void corner(Graphics2D g, Path2D path, int x, int y, boolean riverOnly) {
         var nw = at(x - 1, y - 1);
         var ne = at(x, y - 1);
         var sw = at(x - 1, y);
         var se = at(x, y);
+        if (riverOnly && containsWater(nw, ne, sw, se)) {
+            // В смешанном углу оставляем только половины настоящих
+            // RIVER/суша сторон. Старой линии поперёк устья и заливки
+            // угла открытой воды больше нет.
+            riverCorner(path, new Cell(x * TILE, y * TILE), nw, ne, sw, se);
+            return;
+        }
         int mask = bit(nw) | (bit(ne) << 1) | (bit(sw) << 2) | (bit(se) << 3);
         if (mask == 0 || mask == 15) {
             return;
@@ -56,6 +67,12 @@ final class Coast {
             return;
         }
         int isolated = Integer.bitCount(mask) == 1 ? mask : 15 ^ mask;
+        rounded(g, path, new Cell(px, py), isolated, Tiles.color(isolated == 1 ? se : nw));
+    }
+
+    private static void rounded(Graphics2D g, Path2D path, Cell point, int isolated, Color color) {
+        int px = point.x();
+        int py = point.y();
         int dx = (isolated & 5) == 0 ? HALF : -HALF;
         int dy = isolated < 4 ? -HALF : HALF;
         var cut = new Path2D.Double();
@@ -64,8 +81,27 @@ final class Coast {
         path.append(cut, false);
         cut.lineTo(px, py);
         cut.closePath();
-        g.setColor(Tiles.color(isolated == 1 ? se : nw));
+        g.setColor(color);
         g.fill(cut);
+    }
+
+    private static boolean containsWater(Terrain nw, Terrain ne, Terrain sw, Terrain se) {
+        return nw == Terrain.WATER || ne == Terrain.WATER || sw == Terrain.WATER || se == Terrain.WATER;
+    }
+
+    private static void riverCorner(Path2D path, Cell point,
+                                    Terrain nw, Terrain ne, Terrain sw, Terrain se) {
+        riverEdge(path, nw, ne, point, 0, -HALF);
+        riverEdge(path, nw, sw, point, -HALF, 0);
+        riverEdge(path, ne, se, point, HALF, 0);
+        riverEdge(path, sw, se, point, 0, HALF);
+    }
+
+    private static void riverEdge(Path2D path, Terrain a, Terrain b, Cell point, int dx, int dy) {
+        if (a == Terrain.RIVER && !b.water() || b == Terrain.RIVER && !a.water()) {
+            path.moveTo(point.x(), point.y());
+            path.lineTo(point.x() + dx, point.y() + dy);
+        }
     }
 
     private int bit(Terrain type) {

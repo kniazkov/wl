@@ -1,5 +1,6 @@
 package com.kniazkov.war.ui.map.vector.meadow;
 
+import com.kniazkov.war.ui.map.vector.GroundRoots;
 import com.kniazkov.war.ui.map.vector.LandscapeGeometry;
 import com.kniazkov.war.ui.map.vector.RasterScale;
 import com.kniazkov.war.ui.map.vector.WorldBounds;
@@ -45,6 +46,10 @@ final class GrassBlade {
             }
         }
         return true;
+    }
+
+    boolean dry(GroundRoots roots) {
+        return roots.dry(x[0], y[0]);
     }
 
     void append(Path2D path) {
