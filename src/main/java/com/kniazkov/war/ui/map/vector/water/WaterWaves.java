@@ -122,12 +122,24 @@ public final class WaterWaves {
         }
     }
 
-    static int crestTrials(int column, int row) {
+    /**
+     * Число канонических ветровых испытаний владельца.
+     * @param column колонка клетки
+     * @param row строка клетки
+     * @return количество испытаний
+     */
+    public static int crestTrials(int column, int row) {
         // На любом прямоугольнике 16×10 ровно 8300 испытаний.
         return 51 + (Math.floorMod(column + 3 * row, 8) < 7 ? 1 : 0);
     }
 
-    static int clusterTrials(int column, int row) {
+    /**
+     * Число канонических групп бликов владельца.
+     * @param column колонка клетки
+     * @param row строка клетки
+     * @return количество групп
+     */
+    public static int clusterTrials(int column, int row) {
         // На том же прямоугольнике ровно 450 центров групп.
         return 2 + (Math.floorMod(column + 5 * row, 16) < 13 ? 1 : 0);
     }

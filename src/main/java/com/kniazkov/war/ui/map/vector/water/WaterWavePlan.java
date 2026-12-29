@@ -30,15 +30,32 @@ public record WaterWavePlan(ShorePlan visible) {
                 Math.addExact(plan.right(), HALO), Math.addExact(plan.bottom(), HALO));
     }
 
-    boolean near(double x, double y, boolean cluster) {
+    /**
+     * Консервативная проверка достижения видимой области целой фигурой.
+     * @param x центр испытания
+     * @param y центр испытания
+     * @param cluster группа бликов
+     * @return возможно ли пересечение
+     */
+    public boolean near(double x, double y, boolean cluster) {
         int reach = cluster ? CLUSTER_REACH : CREST_REACH;
         return x >= visible.left() - (double) reach && x <= visible.right() - 1.0 + reach
                 && y >= visible.top() - (double) reach && y <= visible.bottom() - 1.0 + reach;
     }
 
     WaveOwners owners(ShoreSource source) {
-        return new WaveOwners(lower(visible.left(), source.columns()), lower(visible.top(), source.rows()),
-                upper(visible.right(), source.columns()), upper(visible.bottom(), source.rows()));
+        return owners(source.columns(), source.rows());
+    }
+
+    /**
+     * Общая схема уникальных клеток-владельцев для моря и русла.
+     * @param columns число колонок карты
+     * @param rows число строк карты
+     * @return ограниченная область владельцев
+     */
+    public WaveOwners owners(int columns, int rows) {
+        return new WaveOwners(lower(visible.left(), columns), lower(visible.top(), rows),
+                upper(visible.right(), columns), upper(visible.bottom(), rows));
     }
 
     private static int lower(int coordinate, int size) {

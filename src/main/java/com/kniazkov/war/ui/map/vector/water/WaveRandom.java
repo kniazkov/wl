@@ -1,14 +1,26 @@
 package com.kniazkov.war.ui.map.vector.water;
 
 /** Независимый 32-битный LCG исходного макета; к игровому RNG доступа нет. */
-final class WaveRandom {
+public final class WaveRandom {
     private int state;
 
-    WaveRandom(int seed) {
+    /**
+     * Начальное состояние независимого графического генератора.
+     * @param seed начальное 32-битное состояние
+     */
+    public WaveRandom(int seed) {
         state = seed;
     }
 
-    static WaveRandom forTrial(long seed, int column, int row, int ordinal) {
+    /**
+     * Канонический отдельный генератор мировой фигуры.
+     * @param seed отпечаток карты
+     * @param column колонка владельца
+     * @param row строка владельца
+     * @param ordinal номер испытания
+     * @return независимая последовательность
+     */
+    public static WaveRandom forTrial(long seed, int column, int row, int ordinal) {
         // Смешение включает отдельный номер испытания, поэтому видимость
         // одной фигуры не сдвигает последовательность соседнего центра.
         long hash = seed ^ 0x9e3779b97f4a7c15L * (column + 1);
@@ -22,7 +34,8 @@ final class WaveRandom {
         return new WaveRandom((int) (hash ^ hash >>> 32));
     }
 
-    double next() {
+    /** {@return следующее число от нуля включительно до единицы исключительно} */
+    public double next() {
         state = state * 1664525 + 1013904223;
         return Integer.toUnsignedLong(state) / 4294967296.0;
     }
