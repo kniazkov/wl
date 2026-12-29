@@ -12,6 +12,8 @@ import com.kniazkov.war.ui.map.vector.contour.ContourRegion;
 import com.kniazkov.war.ui.map.vector.contour.ContourStripPlan;
 import com.kniazkov.war.ui.map.vector.water.ShorePlan;
 import com.kniazkov.war.ui.map.vector.water.ShoreDetailPlan;
+import com.kniazkov.war.ui.map.vector.water.ShoreMicroDetails;
+import com.kniazkov.war.ui.map.vector.water.WaterTopology;
 import com.kniazkov.war.ui.map.vector.water.WaterRenderPlan;
 import com.kniazkov.war.ui.map.vector.water.WaterWavePlan;
 import com.kniazkov.war.ui.map.vector.water.Shoreline;
@@ -42,6 +44,7 @@ class WaterInputMemoryTest {
                 .terrain(new Cell(middle + 2, middle + 1), Terrain.HILLS)
                 .terrain(new Cell(middle + 2, middle + 3), Terrain.MOUNTAINS).build();
         var prepared = ClassicScene.prepare(new ClassicBackground(map, RoadSegment.on(map)));
+        var micro = new ShoreMicroDetails(new WaterTopology(prepared.scene().geometry()));
         var renderer = new BlockRasterizer(prepared.scene(), prepared.painter(),
                 new RasterPadding(RasterPadding.MAX_CELLS, RasterPadding.MAX_PIXELS));
         for (double x : ForestRasterTest.SCALES) {
@@ -54,6 +57,7 @@ class WaterInputMemoryTest {
                 assertTrue(water >= 24L * shore.width() * shore.height() + contour.scratchBytes());
                 long wave = new WaterWavePlan(shore).scratchBytes();
                 long detail = new ShoreDetailPlan(shore).scratchBytes(new RasterScale(x, y));
+                assertEquals(detail, micro.scratchBytes(micro.plan(raster.area()), new RasterScale(x, y)));
                 long combined = Math.max(Math.max(Math.max(water, wave), detail), raster.scratchBytes());
                 var plan = new RasterPlan(raster.interior(), raster.padded(), raster.area(), combined);
                 assertTrue(plan.pixelBytes() <= RasterCache.DEFAULT_BUDGET, "Резерв: " + plan.pixelBytes());
