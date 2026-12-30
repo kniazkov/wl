@@ -75,7 +75,7 @@ final class RiverBankOracleTest {
     }
 
     /** Компактная исходная таблица ровно в тех же Float32 значениях, что у JS. */
-    private static final class Table implements RiverBankSamples {
+    static final class Table implements RiverBankSamples {
         private final int mode;
         private final ShoreNoise noise;
 
