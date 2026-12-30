@@ -7,6 +7,8 @@ import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.geom.AffineTransform;
 import java.util.function.Consumer;
+import java.util.function.DoubleBinaryOperator;
+import java.util.function.Function;
 
 /** Региональный художник деталей; каждый физический пиксель принадлежит ровно одной полосе. */
 final class ShoreDetailRenderer {
@@ -18,6 +20,33 @@ final class ShoreDetailRenderer {
 
     // Перо использует мировые логические пиксели (не клетки); масштаб ОС уже применён.
     void draw(Graphics2D pen, ShoreDetailPlan plan, Painter... painters) {
+        draw(pen, plan, field -> (x, y) -> seaSide(field, x, y), painters);
+    }
+
+    // В смешанной сцене морской владелец не меняется, но его
+    // фигура обязана остаться на той же стороне общего поля.
+    void mixed(Graphics2D pen, ShoreDetailPlan plan, Function<ShoreField, DoubleBinaryOperator> distance,
+               Painter... painters) {
+        draw(pen, plan, field -> {
+            var combined = distance.apply(field.shore());
+            return (x, y) -> {
+                var side = seaSide(field, x, y);
+                return side == ShoreField.Side.EDGE ? side : intersection(side, combined.applyAsDouble(x, y));
+            };
+        }, painters);
+    }
+
+    private static ShoreField.Side seaSide(ShoreDetailField field, double x, double y) {
+        return field.river(x, y) ? ShoreField.Side.EDGE : field.shore().side(x, y);
+    }
+
+    private static ShoreField.Side intersection(ShoreField.Side sea, double combined) {
+        return (sea == ShoreField.Side.WATER && combined > 0 || sea == ShoreField.Side.LAND && combined < 0)
+                ? sea : ShoreField.Side.EDGE;
+    }
+
+    private void draw(Graphics2D pen, ShoreDetailPlan plan, Function<ShoreDetailField, ShoreSideClip.Sample> samples,
+                      Painter... painters) {
         var transform = pen.getTransform();
         validate(transform);
         for (int i = 0; i < plan.count(); i++) {
@@ -25,38 +54,41 @@ final class ShoreDetailRenderer {
             var core = plan.core(i);
             var bounds = bounds(plan, i, core, transform);
             if (bounds != null) {
-                strip(pen, transform, bounds, new ShoreDetailField(core, line), painters);
+                var field = new ShoreDetailField(core, line);
+                strip(pen, transform, bounds, new Strip(field, samples.apply(field)), painters);
             }
         }
         WaterTopology.checkpoint();
     }
 
     private static void strip(Graphics2D pen, AffineTransform transform, DeviceBounds bounds,
-                              ShoreDetailField field, Painter... painters) {
+                              Strip strip, Painter... painters) {
         // Независимые физические полосы не пересекаются. Внутри полосы
         // сохраняем порядок всех фаз; поле читается повторно, путь каждой
         // отдельной фазы освобождается до следующей.
         for (var painter : painters) {
             for (var side : new ShoreField.Side[]{ShoreField.Side.LAND, ShoreField.Side.WATER}) {
                 WaterTopology.checkpoint();
-                paintSide(pen, transform, bounds, field, side, painter);
+                paintSide(pen, transform, bounds, strip, side, painter);
             }
         }
     }
 
     private static void paintSide(Graphics2D pen, AffineTransform transform, DeviceBounds bounds,
-                                  ShoreDetailField field, ShoreField.Side side, Painter painter) {
+                                  Strip strip, ShoreField.Side side, Painter painter) {
         var local = (Graphics2D) pen.create();
         try {
-            var clip = new ShoreSideClip(bounds, transform, (x, y) -> field.river(x, y)
-                    ? ShoreField.Side.EDGE : field.shore().side(x, y), side);
+            var clip = new ShoreSideClip(bounds, transform, strip.sample(), side);
             local.setTransform(new AffineTransform());
             local.clip(clip.path());
             local.setTransform(transform);
-            painter.paint(field, side, new Canvas(local, field.owners()));
+            painter.paint(strip.field(), side, new Canvas(local, strip.field().owners()));
         } finally {
             local.dispose();
         }
+    }
+
+    private record Strip(ShoreDetailField field, ShoreSideClip.Sample sample) {
     }
 
     static DeviceBounds bounds(ShoreDetailPlan plan, int index, ShorePlan core, AffineTransform transform) {

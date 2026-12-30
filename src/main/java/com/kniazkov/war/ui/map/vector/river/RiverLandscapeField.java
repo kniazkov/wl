@@ -1,5 +1,6 @@
 package com.kniazkov.war.ui.map.vector.river;
 
+import com.kniazkov.war.ui.map.vector.water.ShoreField;
 import com.kniazkov.war.ui.map.vector.water.ShorePlan;
 import com.kniazkov.war.ui.map.vector.water.Shoreline;
 
@@ -13,8 +14,12 @@ public final class RiverLandscapeField {
      * @param geometry принятая геометрия русла
      */
     public RiverLandscapeField(RiverGeometry geometry) {
+        this(geometry, new Shoreline(geometry.topology().geography()));
+    }
+
+    RiverLandscapeField(RiverGeometry geometry, Shoreline shoreline) {
         perspective = new RiverPerspective(geometry);
-        shoreline = new Shoreline(geometry.topology().geography());
+        this.shoreline = shoreline;
     }
 
     /** {@return неизменяемая перспектива русла} */
@@ -30,7 +35,12 @@ public final class RiverLandscapeField {
      */
     public RiverField region(ShorePlan plan) {
         RiverCancellation.check();
-        return new RiverField(perspective, shoreline, shoreline.sample(plan));
+        return region(shoreline.sample(plan));
+    }
+
+    // Повторно используем уже живой морской снимок в маске деталей.
+    RiverField region(ShoreField shore) {
+        return new RiverField(perspective, shoreline, shore);
     }
 
     /**

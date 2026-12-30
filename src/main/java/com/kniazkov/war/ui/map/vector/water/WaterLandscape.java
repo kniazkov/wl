@@ -5,6 +5,8 @@ import com.kniazkov.war.ui.map.vector.GroundRoots;
 import com.kniazkov.war.ui.map.vector.RasterScale;
 import com.kniazkov.war.ui.map.vector.WorldBounds;
 import java.awt.Graphics2D;
+import java.util.function.DoubleBinaryOperator;
+import java.util.function.Function;
 
 /** Все принятые художники открытой воды на общей неизменяемой кромке сцены. */
 public final class WaterLandscape {
@@ -30,6 +32,11 @@ public final class WaterLandscape {
         strata = new BankStrata(line, seed, wet);
         details = new ShoreMicroDetails(line, seed, wet);
         stones = new ShoreStones(line, seed, wet);
+    }
+
+    /** {@return общая неизменяемая кромка для сопряжения с руслом} */
+    public Shoreline shoreline() {
+        return line;
     }
 
     /**
@@ -73,6 +80,45 @@ public final class WaterLandscape {
             } finally {
                 local.dispose();
             }
+        }
+    }
+
+    /**
+     * Только морские слои грунта и малые детали. Владелец и RNG остаются
+     * прежними; знак проверяется также по общему полю. Речной художник
+     * принимает только противоположную группу охватов.
+     * @param pen мировое перо
+     * @param area регион
+     * @param distance источник общего знака по уже живому полю берега
+     */
+    public void drawMixedBanks(Graphics2D pen, WorldBounds area,
+                               Function<ShoreField, DoubleBinaryOperator> distance) {
+        drawMixed(pen, area, distance, strata::paint, details::paint);
+    }
+
+    /**
+     * Только морские камни в последней фазе смешанного ландшафта.
+     * @param pen мировое перо
+     * @param area регион
+     * @param distance источник общего знака по уже живому полю берега
+     */
+    public void drawMixedStones(Graphics2D pen, WorldBounds area,
+                                Function<ShoreField, DoubleBinaryOperator> distance) {
+        drawMixed(pen, area, distance, stones::paint);
+    }
+
+    private void drawMixed(Graphics2D pen, WorldBounds area, Function<ShoreField, DoubleBinaryOperator> distance,
+                           ShoreDetailRenderer.Painter... painters) {
+        var region = WaterNeighborhood.of(topology, area);
+        if (!region.water() || !region.land()) {
+            return;
+        }
+        var local = (Graphics2D) pen.create();
+        try {
+            local.scale(1.0 / RasterScale.CELL_PIXELS, 1.0 / RasterScale.CELL_PIXELS);
+            new ShoreDetailRenderer(line).mixed(local, strata.plan(area), distance, painters);
+        } finally {
+            local.dispose();
         }
     }
 
