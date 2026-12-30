@@ -6,6 +6,7 @@ import com.kniazkov.war.ui.map.vector.LandscapeGeometry;
 import com.kniazkov.war.ui.map.vector.RasterScale;
 import com.kniazkov.war.ui.map.vector.WorldBounds;
 import com.kniazkov.war.ui.map.vector.water.ShoreField;
+import com.kniazkov.war.ui.map.vector.water.ShorePlan;
 import com.kniazkov.war.ui.map.vector.water.WaterLandscape;
 import com.kniazkov.war.ui.map.vector.water.WaterTopology;
 import java.awt.Graphics2D;
@@ -73,6 +74,17 @@ public final class RiverLandscape {
         renderer.draw(pen, renderer.plan(area));
         decor.draw(pen, decor.plan(area), () -> water.drawMixedBanks(pen, area, this::distance),
                 () -> water.drawMixedStones(pen, area, this::distance));
+    }
+
+    /**
+     * Выдаёт готовый знаковый снимок для отдельной фазы рисунка болот.
+     * Положительная сторона принадлежит принятой водной поверхности.
+     * @param plan ограниченный регион мировых логических отсчётов
+     * @return неизменяемое поле с округлением к ближайшему логическому пикселю
+     */
+    public DoubleBinaryOperator signedDistance(ShorePlan plan) {
+        var shore = water.shoreline().sample(plan);
+        return field == null ? shore::distance : distance(shore);
     }
 
     private DoubleBinaryOperator distance(ShoreField shore) {
