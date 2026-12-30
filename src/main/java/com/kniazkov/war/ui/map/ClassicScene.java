@@ -21,8 +21,7 @@ import com.kniazkov.war.ui.map.vector.hill.HillProjector;
 import com.kniazkov.war.ui.map.vector.hill.HillContours;
 import com.kniazkov.war.ui.map.vector.mountain.MountainRenderer;
 import com.kniazkov.war.ui.map.vector.mountain.MountainTerrain;
-import com.kniazkov.war.ui.map.vector.water.WaterLandscape;
-import com.kniazkov.war.ui.map.vector.water.WaterTopology;
+import com.kniazkov.war.ui.map.vector.river.RiverLandscape;
 import com.kniazkov.war.ui.map.vector.RasterScale;
 import com.kniazkov.war.ui.map.vector.forest.ForestFootprint;
 import java.awt.geom.Rectangle2D;
@@ -36,7 +35,7 @@ final class ClassicScene implements ScenePainter {
     private final VectorScene scene;
     private final HillProjector hills;
     private final MountainRenderer mountains;
-    private final WaterLandscape water;
+    private final RiverLandscape water;
 
     private ClassicScene(ClassicBackground classic, VectorScene scene) {
         this.classic = classic;
@@ -45,8 +44,7 @@ final class ClassicScene implements ScenePainter {
         hills = field.bumpCount() == 0 ? null : new HillProjector(field);
         var peaks = new MountainTerrain(classic.geometry(), classic.roads());
         mountains = peaks.peakCount() == 0 ? null : new MountainRenderer(peaks);
-        var topology = new WaterTopology(classic.geometry());
-        water = topology.hasWater() ? new WaterLandscape(topology) : null;
+        water = new RiverLandscape(classic.geometry());
     }
 
     static PreparedRaster prepare(ClassicBackground classic) {
@@ -60,33 +58,38 @@ final class ClassicScene implements ScenePainter {
 
     @Override
     public void draw(Graphics2D pen, LandscapeGeometry geometry, WorldBounds area, List<VectorFigure> figures) {
-        boolean coast = water != null && water.nearWater(area);
-        if (coast) {
-            // Неровные островки суши внутри исходной WATER клетки тоже
-            // должны иметь непрозрачный грунт; старую плитку не рисуем.
+        var rooted = drawSurface(pen, geometry, area, figures);
+        drawMountains(pen, area);
+        // Сухая опора не обрезает выступ скалы, крону или тень над водой.
+        // Здания и армии Landscape рисует поверх готового фона.
+        ForestPainter.draw(pen, area, rooted);
+    }
+
+    // Отдельная фаза принятого макета: грунт, холмы, вода/река,
+    // переправа и дороги. Возвращает те же сухие опоры для foreground.
+    List<VectorFigure> drawSurface(Graphics2D pen, LandscapeGeometry geometry, WorldBounds area,
+                                   List<VectorFigure> figures) {
+        boolean wet = water.nearWater(area);
+        if (wet) {
+            // Неровная сухая часть исходной водной клетки тоже имеет
+            // непрозрачный грунт; прежние плитки WATER/RIVER не рисуем.
             pen.setColor(MeadowGround.BASE);
             pen.fill(new Rectangle2D.Double(0, 0, geometry.size(), geometry.size()));
         }
         MeadowGround.draw(pen, geometry, area, figures);
-        var rooted = plants(pen, geometry, area, figures, coast);
+        var rooted = plants(pen, geometry, area, figures, wet);
         drawHills(pen, area);
-        // Вода, берега и настоящая дорога лежат под передними
-        // склонами. Маска гор сохраняет проход и площадки, но допускает
-        // частичное укрытие дороги; игровые отметки рисует Landscape после фона.
-        if (coast) {
+        if (wet) {
             drawWater(pen, geometry, area);
         } else {
             draw(classic, pen, area, geometry.size());
         }
-        drawMountains(pen, area);
-        // Крона не обязана находиться внутри наземной клетки. Лес остаётся
-        // видимым даже в долине; здания и армии Landscape рисует поверх фона.
-        ForestPainter.draw(pen, area, rooted);
+        return rooted;
     }
 
     private List<VectorFigure> plants(Graphics2D pen, LandscapeGeometry geometry, WorldBounds area,
-                                      List<VectorFigure> figures, boolean coast) {
-        if (!coast) {
+                                      List<VectorFigure> figures, boolean wet) {
+        if (!wet) {
             GrassField.draw(pen, geometry, area);
             MeadowGroups.draw(pen, figures);
             return figures;
@@ -127,17 +130,12 @@ final class ClassicScene implements ScenePainter {
         try {
             before.scale(1.0 / Camera.TILE, 1.0 / Camera.TILE);
             classic.otherTerrain(before, visible);
-            classic.riverCoast(before, visible);
         } finally {
             before.dispose();
         }
-        var sea = (Graphics2D) pen.create();
-        try {
-            RiverMouths.clip(sea, geometry, area);
-            water.draw(sea, area);
-        } finally {
-            sea.dispose();
-        }
+        // Единая поверхность не требует выреза устья/клетки старой реки.
+        // Старый настил и дорожные штрихи идут после воды, до foreground.
+        water.draw(pen, area);
         var after = (Graphics2D) pen.create();
         try {
             after.scale(1.0 / Camera.TILE, 1.0 / Camera.TILE);
@@ -176,7 +174,7 @@ final class ClassicScene implements ScenePainter {
         // Лес использует собственный рабочий массив после завершения рельефа.
         // Наличие полного выступа проверяем по тому же индексу, не по клетке.
         long forest = scene.contains(area, FigureLayer.FOREST) ? ForestPainter.scratchBytes(padded) : 0;
-        long coast = water == null ? 0 : water.scratchBytes(padded, area);
+        long coast = water.nearWater(area) ? water.scratchBytes(padded, area) : 0;
         return Math.max(Math.max(relief, forest), coast);
     }
 

@@ -97,7 +97,13 @@ class MountainSceneTest {
         var key = new RasterKey(prepared.scene(), "mountains", scale, 0, 0);
         var other = new RasterKey(prepared.scene(), "mountains", scale, 1, 0);
         var plan = renderer.plan(0, 0, scale);
-        var cache = new RasterCache(plan.pixelBytes());
+        var otherPlan = renderer.plan(1, 0, scale);
+        // Река на соседнем блоке может потребовать больший отдельный резерв.
+        long budget = Math.max(plan.pixelBytes(), otherPlan.pixelBytes());
+        long retained = 4L * plan.interior().width() * plan.interior().height();
+        assertTrue(budget <= RasterCache.DEFAULT_BUDGET);
+        assertTrue(otherPlan.pixelBytes() + retained > budget);
+        var cache = new RasterCache(budget);
         int[] pixels = render(cache, renderer, key);
         render(cache, renderer, other);
         assertTrue(cache.find(key).isEmpty());

@@ -2,7 +2,6 @@ package com.kniazkov.war.ui.map;
 
 import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.core.map.WorldMap;
-import com.kniazkov.war.core.map.Terrain;
 import com.kniazkov.war.ui.map.vector.LandscapeGeometry;
 import java.awt.BasicStroke;
 import java.awt.Color;
@@ -44,10 +43,6 @@ final class ClassicBackground implements MapBackground {
         roadFeatures(g, visible);
     }
 
-    void riverCoast(Graphics2D g, Rectangle visible) {
-        coast.draw(g, visible, true);
-    }
-
     void roadFeatures(Graphics2D g, Rectangle visible) {
         // Оба штриха всей сети остаются в прежнем порядке, в том числе вне рамки кадра.
         roads(g, visible, 8, new Color(0x813F2B));
@@ -71,7 +66,7 @@ final class ClassicBackground implements MapBackground {
         for (int y = area.y; y < area.y + area.height; y++) {
             for (int x = area.x; x < area.x + area.width; x++) {
                 var terrain = geometry.terrain(new Cell(x, y));
-                if (!LandscapeGeometry.reliefGround(terrain) && terrain != Terrain.WATER) {
+                if (!LandscapeGeometry.reliefGround(terrain) && !terrain.water()) {
                     g.drawImage(tiles.tile(terrain, x, y), x * TILE, y * TILE, null);
                 }
             }

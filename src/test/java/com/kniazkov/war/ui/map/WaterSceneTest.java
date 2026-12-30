@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Полная сцена, которую строит GamePanel, со всеми типами берегов, устьем и старым руслом. */
+/** Полная сцена, которую строит GamePanel, со всеми типами берегов, устьем и новым руслом. */
 final class WaterSceneTest {
     @Test
     void actualCompositionRegionalSeamsBothOrdersAllNineScales() {
@@ -71,7 +71,7 @@ final class WaterSceneTest {
     }
 
     @Test
-    void waterTileDisappearsButRealRiverFarFromMouthAndBridgeStillExact() {
+    void waterAndRiverTilesDisappearButBridgeStillExact() {
         var map = map();
         var prepared = MountainSceneTest.prepare(map);
         var block = MountainSceneTest.renderer(prepared).rasterize(0, 0, new RasterScale(1, 1)).image();
@@ -88,7 +88,13 @@ final class WaterSceneTest {
         int waterY = 15 * 36 + 18;
         assertNotEquals(old.getRGB(waterX, waterY), block.getRGB(waterX, waterY));
         assertEquals(255, block.getRGB(waterX, waterY) >>> 24);
-        // Настоящее русло в трёх клетках от устья, включая старый настил и дорогу.
+        // Настоящее русло в трёх клетках от устья уже новое.
+        int riverX = 8 * 36 + 18;
+        int riverY = 11 * 36 + 18;
+        assertNotEquals(old.getRGB(riverX, riverY), block.getRGB(riverX, riverY));
+        assertEquals(255, block.getRGB(riverX, riverY) >>> 24);
+        // Непрозрачный центр прежнего настила и дороги совпадает точно.
+        // Не заменяем прежний настил макетом будущего моста.
         int river = 8 * 36 + 12;
         int row = 10 * 36 + 12;
         assertArrayEquals(old.getRGB(river, row, 12, 12, null, 0, 12),
