@@ -6,9 +6,15 @@ import java.util.function.Consumer;
 /** Второй y-major цикл речной пены, мелких пятен и травы; камни не рисует. */
 final class RiverBankMicro {
     private final RiverBankSamples samples;
+    private final Consumer<RiverStoneCandidate> stones;
 
     RiverBankMicro(RiverBankSamples samples) {
+        this(samples, stone -> { });
+    }
+
+    RiverBankMicro(RiverBankSamples samples, Consumer<RiverStoneCandidate> stones) {
         this.samples = samples;
+        this.stones = stones;
     }
 
     boolean trial(int x, int y, WaveRandom random, Consumer<RiverBankMark> receiver) {
@@ -86,9 +92,11 @@ final class RiverBankMicro {
         if (d > -4.2 && d < 18 && random.next() < (d < 2 ? .026 : p.inland() > .5 ? .0012 : .004)
                 * (.15 + 2.02 * p.stone() + 1.95 * p.hill() + .38 * p.wood()) * (d < 10 ? 1 : p.stone())
                 * Math.clamp(.7 + 1.45 * samples.noise(p.guardX() / 14, p.guardY() / 13), .08, 1.5)) {
-            // Исходный цикл расходует радиус камня ещё до следующего владельца.
-            // Его грани и струи относятся к #336; здесь только граница RNG.
-            random.next();
+            // Ровно прежнее последнее случайное число #335; выбор грани
+            // происходит лишь после сортировки всей последовательности.
+            double radius = (.39 + Math.pow(random.next(), 2.6) * (1.2 + 3.6 * p.stone() + p.hill()))
+                    * (d > 8 ? .76 : 1);
+            stones.accept(new RiverStoneCandidate(p.x(), p.y(), p.u(), p.v(), radius, d));
             return true;
         }
         return false;

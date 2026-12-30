@@ -16,9 +16,13 @@ final class RiverBankOwnership {
     }
 
     boolean owner(int x, int y) {
+        return owner(x, y, 16);
+    }
+
+    boolean owner(int x, int y, int reach) {
         int side = geography.size() * CELL;
         return x >= 0 && y >= 0 && x < side && y < side
-                && intersects(new ShorePlan(x - 16, y - 16, x + 17, y + 17));
+                && intersects(new ShorePlan(x - reach, y - reach, x + reach + 1, y + reach + 1));
     }
 
     boolean intersects(ShorePlan plan) {
