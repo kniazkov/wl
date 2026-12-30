@@ -8,6 +8,10 @@ final class SwampRandom {
         this.seed = seed;
     }
 
+    long state() {
+        return Integer.toUnsignedLong(seed);
+    }
+
     double next() {
         seed = seed * 1664525 + 1013904223;
         return Integer.toUnsignedLong(seed) / 4294967296.0;
