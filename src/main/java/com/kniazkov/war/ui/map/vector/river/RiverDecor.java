@@ -52,11 +52,19 @@ public final class RiverDecor {
      * @param plan рабочая область
      */
     public void draw(Graphics2D pen, RiverDecorPlan plan) {
+        draw(pen, plan, () -> { }, () -> { });
+    }
+
+    // Морские C/D выполняются перед соответствующим речным проходом,
+    // а общий A никогда не вызывается вторично для открытой воды.
+    void draw(Graphics2D pen, RiverDecorPlan plan, Runnable seaBanks, Runnable seaStones) {
         plan.validate(this);
         RiverCancellation.check();
         waves.draw(pen, plan.waves);
         streaks.draw(pen, plan.streaks);
+        seaBanks.run();
         banks.draw(pen, plan.banks);
+        seaStones.run();
         stones.draw(pen, plan.stones);
     }
 }

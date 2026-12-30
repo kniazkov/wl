@@ -67,6 +67,22 @@ public final class WaterTopology {
         return bodies.body(cell);
     }
 
+    /** {@return полезная нагрузка клеточных и контурных массивов без заголовков объектов Java} */
+    public long indexBytes() {
+        long cells = (long) geography.size() * geography.size();
+        return 5 * cells + 4L * (shoreCount() + mouthCount());
+    }
+
+    /** {@return консервативная нагрузка вместе с очередью, временным путём и двумя битовыми картами} */
+    public long preparationBytes() {
+        long cells = (long) geography.size() * geography.size();
+        long path = 4L * (shoreCount() + mouthCount());
+        // До четырёх сторон на клетку, два BitSet; запас старого и
+        // нового массива при росте каждого BitSet, округление к long.
+        long masks = 32 * ((4 * cells + 63) / 64);
+        return indexBytes() + Math.max(4 * cells, path + masks);
+    }
+
     /** {@return число настоящих сухих береговых сторон} */
     public int shoreCount() {
         return faces.shoreCount();
