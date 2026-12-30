@@ -48,7 +48,7 @@ public final class RiverLandscape {
      * @return временный предикат мировых координат
      */
     public GroundRoots roots(WorldBounds area) {
-        return field == null ? water.roots(area) : new RiverRoots(field, area);
+        return field == null ? water.roots(area) : new RiverRoots(field, area, sea.hasWater());
     }
 
     /**
@@ -61,6 +61,13 @@ public final class RiverLandscape {
         RiverCancellation.check();
         if (!nearRiver(area)) {
             water.draw(pen, area);
+            return;
+        }
+        if (!sea.hasWater()) {
+            RiverNeighborhood.support(topology, area).ifPresent(support -> {
+                renderer.draw(pen, renderer.plan(support));
+                decor.draw(pen, decor.plan(support));
+            });
             return;
         }
         renderer.draw(pen, renderer.plan(area));

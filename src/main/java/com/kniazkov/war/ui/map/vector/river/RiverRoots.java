@@ -1,5 +1,6 @@
 package com.kniazkov.war.ui.map.vector.river;
 
+import com.kniazkov.war.core.map.Cell;
 import com.kniazkov.war.ui.map.vector.GroundRoots;
 import com.kniazkov.war.ui.map.vector.RasterScale;
 import com.kniazkov.war.ui.map.vector.WorldBounds;
@@ -10,24 +11,43 @@ final class RiverRoots implements GroundRoots {
     private static final int CELL = RasterScale.CELL_PIXELS;
     private static final int HALO = 72;
     private final RiverLandscapeField landscape;
-    private final RiverField field;
+    private final ShorePlan plan;
+    private final boolean openWater;
+    private RiverField field;
 
-    RiverRoots(RiverLandscapeField landscape, WorldBounds area) {
+    RiverRoots(RiverLandscapeField landscape, WorldBounds area, boolean openWater) {
         this.landscape = landscape;
-        field = landscape.region(plan(area));
+        this.plan = plan(area);
+        this.openWater = openWater;
+        if (openWater) {
+            field = landscape.region(plan);
+        }
     }
 
     @Override
     public boolean dry(double x, double y) {
         int px = Math.toIntExact(Math.round(x * CELL));
         int py = Math.toIntExact(Math.round(y * CELL));
-        var region = field.plan();
-        if (px >= region.left() && px < region.right() && py >= region.top() && py < region.bottom()) {
+        RiverCancellation.check();
+        var topology = landscape.perspective().geometry().topology();
+        // Без открытой воды морской отсчёт отрицателен повсюду.
+        // RiverDomain ограничивает сушу значением не больше -3.
+        if (!openWater && !topology.river(new Cell(Math.floorDiv(px, CELL), Math.floorDiv(py, CELL)))) {
+            return true;
+        }
+        if (contains(px, py)) {
+            if (field == null) {
+                field = landscape.region(plan);
+            }
             return field.sample(px, py).distance() < 0;
         }
         // Крона может пересекать область, хотя её корень далеко вне её.
         // Не подменяем корневой отсчёт ближайшим краем текущего блока.
         return landscape.region(new ShorePlan(px, py, px + 1, py + 1)).sample(px, py).distance() < 0;
+    }
+
+    private boolean contains(int x, int y) {
+        return x >= plan.left() && x < plan.right() && y >= plan.top() && y < plan.bottom();
     }
 
     static long scratchBytes(WorldBounds area) {
