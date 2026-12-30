@@ -21,14 +21,10 @@ final class Coast {
     }
 
     void draw(Graphics2D g, Rectangle visible) {
-        draw(g, visible, false);
-    }
-
-    void draw(Graphics2D g, Rectangle visible, boolean riverOnly) {
         var shore = new Path2D.Double();
         for (int y = visible.y; y <= visible.y + visible.height; y++) {
             for (int x = visible.x; x <= visible.x + visible.width; x++) {
-                corner(g, shore, x, y, riverOnly);
+                corner(g, shore, x, y);
             }
         }
         g.setColor(new Color(0x774E3D));
@@ -44,18 +40,11 @@ final class Coast {
         return map.terrain(new Cell(Math.clamp(x, 0, last), Math.clamp(y, 0, last)));
     }
 
-    private void corner(Graphics2D g, Path2D path, int x, int y, boolean riverOnly) {
+    private void corner(Graphics2D g, Path2D path, int x, int y) {
         var nw = at(x - 1, y - 1);
         var ne = at(x, y - 1);
         var sw = at(x - 1, y);
         var se = at(x, y);
-        if (riverOnly && containsWater(nw, ne, sw, se)) {
-            // В смешанном углу оставляем только половины настоящих
-            // RIVER/суша сторон. Старой линии поперёк устья и заливки
-            // угла открытой воды больше нет.
-            riverCorner(path, new Cell(x * TILE, y * TILE), nw, ne, sw, se);
-            return;
-        }
         int mask = bit(nw) | (bit(ne) << 1) | (bit(sw) << 2) | (bit(se) << 3);
         if (mask == 0 || mask == 15) {
             return;
@@ -83,25 +72,6 @@ final class Coast {
         cut.closePath();
         g.setColor(color);
         g.fill(cut);
-    }
-
-    private static boolean containsWater(Terrain nw, Terrain ne, Terrain sw, Terrain se) {
-        return nw == Terrain.WATER || ne == Terrain.WATER || sw == Terrain.WATER || se == Terrain.WATER;
-    }
-
-    private static void riverCorner(Path2D path, Cell point,
-                                    Terrain nw, Terrain ne, Terrain sw, Terrain se) {
-        riverEdge(path, nw, ne, point, 0, -HALF);
-        riverEdge(path, nw, sw, point, -HALF, 0);
-        riverEdge(path, ne, se, point, HALF, 0);
-        riverEdge(path, sw, se, point, 0, HALF);
-    }
-
-    private static void riverEdge(Path2D path, Terrain a, Terrain b, Cell point, int dx, int dy) {
-        if (a == Terrain.RIVER && !b.water() || b == Terrain.RIVER && !a.water()) {
-            path.moveTo(point.x(), point.y());
-            path.lineTo(point.x() + dx, point.y() + dy);
-        }
     }
 
     private int bit(Terrain type) {

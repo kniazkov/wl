@@ -10,6 +10,8 @@ import com.kniazkov.war.ui.map.vector.FigureLayer;
 import com.kniazkov.war.ui.map.vector.RasterCache;
 import com.kniazkov.war.ui.map.vector.RasterKey;
 import com.kniazkov.war.ui.map.vector.RasterScale;
+import com.kniazkov.war.ui.map.vector.forest.ForestPainter;
+import com.kniazkov.war.ui.map.vector.river.RiverLandscape;
 import com.kniazkov.war.ui.map.vector.hill.HillContours;
 import com.kniazkov.war.ui.map.vector.hill.HillField;
 import com.kniazkov.war.ui.map.vector.hill.HillProjector;
@@ -47,11 +49,19 @@ class HillSceneTest {
         var prepared = ClassicScene.prepare(new ClassicBackground(map, RoadSegment.on(map)));
         var renderer = new BlockRasterizer(prepared.scene(), prepared.painter(), prepared.padding());
         var projector = new HillProjector(new HillField(prepared.scene().geometry()));
+        var water = new RiverLandscape(prepared.scene().geometry());
         for (double ratio : SCALES) {
             var raster = renderer.plan(0, 0, new RasterScale(ratio, ratio));
             var projection = projector.plan(raster.area());
-            assertEquals(MeadowGround.scratchBytes(raster.padded()) + projection.pixelBytes()
-                    + HillContours.scratchBytes(projection), raster.scratchBytes());
+            long hill = MeadowGround.scratchBytes(raster.padded()) + projection.pixelBytes()
+                    + HillContours.scratchBytes(projection);
+            long forest = prepared.scene().contains(raster.area(), FigureLayer.FOREST)
+                    ? ForestPainter.scratchBytes(raster.padded()) : 0;
+            // Мост оставляет реку в сцене; её рабочий резерв нужен отдельно от рельефа.
+            assertTrue(water.nearWater(raster.area()));
+            long river = water.scratchBytes(raster.padded(), raster.area());
+            assertTrue(river > 0);
+            assertEquals(Math.max(hill, Math.max(forest, river)), raster.scratchBytes());
             assertTrue(2 * raster.pixelBytes() <= RasterCache.DEFAULT_BUDGET);
         }
         var far = renderer.plan(3, 3, new RasterScale(1, 1));
@@ -66,6 +76,21 @@ class HillSceneTest {
         }
         eviction(renderer, new RasterKey(prepared.scene(), "hills", new RasterScale(1, 1), 0, 0),
                 new RasterKey(prepared.scene(), "hills", new RasterScale(1, 1), 1, 0));
+    }
+
+    @Test
+    void dryHillWorkingBytesRemainExact() {
+        var map = map(false);
+        var prepared = ClassicScene.prepare(new ClassicBackground(map, RoadSegment.on(map)));
+        var renderer = new BlockRasterizer(prepared.scene(), prepared.painter(), prepared.padding());
+        var projector = new HillProjector(new HillField(prepared.scene().geometry()));
+        for (double ratio : SCALES) {
+            var raster = renderer.plan(0, 0, new RasterScale(ratio, ratio));
+            var projection = projector.plan(raster.area());
+            assertEquals(MeadowGround.scratchBytes(raster.padded()) + projection.pixelBytes()
+                    + HillContours.scratchBytes(projection), raster.scratchBytes());
+            assertTrue(2 * raster.pixelBytes() <= RasterCache.DEFAULT_BUDGET);
+        }
     }
 
     private static void eviction(BlockRasterizer renderer, RasterKey key, RasterKey other) {
@@ -111,6 +136,10 @@ class HillSceneTest {
     }
 
     private static WorldMap map() {
+        return map(true);
+    }
+
+    private static WorldMap map(boolean river) {
         var map = new WorldMapBuilder(64);
         map.terrain(new Cell(3, 6), Terrain.HILLS);
         for (int y = 0; y < 28; y++) {
@@ -120,8 +149,13 @@ class HillSceneTest {
                 }
             }
         }
-        return map.terrain(new Cell(15, 15), Terrain.FOREST).terrain(new Cell(16, 16), Terrain.RIVER)
-                .bridge(new Cell(16, 16)).road(new Cell(16, 15)).road(new Cell(16, 17))
+        map.terrain(new Cell(15, 15), Terrain.FOREST);
+        if (river) {
+            map.terrain(new Cell(16, 16), Terrain.RIVER).bridge(new Cell(16, 16));
+        } else {
+            map.terrain(new Cell(16, 16), Terrain.PLAIN);
+        }
+        return map.road(new Cell(16, 15)).road(new Cell(16, 17))
                 .place(new MapObject(MapObject.Type.CASTLE, new Cell(13, 13))).build();
     }
 }
