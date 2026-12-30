@@ -31,8 +31,11 @@ final class SwampReference {
     }
 
     static SwampField field(int mode) throws IOException {
-        var columns = lines("scenes.tsv").get(mode).split("\\t");
-        var cells = Arrays.stream(columns[1].split(";")).map(SwampReference::cell).toList();
+        return sequence(mode).field();
+    }
+
+    static Sequence sequence(int mode) throws IOException {
+        var cells = cells(mode);
         float[] distances = new float[PLAN.width() * PLAN.height()];
         try (var raw = Objects.requireNonNull(SwampReference.class.getResourceAsStream("/swamp/shore-" + mode
                 + ".f32.gz.b64"))) {
@@ -46,8 +49,9 @@ final class SwampReference {
         var random = new SwampRandom(2893 + mode * 7821);
         var noise = new SwampNoise(random);
         var patches = cells.stream().map(cell -> SwampPatch.generate(cell.x(), cell.y(), random)).toList();
-        return SwampField.calculate(PLAN, new SwampSampler(noise, (x, y) -> distance(distances, x, y), false),
+        var field = SwampField.calculate(PLAN, new SwampSampler(noise, (x, y) -> distance(distances, x, y), false),
                 patches, new Rectangle(-3, -3, 583, 367));
+        return new Sequence(field, random, cells);
     }
 
     private static float distance(float[] distances, double x, double y) {
@@ -56,6 +60,11 @@ final class SwampReference {
             throw new IllegalArgumentException("Неожиданный запрос к oracle берега");
         }
         return value;
+    }
+
+    static List<Cell> cells(int mode) throws IOException {
+        var columns = lines("scenes.tsv").get(mode).split("\\t");
+        return Arrays.stream(columns[1].split(";")).map(SwampReference::cell).toList();
     }
 
     static LandscapeGeometry geography(int mode) throws IOException {
@@ -67,6 +76,9 @@ final class SwampReference {
             }
         }
         return new LandscapeGeometry(builder.build());
+    }
+
+    record Sequence(SwampField field, SwampRandom random, List<Cell> cells) {
     }
 
     private static Cell cell(String value) {

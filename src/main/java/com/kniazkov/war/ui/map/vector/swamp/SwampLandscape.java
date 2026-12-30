@@ -15,11 +15,12 @@ import java.awt.Rectangle;
 import java.util.Objects;
 import java.util.function.DoubleBinaryOperator;
 
-/** Влажная луговая основа и декоративные лужи, без растительности и Swing. */
+/** Влажная луговая основа, лужи и мелкая осока; без рогоза и Swing. */
 public final class SwampLandscape {
     private final LandscapeGeometry geography;
     private final RiverLandscape water;
     private final SwampNoise noise;
+    private final SwampMicroRenderer micro;
 
     /**
      * Использует общую географию и принятую поверхность моря и рек;
@@ -32,6 +33,7 @@ public final class SwampLandscape {
         this.water = Objects.requireNonNull(water);
         long fingerprint = geography.fingerprint();
         noise = new SwampNoise(new SwampRandom((int) (fingerprint ^ (fingerprint >>> 32)) ^ 2893));
+        micro = new SwampMicroRenderer(geography, this);
     }
 
     /**
@@ -60,7 +62,7 @@ public final class SwampLandscape {
     }
 
     /**
-     * Рисует пятнадцать последовательных полупрозрачных слоёв поверх
+     * Рисует пятнадцать слоёв материала и четыре цвета мелких фигур поверх
      * существующего зелёного грунта, не изменяя перо вызывающего кода.
      * @param pen мировое перо клеточной сетки
      * @param area рабочая область
@@ -68,7 +70,32 @@ public final class SwampLandscape {
     public void draw(Graphics2D pen, WorldBounds area) {
         SwampNeighborhood.checkpoint();
         if (nearSwamp(area)) {
+            drawMaterial(pen, area);
+            drawMicro(pen, area);
+        }
+    }
+
+    /**
+     * Принятая основа #352 без мелких фигур; отдельная фаза для проверки и композиции.
+     * @param pen мировое перо клеточной сетки
+     * @param area рабочая область
+     */
+    public void drawMaterial(Graphics2D pen, WorldBounds area) {
+        SwampNeighborhood.checkpoint();
+        if (nearSwamp(area)) {
             draw(pen, region(ShorePlan.forArea(area)));
+        }
+    }
+
+    /**
+     * Четыре цвета осоки и бликов после материала, до будущих кустов рогоза.
+     * @param pen мировое перо клеточной сетки
+     * @param area рабочая область
+     */
+    public void drawMicro(Graphics2D pen, WorldBounds area) {
+        SwampNeighborhood.checkpoint();
+        if (nearSwamp(area)) {
+            micro.draw(pen, area, true, false);
         }
     }
 
@@ -89,7 +116,7 @@ public final class SwampLandscape {
     }
 
     /**
-     * Верхний резерв трёх полей и одной живой полосы контура.
+     * Верхний резерв последовательных фаз материала и мелких деталей.
      * @param area та же мировая рабочая область
      * @return рабочие байты без двух внешних растров и общих индексов
      */
@@ -101,7 +128,9 @@ public final class SwampLandscape {
         long computation = SwampNeighborhood.bytes(plan)
                 + (water.nearWater(area) ? Shoreline.scratchBytes(plan) : 0);
         long painting = new ContourStripPlan(contour(plan)).scratchBytes();
-        return SwampField.bytes(plan) + Math.max(computation, painting);
+        long material = SwampField.bytes(plan) + Math.max(computation, painting);
+        // Поле и большой контур материала освобождаются до мелких деталей.
+        return Math.max(material, SwampMicroTile.scratchBytes());
     }
 
     /** {@return полезная нагрузка новой общей таблицы, без уже существующего индекса воды} */
