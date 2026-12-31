@@ -129,13 +129,27 @@ public final class LandscapeGeometry {
     }
 
     /**
-     * Подложка новой светотени продолжается под скалами и лесом; допустимость
+     * Подложка новой светотени продолжается под скалами, лесом и болотами; допустимость
      * травы и крупных групп по-прежнему определяется отдельными предикатами.
      * @param terrain исходный тип клетки
      * @return общая поверхность нового фона
      */
     public static boolean reliefGround(Terrain terrain) {
-        return ground(terrain) || terrain == Terrain.MOUNTAINS || terrain == Terrain.FOREST;
+        return ground(terrain) || terrain == Terrain.MOUNTAINS || terrain == Terrain.FOREST || terrain == Terrain.SWAMP;
+    }
+
+    /**
+     * Проверяет наличие исходного рельефа, не строя вторую карту.
+     * @param terrain искомый тип
+     * @return встречается ли этот тип в мире
+     */
+    public boolean hasTerrain(Terrain terrain) {
+        for (int value : cells) {
+            if ((value & TERRAIN_MASK) == terrain.ordinal()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

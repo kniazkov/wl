@@ -68,7 +68,7 @@ class MapRouteComparisonTest {
         }
     }
 
-    private static void verifyRoute(BufferedImage classic, BufferedImage vector, List<Cell> path) {
+    static void verifyRoute(BufferedImage classic, BufferedImage vector, List<Cell> path) {
         int dots = 0;
         for (var cell : path) {
             int x = cell.x() * Camera.TILE + 18;
