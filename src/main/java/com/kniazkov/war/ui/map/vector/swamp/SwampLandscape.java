@@ -15,12 +15,13 @@ import java.awt.Rectangle;
 import java.util.Objects;
 import java.util.function.DoubleBinaryOperator;
 
-/** Влажная луговая основа, лужи и мелкая осока; без рогоза и Swing. */
+/** Влажная луговая основа, лужи и мелкая осока; рогоз; без Swing. */
 public final class SwampLandscape {
     private final LandscapeGeometry geography;
     private final RiverLandscape water;
     private final SwampNoise noise;
     private final SwampMicroRenderer micro;
+    private final SwampTuftRenderer tufts;
 
     /**
      * Использует общую географию и принятую поверхность моря и рек;
@@ -34,6 +35,7 @@ public final class SwampLandscape {
         long fingerprint = geography.fingerprint();
         noise = new SwampNoise(new SwampRandom((int) (fingerprint ^ (fingerprint >>> 32)) ^ 2893));
         micro = new SwampMicroRenderer(geography, this);
+        tufts = new SwampTuftRenderer(geography, this, noise);
     }
 
     /**
@@ -51,10 +53,17 @@ public final class SwampLandscape {
      * @return неизменяемые три поля
      */
     public SwampField region(ShorePlan plan) {
+        return region(plan, distance(plan));
+    }
+
+    DoubleBinaryOperator distance(ShorePlan plan) {
         var area = new WorldBounds(plan.left() / 36.0, plan.top() / 36.0,
                 plan.right() / 36.0, plan.bottom() / 36.0);
         // Далеко от воды оба shore-множителя уже насыщены; полное поле не нужно.
-        DoubleBinaryOperator distance = water.nearWater(area) ? water.signedDistance(plan) : (x, y) -> -40;
+        return water.nearWater(area) ? water.signedDistance(plan) : (x, y) -> -40;
+    }
+
+    SwampField region(ShorePlan plan, DoubleBinaryOperator distance) {
         var patches = SwampNeighborhood.patches(geography, plan);
         int limit = geography.size() * RasterScale.CELL_PIXELS;
         return SwampField.calculate(plan, new SwampSampler(noise, distance, true), patches,
@@ -62,7 +71,7 @@ public final class SwampLandscape {
     }
 
     /**
-     * Рисует пятнадцать слоёв материала и четыре цвета мелких фигур поверх
+     * Рисует пятнадцать слоёв материала, четыре цвета мелких фигур и кусты поверх
      * существующего зелёного грунта, не изменяя перо вызывающего кода.
      * @param pen мировое перо клеточной сетки
      * @param area рабочая область
@@ -72,6 +81,7 @@ public final class SwampLandscape {
         if (nearSwamp(area)) {
             drawMaterial(pen, area);
             drawMicro(pen, area);
+            drawTufts(pen, area);
         }
     }
 
@@ -88,7 +98,7 @@ public final class SwampLandscape {
     }
 
     /**
-     * Четыре цвета осоки и бликов после материала, до будущих кустов рогоза.
+     * Четыре цвета осоки и бликов после материала, до кустов рогоза.
      * @param pen мировое перо клеточной сетки
      * @param area рабочая область
      */
@@ -96,6 +106,18 @@ public final class SwampLandscape {
         SwampNeighborhood.checkpoint();
         if (nearSwamp(area)) {
             micro.draw(pen, area, true, false);
+        }
+    }
+
+    /**
+     * Тени и рогоз с сухими корнями, после низкой травы.
+     * @param pen мировое перо клеточной сетки
+     * @param area рабочая область
+     */
+    public void drawTufts(Graphics2D pen, WorldBounds area) {
+        SwampNeighborhood.checkpoint();
+        if (nearSwamp(area)) {
+            tufts.draw(pen, area);
         }
     }
 
@@ -130,7 +152,7 @@ public final class SwampLandscape {
         long painting = new ContourStripPlan(contour(plan)).scratchBytes();
         long material = SwampField.bytes(plan) + Math.max(computation, painting);
         // Поле и большой контур материала освобождаются до мелких деталей.
-        return Math.max(material, SwampMicroTile.scratchBytes());
+        return Math.max(material, Math.max(SwampMicroTile.scratchBytes(), SwampTuftTile.scratchBytes()));
     }
 
     /** {@return полезная нагрузка новой общей таблицы, без уже существующего индекса воды} */
