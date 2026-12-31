@@ -37,7 +37,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Проверки через реальные области щелчка минимального игрового экрана. */
-final class OrdersPageTest {
+final class OrdersPageTest extends MapPageTestSupport {
     private static final Cell HOME = new Cell(3, 3);
     private static final Cell ENEMY = new Cell(15, 10);
     private static final Cell FIELD = new Cell(6, 3);
@@ -69,6 +69,7 @@ final class OrdersPageTest {
         panel = new GamePanel();
         panel.setSize(1152, 600);
         var page = new MapPage(1, MapLoader.state(start), sent::add, () -> { }, panel::refresh, () -> { });
+        attachBackground(page, panel);
         panel.showPage(page);
         return page;
     }

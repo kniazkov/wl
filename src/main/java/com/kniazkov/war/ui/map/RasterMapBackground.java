@@ -1,23 +1,22 @@
 package com.kniazkov.war.ui.map;
 
 import com.kniazkov.war.core.map.WorldMap;
-import com.kniazkov.war.ui.desk.Sheet;
 import com.kniazkov.war.ui.map.vector.RasterSource;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.util.List;
 import java.util.Objects;
 
-/** Два независимых пути фона одной неизменяемой карты; игровые слои остаются в Landscape. */
-final class ComparisonBackground implements MapBackground {
+/** Новый фон партии; классический художник остаётся только временной подложкой. */
+final class RasterMapBackground implements MapBackground {
     private final ClassicBackground classic;
     private final RasterSource source;
     private RasterDisplay display;
     private Runnable repaint = () -> { };
     private boolean ownDisplay;
-    private boolean vector;
+    private boolean closed;
 
-    ComparisonBackground(WorldMap map, List<RoadSegment> roads) {
+    RasterMapBackground(WorldMap map, List<RoadSegment> roads) {
         classic = new ClassicBackground(map, roads);
         source = new RasterSource(map.size(), variant -> ClassicScene.prepare(classic));
     }
@@ -28,45 +27,35 @@ final class ComparisonBackground implements MapBackground {
 
     void use(RasterDisplay attached) {
         Objects.requireNonNull(attached, "display");
+        if (closed) {
+            throw new IllegalStateException("Фон закрытой партии");
+        }
         if (display != attached) {
             detach();
             display = attached;
             ownDisplay = false;
-            if (vector) {
-                display.show(source, classic);
-            }
-        }
-    }
-
-    void button(Sheet sheet, int x) {
-        sheet.button(new Rectangle(x, 366, Camera.MINI, 24),
-                sheet.text(vector ? "background.vector" : "background.classic"), Sheet.Style.of(vector), this::toggle);
-    }
-
-    void toggle() {
-        vector = !vector;
-        if (vector) {
-            if (display == null) {
-                display = new RasterDisplay(() -> repaint.run());
-                ownDisplay = true;
-            }
             display.show(source, classic);
-        } else {
-            display.hide(source);
         }
     }
 
     @Override
     public void draw(Graphics2D pen, Rectangle visible) {
-        if (vector) {
-            display.draw(pen, visible);
-        } else {
-            classic.draw(pen, visible);
+        if (closed) {
+            // Запоздалый repaint закрытой страницы не запускает новые работы.
+            return;
         }
+        if (display == null) {
+            // Для самостоятельной страницы исполнитель создаётся только при показе.
+            // Обычное окно заранее передаёт один общий RasterDisplay.
+            display = new RasterDisplay(() -> repaint.run());
+            ownDisplay = true;
+            display.show(source, classic);
+        }
+        display.draw(pen, visible);
     }
 
     void close() {
-        vector = false;
+        closed = true;
         detach();
         repaint = () -> { };
     }

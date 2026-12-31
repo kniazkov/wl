@@ -16,12 +16,14 @@ import com.kniazkov.war.engine.turn.GameState;
 import com.kniazkov.war.session.position.SessionPosition;
 import com.kniazkov.war.ui.desk.GamePanel;
 import com.kniazkov.war.ui.desk.Preferences;
+import java.awt.Cursor;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static com.kniazkov.war.ui.map.SwingRasterFixture.edt;
 
@@ -32,16 +34,31 @@ final class ComparisonGameFixture {
     static final int WIDTH = 1152;
     static final int HEIGHT = 600;
     private final GamePanel panel;
-    private final RasterDisplay raster;
+    private RasterDisplay raster;
     private final MapPage page;
     private final List<CommandRequest> sent = new ArrayList<>();
 
     ComparisonGameFixture(SessionPosition initial, String language) {
+        this(initial, language, false);
+    }
+
+    static ComparisonGameFixture legacy(SessionPosition initial, String language) {
+        return new ComparisonGameFixture(initial, language, true);
+    }
+
+    private ComparisonGameFixture(SessionPosition initial, String language, boolean legacy) {
         panel = new GamePanel();
         panel.configure(new Preferences(language, false, 100));
         panel.setSize(WIDTH, HEIGHT);
         raster = new RasterDisplay(panel::repaint);
-        page = new MapPage(1, state(initial), sent::add, () -> { }, panel::refresh, () -> { });
+        var position = state(initial);
+        if (legacy) {
+            var map = position.player().inspection().map();
+            page = new MapPage(1, position, sent::add, new MapPage.Actions(() -> { }, panel::refresh, () -> { }),
+                    new ClassicBackground(map, RoadSegment.on(map)));
+        } else {
+            page = new MapPage(1, position, sent::add, () -> { }, panel::refresh, () -> { });
+        }
         page.useRaster(raster);
         panel.showPage(page);
         paint();
@@ -111,7 +128,24 @@ final class ComparisonGameFixture {
         mouse(MouseEvent.MOUSE_MOVED, 800, 490, MouseEvent.NOBUTTON);
     }
 
-    void toggle() {
+    void reconnect() throws Exception {
+        var retired = new AtomicReference<RasterDisplay>();
+        edt(() -> {
+            var previous = raster;
+            raster = new RasterDisplay(panel::repaint);
+            page.useRaster(raster);
+            previous.close();
+            retired.set(previous);
+            paint();
+            return null;
+        });
+        RasterAssertions.terminated(retired.get());
+    }
+
+    void absentButton() {
+        // Прежняя зона не должна менять фон, даже при клике и перемещении мыши.
+        mouse(MouseEvent.MOUSE_MOVED, 1008, 378, MouseEvent.NOBUTTON);
+        org.junit.jupiter.api.Assertions.assertEquals(Cursor.DEFAULT_CURSOR, panel.getCursor().getType());
         click(1008, 378);
     }
 

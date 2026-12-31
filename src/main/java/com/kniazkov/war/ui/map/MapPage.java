@@ -19,7 +19,7 @@ public final class MapPage implements Page, CommandControls {
     private final Runnable menu;
     private final Runnable finish;
     private final Landscape world;
-    private final ComparisonBackground background;
+    private final RasterMapBackground background;
     private final Overview mini;
     private final Routes routes;
     private final Camera camera;
@@ -42,23 +42,32 @@ public final class MapPage implements Page, CommandControls {
      */
     public MapPage(long number, MapState initial, Consumer<CommandRequest> send, Runnable menu,
                    Runnable refresh, Runnable finish) {
-        this.menu = menu;
-        this.finish = finish;
+        this(number, initial, send, new Actions(menu, refresh, finish), null);
+    }
+
+    // Внутренний контрольный художник для сравнения игровых слоёв; публичный
+    // конструктор и реальная партия всегда используют новый растровый фон.
+    MapPage(long number, MapState initial, Consumer<CommandRequest> send, Actions actions, MapBackground control) {
+        menu = actions.menu();
+        finish = actions.finish();
         state = initial;
         var view = initial.player().inspection();
         int size = view.map().size();
         var home = view.startingCastle().orElse(new Cell(size / 2, size / 2));
         camera = new Camera(size, home);
-        playback = new Playback(camera, refresh, initial.player().key().spectator());
+        playback = new Playback(camera, actions.refresh(), initial.player().key().spectator());
         squad = new Squad(home);
         var roads = RoadSegment.on(view.map());
-        background = new ComparisonBackground(view.map(), roads);
-        world = new Landscape(view, background);
+        background = new RasterMapBackground(view.map(), roads);
+        world = new Landscape(view, control == null ? background : control);
         mini = new Overview(view, roads);
         routes = new Routes(view.map());
-        orders = new Orders(camera, squad, send, refresh);
+        orders = new Orders(camera, squad, send, actions.refresh());
         buttons = new SidePanel(number, squad, orders, menu, this::home, finish);
         orders.update(initial);
+    }
+
+    record Actions(Runnable menu, Runnable refresh, Runnable finish) {
     }
 
     /**
@@ -151,7 +160,6 @@ public final class MapPage implements Page, CommandControls {
         details.bar(sheet, new Rectangle(0, height, width, 96), playback, squad, orders);
         buttons.finances(sheet, width, state);
         mini.sidebar(sheet, camera, width + 16, state.player().key().spectator());
-        background.button(sheet, width + 16);
         buttons.draw(sheet, state, playback);
         details.overlay(sheet, temporary, new Rectangle(0, top ? 50 : height - 124, width, 96), orders.modal());
         playback.overlay(sheet);

@@ -16,6 +16,8 @@ import com.kniazkov.war.ui.desk.GamePanel;
 import com.kniazkov.war.ui.desk.Preferences;
 import com.kniazkov.war.ui.desk.Words;
 import com.kniazkov.war.ui.map.MapPage;
+import com.kniazkov.war.ui.map.RasterAssertions;
+import com.kniazkov.war.ui.map.RasterDisplay;
 import java.awt.EventQueue;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
@@ -24,6 +26,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -63,23 +66,33 @@ final class FirstGameTest {
                 assertEquals(Side.BLUE, queue.current().game().snapshot().human().orElseThrow());
                 assertAssessment(queue.current());
             }
-            EventQueue.invokeAndWait(() -> {
-                var panel = new GamePanel();
-                panel.setSize(1152, 600);
-                panel.showPage(page);
-                var g = new BufferedImage(1152, 600, BufferedImage.TYPE_INT_RGB).createGraphics();
-                try {
-                    panel.paint(g);
-                } finally {
-                    g.dispose();
-                }
-            });
+            paintOnce(page);
             try (var loader = new MapLoader()) {
                 loader.open(games, number, SaveFailure::exit);
             }
             assertArrayEquals(position, Files.readAllBytes(root.resolve("games/1.wl")));
             assertArrayEquals(geography, Files.readAllBytes(root.resolve("games/1.map")));
         }
+    }
+
+    private static void paintOnce(MapPage page) throws Exception {
+        var raster = new AtomicReference<RasterDisplay>();
+        EventQueue.invokeAndWait(() -> {
+            var panel = new GamePanel();
+            panel.setSize(1152, 600);
+            raster.set(new RasterDisplay(panel::repaint));
+            page.useRaster(raster.get());
+            panel.showPage(page);
+            var g = new BufferedImage(1152, 600, BufferedImage.TYPE_INT_RGB).createGraphics();
+            try {
+                panel.paint(g);
+            } finally {
+                g.dispose();
+                page.closeGraphics();
+                raster.get().close();
+            }
+        });
+        RasterAssertions.terminated(raster.get());
     }
 
     private static void assertAssessment(SessionPosition current) {

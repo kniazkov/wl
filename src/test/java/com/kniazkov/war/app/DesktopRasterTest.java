@@ -12,6 +12,10 @@ import com.kniazkov.war.engine.state.castle.CastleState;
 import com.kniazkov.war.engine.turn.GameState;
 import com.kniazkov.war.ui.desk.GamePanel;
 import com.kniazkov.war.ui.desk.Ink;
+import com.kniazkov.war.ui.map.RasterAssertions;
+import com.kniazkov.war.ui.map.RasterDisplay;
+import java.awt.Color;
+import java.awt.Cursor;
 import java.awt.EventQueue;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
@@ -20,14 +24,15 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Predicate;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 /** Реальные Desktop, MapLoader, Match и GamePanel на открытии и новом открытии сохранения. */
 @Timeout(30)
@@ -35,33 +40,39 @@ final class DesktopRasterTest {
     @TempDir
     Path root;
 
+    private RasterDisplay raster;
+
     @Test
-    void openingAndReopeningDefaultToClassicAndCloseDuringRasterWithoutSaving() throws Exception {
+    void openingAndReopeningAlwaysUseNewAndCloseDuringRasterWithoutSaving() throws Exception {
         try (var profile = GameProfile.open(root, StrengthAssessment.NONE)) {
             long number = profile.games().create(game());
             var display = new ProgressTestDisplay();
             var desktop = new Desktop(display, profile);
             var panel = display.panel();
+            raster = ownedRaster(desktop);
             try {
                 EventQueue.invokeAndWait(() -> {
                     panel.setSize(1152, 600);
                     desktop.open(number);
                 });
-                awaitClassic(panel);
+                var first = await(panel, image -> RasterAssertions.settled(raster), () -> { });
                 var map = Files.readAllBytes(root.resolve("games/1.map"));
                 var position = Files.readAllBytes(root.resolve("games/1.wl"));
                 EventQueue.invokeAndWait(() -> {
-                    toggle(panel);
-                    assertEquals(Ink.GOLD.getRGB(), color(panel));
+                    absentButton(panel, first);
                     desktop.open(number);
                 });
-                awaitClassic(panel);
+                // Закрываем именно холодный новый фон, не запуская его кнопкой.
+                await(panel, image -> RasterAssertions.cold(raster), () -> desktop.open(number));
+                var reopened = await(panel, image -> RasterAssertions.settled(raster), () -> { });
+                assertArrayEquals(pixels(first), pixels(reopened));
                 EventQueue.invokeAndWait(() -> {
-                    toggle(panel);
-                    assertEquals(Ink.GOLD.getRGB(), color(panel));
-                    desktop.close();
+                    absentButton(panel, reopened);
+                    desktop.open(number);
                 });
+                await(panel, image -> RasterAssertions.cold(raster), desktop::close);
                 display.disposed.get(10, TimeUnit.SECONDS);
+                RasterAssertions.terminated(raster);
                 assertArrayEquals(map, Files.readAllBytes(root.resolve("games/1.map")));
                 assertArrayEquals(position, Files.readAllBytes(root.resolve("games/1.wl")));
             } finally {
@@ -71,20 +82,36 @@ final class DesktopRasterTest {
         }
     }
 
-    private static void awaitClassic(GamePanel panel) throws Exception {
-        var value = new AtomicInteger();
+    private static RasterDisplay ownedRaster(Desktop desktop) throws ReflectiveOperationException {
+        // Только контроль внутреннего исполнителя настоящего Desktop, не его подмена.
+        var field = Desktop.class.getDeclaredField("raster");
+        field.setAccessible(true);
+        return (RasterDisplay) field.get(desktop);
+    }
+
+    private static BufferedImage await(GamePanel panel, Predicate<BufferedImage> ready, Runnable action)
+            throws Exception {
+        var result = new AtomicReference<BufferedImage>();
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(15);
         do {
-            EventQueue.invokeAndWait(() -> value.set(color(panel)));
-            if (value.get() == Ink.PANEL.getRGB()) {
-                return;
+            EventQueue.invokeAndWait(() -> {
+                var image = paint(panel);
+                // Белая рамка миникарты отличает настоящую карту от экрана загрузки.
+                if (image.getRGB(880, 16) == Color.WHITE.getRGB() && ready.test(image)) {
+                    result.set(image);
+                    action.run();
+                }
+            });
+            if (result.get() != null) {
+                return result.get();
             }
             TimeUnit.MILLISECONDS.sleep(5);
         } while (System.nanoTime() < deadline);
-        assertTrue(value.get() == Ink.PANEL.getRGB(), "Игровой переключатель не появился");
+        assertNotNull(result.get(), "Карта не достигла ожидаемой фазы нового фона");
+        return result.get();
     }
 
-    private static int color(GamePanel panel) {
+    private static BufferedImage paint(GamePanel panel) {
         var image = new BufferedImage(1152, 600, BufferedImage.TYPE_INT_RGB);
         var g = image.createGraphics();
         try {
@@ -92,17 +119,25 @@ final class DesktopRasterTest {
         } finally {
             g.dispose();
         }
-        return image.getRGB(890, 374);
+        return image;
     }
 
-    private static void toggle(GamePanel panel) {
-        color(panel);
+    private static int[] pixels(BufferedImage image) {
+        return image.getRGB(0, 0, 1152, 600, null, 0, 1152);
+    }
+
+    private static void absentButton(GamePanel panel, BufferedImage expected) {
+        assertEquals(Ink.NIGHT.getRGB(), expected.getRGB(890, 374));
+        panel.dispatchEvent(new MouseEvent(panel, MouseEvent.MOUSE_MOVED, 0, 0, 1008, 378, 0,
+                false, MouseEvent.NOBUTTON));
+        assertEquals(Cursor.DEFAULT_CURSOR, panel.getCursor().getType());
         panel.dispatchEvent(new MouseEvent(panel, MouseEvent.MOUSE_PRESSED, 0, 0, 1008, 378, 1,
                 false, MouseEvent.BUTTON1));
         panel.dispatchEvent(new MouseEvent(panel, MouseEvent.MOUSE_RELEASED, 0, 0, 1008, 378, 1,
                 false, MouseEvent.BUTTON1));
         panel.dispatchEvent(new MouseEvent(panel, MouseEvent.MOUSE_MOVED, 0, 0, 800, 490, 0,
                 false, MouseEvent.NOBUTTON));
+        assertArrayEquals(pixels(expected), pixels(paint(panel)));
     }
 
     private static GameState game() {

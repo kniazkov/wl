@@ -22,7 +22,7 @@ public final class RasterDisplay implements AutoCloseable {
     }
 
     void show(RasterSource next, MapBackground classic) {
-        background.show(next, "comparison", classic);
+        background.show(next, "vector", classic);
         source = next;
     }
 
