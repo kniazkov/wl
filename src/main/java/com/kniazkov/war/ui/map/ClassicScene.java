@@ -1,5 +1,6 @@
 package com.kniazkov.war.ui.map;
 
+import com.kniazkov.war.core.map.Terrain;
 import com.kniazkov.war.ui.map.vector.PreparedRaster;
 import com.kniazkov.war.ui.map.vector.FigureLayer;
 import com.kniazkov.war.ui.map.vector.GroundRoots;
@@ -22,6 +23,7 @@ import com.kniazkov.war.ui.map.vector.hill.HillContours;
 import com.kniazkov.war.ui.map.vector.mountain.MountainRenderer;
 import com.kniazkov.war.ui.map.vector.mountain.MountainTerrain;
 import com.kniazkov.war.ui.map.vector.river.RiverLandscape;
+import com.kniazkov.war.ui.map.vector.swamp.SwampLandscape;
 import com.kniazkov.war.ui.map.vector.RasterScale;
 import com.kniazkov.war.ui.map.vector.forest.ForestFootprint;
 import java.awt.geom.Rectangle2D;
@@ -36,6 +38,7 @@ final class ClassicScene implements ScenePainter {
     private final HillProjector hills;
     private final MountainRenderer mountains;
     private final RiverLandscape water;
+    private final SwampLandscape swamp;
 
     private ClassicScene(ClassicBackground classic, VectorScene scene) {
         this.classic = classic;
@@ -45,6 +48,7 @@ final class ClassicScene implements ScenePainter {
         var peaks = new MountainTerrain(classic.geometry(), classic.roads());
         mountains = peaks.peakCount() == 0 ? null : new MountainRenderer(peaks);
         water = new RiverLandscape(classic.geometry());
+        swamp = classic.geometry().hasTerrain(Terrain.SWAMP) ? new SwampLandscape(classic.geometry(), water) : null;
     }
 
     static PreparedRaster prepare(ClassicBackground classic) {
@@ -79,9 +83,15 @@ final class ClassicScene implements ScenePainter {
         MeadowGround.draw(pen, geometry, area, figures);
         var rooted = plants(pen, geometry, area, figures, wet);
         drawHills(pen, area);
+        if (swamp != null) {
+            // Материал и мелкие фигуры принадлежат сухому грунту до водной поверхности.
+            swamp.drawMaterial(pen, area);
+            swamp.drawMicro(pen, area);
+        }
         if (wet) {
             drawWater(pen, geometry, area);
         } else {
+            drawTufts(pen, area);
             draw(classic, pen, area, geometry.size());
         }
         return rooted;
@@ -136,6 +146,9 @@ final class ClassicScene implements ScenePainter {
         // Единая поверхность не требует выреза устья/клетки старой реки.
         // Старый настил и дорожные штрихи идут после воды, до foreground.
         water.draw(pen, area);
+        // Сухие корни рогоза могут дать выступ над водой; переправа и дороги
+        // остаются выше растений, а горные грани и кроны — выше всего грунта.
+        drawTufts(pen, area);
         var after = (Graphics2D) pen.create();
         try {
             after.scale(1.0 / Camera.TILE, 1.0 / Camera.TILE);
@@ -143,6 +156,12 @@ final class ClassicScene implements ScenePainter {
             classic.roadFeatures(after, visible);
         } finally {
             after.dispose();
+        }
+    }
+
+    private void drawTufts(Graphics2D pen, WorldBounds area) {
+        if (swamp != null) {
+            swamp.drawTufts(pen, area);
         }
     }
 
@@ -175,7 +194,12 @@ final class ClassicScene implements ScenePainter {
         // Наличие полного выступа проверяем по тому же индексу, не по клетке.
         long forest = scene.contains(area, FigureLayer.FOREST) ? ForestPainter.scratchBytes(padded) : 0;
         long coast = water.nearWater(area) ? water.scratchBytes(padded, area) : 0;
-        return Math.max(Math.max(relief, forest), coast);
+        long marsh = swamp == null ? 0 : swamp.scratchBytes(area);
+        return Math.max(Math.max(relief, forest), Math.max(coast, marsh));
+    }
+
+    long waterAndSwampBytes() {
+        return water.bytes() + (swamp == null ? 0 : swamp.bytes());
     }
 
     private long hillBytes(WorldBounds area) {

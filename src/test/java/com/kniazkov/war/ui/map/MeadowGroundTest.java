@@ -12,6 +12,8 @@ import com.kniazkov.war.ui.map.vector.RasterKey;
 import com.kniazkov.war.ui.map.vector.RasterScale;
 import com.kniazkov.war.ui.map.vector.meadow.MeadowGround;
 import java.awt.Color;
+import java.awt.Rectangle;
+import java.awt.image.BufferedImage;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -89,11 +91,7 @@ class MeadowGroundTest {
         var rasterizer = new BlockRasterizer(prepared.scene(), prepared.painter(), prepared.padding());
         var image = rasterizer.rasterize(0, 0, new RasterScale(1, 1)).image();
         var direct = new Tiles();
-        for (var cell : List.of(new Cell(15, 10))) {
-            var tile = direct.tile(map.terrain(cell), cell.x(), cell.y());
-            assertArrayEquals(tile.getRGB(0, 0, 36, 36, null, 0, 36),
-                    image.getRGB(cell.x() * 36, cell.y() * 36, 36, 36, null, 0, 36));
-        }
+        verifySwamp(classic, direct, image, new Cell(15, 10));
         assertEquals(new Color(0xFFDA92).getRGB(), image.getRGB(8 * 36 + 18, 8 * 36 + 18));
         assertTrue(prepared.scene().figures().stream().noneMatch(figure ->
                 figure.layer() == FigureLayer.MEADOW && map.terrain(figure.owner()) != Terrain.PLAIN));
@@ -111,6 +109,24 @@ class MeadowGroundTest {
         var tile = direct.tile(Terrain.HILLS, hill.x(), hill.y());
         assertFalse(java.util.Arrays.equals(tile.getRGB(0, 0, 36, 36, null, 0, 36),
                 image.getRGB(hill.x() * 36, hill.y() * 36, 36, 36, null, 0, 36)));
+    }
+
+    private static void verifySwamp(ClassicBackground classic, Tiles direct, BufferedImage image, Cell cell) {
+        var tile = direct.tile(Terrain.SWAMP, cell.x(), cell.y());
+        var old = new BufferedImage(36, 36, BufferedImage.TYPE_INT_RGB);
+        var pen = old.createGraphics();
+        try {
+            pen.translate(-36 * cell.x(), -36 * cell.y());
+            classic.draw(pen, new Rectangle(cell.x(), cell.y(), 1, 1));
+        } finally {
+            pen.dispose();
+        }
+        int[] legacy = tile.getRGB(0, 0, 36, 36, null, 0, 36);
+        assertArrayEquals(legacy, old.getRGB(0, 0, 36, 36, null, 0, 36));
+        int[] modern = image.getRGB(cell.x() * 36, cell.y() * 36, 36, 36, null, 0, 36);
+        assertFalse(java.util.Arrays.equals(legacy, modern));
+        long green = java.util.Arrays.stream(modern).filter(rgb -> (rgb >>> 8 & 255) > (rgb >>> 16 & 255)).count();
+        assertTrue(green > 36 * 36 * .6, "Болото сохраняет зелёную основу луга");
     }
 
     @Test

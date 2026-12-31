@@ -149,6 +149,12 @@ final class ComparisonGameFixture {
         click(1008, 378);
     }
 
+    void rightClick(int x, int y) {
+        paint();
+        mouse(MouseEvent.MOUSE_PRESSED, x, y, MouseEvent.BUTTON3);
+        mouse(MouseEvent.MOUSE_RELEASED, x, y, MouseEvent.BUTTON3);
+    }
+
     void selectAndPan() {
         click(234, 126);
         click(940, 322);
