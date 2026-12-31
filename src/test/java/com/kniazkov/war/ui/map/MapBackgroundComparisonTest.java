@@ -11,13 +11,12 @@ import com.kniazkov.war.session.position.SessionPosition;
 import com.kniazkov.war.session.queue.CommandQueue;
 import com.kniazkov.war.session.queue.SaveFailure;
 import com.kniazkov.war.storage.GameDirectory;
-import com.kniazkov.war.ui.desk.Words;
-import java.awt.Font;
 import java.awt.image.BufferedImage;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -30,7 +29,7 @@ import static com.kniazkov.war.ui.map.SwingRasterFixture.eventually;
 import static com.kniazkov.war.ui.map.SwingRasterFixture.same;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -42,7 +41,7 @@ class MapBackgroundComparisonTest {
     Path root;
 
     @Test
-    void realGamePanelSwitchPreservesSelectionCameraMiniAndCommand() throws Exception {
+    void publicNewGamePanelPreservesSelectionCameraMiniAndCommand() throws Exception {
         var control = play(root.resolve("classic"), false, false);
         var comparison = play(root.resolve("comparison"), true, false);
         assertArrayEquals(control.map(), comparison.map());
@@ -81,8 +80,24 @@ class MapBackgroundComparisonTest {
             }
             try (var reopened = games.open(number, SaveFailure::exit)) {
                 var snapshot = reopened.current().game().snapshot();
+                if (vector) {
+                    verifyReopened(reopened.current(), mountains);
+                }
                 return new Played(files.readMap(number, LIMIT), files.readPosition(number, LIMIT), snapshot);
             }
+        }
+    }
+
+    private static void verifyReopened(SessionPosition position, boolean mountains) throws Exception {
+        var page = edt(() -> new ComparisonGameFixture(position, "ru"));
+        try {
+            awaitBackground(page, mountains);
+            assertTrue(page.raster().usedBytes() > 0);
+            assertEquals(0, page.raster().reservedBytes());
+            var image = edt(page::paint);
+            unchangedAfterOldButton(page, image);
+        } finally {
+            page.close();
         }
     }
 
@@ -90,14 +105,15 @@ class MapBackgroundComparisonTest {
                                 boolean vector, boolean mountains) throws Exception {
         var initial = queue.current();
         var before = files.readPosition(number, LIMIT);
-        var page = edt(() -> new ComparisonGameFixture(initial, vector ? "ru" : "en"));
+        var page = edt(() -> vector ? new ComparisonGameFixture(initial, "ru")
+                : ComparisonGameFixture.legacy(initial, "en"));
         try {
             edt(() -> {
                 page.selectAndPan();
                 return null;
             });
             if (vector) {
-                compareModes(page, mountains);
+                compareModes(page, initial, mountains);
                 assertArrayEquals(before, files.readPosition(number, LIMIT));
             }
             edt(() -> {
@@ -120,37 +136,55 @@ class MapBackgroundComparisonTest {
         }
     }
 
-    private static void compareModes(ComparisonGameFixture page, boolean mountains) throws Exception {
-        var classic = edt(page::paint);
-        assertEquals(0, page.raster().usedBytes());
+    private static void compareModes(ComparisonGameFixture page, SessionPosition initial, boolean mountains)
+            throws Exception {
+        var control = edt(() -> ComparisonGameFixture.legacy(initial, "ru"));
+        try {
+            var classic = edt(() -> {
+                control.selectAndPan();
+                return control.paint();
+            });
+            assertEquals(0, control.raster().usedBytes());
+            awaitBackground(page, mountains);
+            long bytes = page.raster().usedBytes();
+            assertTrue(bytes > 0);
+            assertEquals(0, page.raster().reservedBytes());
+            var vector = edt(page::paint);
+            same(vector, edt(page::paint));
+            assertEquals(bytes, page.raster().usedBytes());
+            assertEquals(0, page.raster().activeCount());
+            // Миникарта, её режим и панель выбранного стека совпадают в обоих путях.
+            cropSame(classic, vector, 880, 16, 256, 346);
+            cropSame(classic, vector, 0, 504, 864, 96);
+            differentMap(classic, vector);
+            same(classic, edt(control::paint));
+            assertEquals(0, control.raster().usedBytes());
+            assertTrue(control.sent().isEmpty());
+            unchangedAfterOldButton(page, vector);
+            page.reconnect();
+            awaitBackground(page, mountains);
+            same(vector, edt(page::paint));
+        } finally {
+            control.close();
+        }
+    }
+
+    static void differentMap(BufferedImage classic, BufferedImage vector) {
+        assertFalse(Arrays.equals(classic.getRGB(0, 0, 864, 504, null, 0, 864),
+                vector.getRGB(0, 0, 864, 504, null, 0, 864)));
+    }
+
+    static void unchangedAfterOldButton(ComparisonGameFixture page, BufferedImage vector)
+            throws Exception {
+        long bytes = page.raster().usedBytes();
         edt(() -> {
-            page.toggle();
+            page.absentButton();
             return null;
         });
-        awaitBackground(page, mountains);
-        long bytes = page.raster().usedBytes();
-        assertTrue(bytes > 0);
-        assertEquals(0, page.raster().reservedBytes());
-        var vector = edt(page::paint);
         same(vector, edt(page::paint));
         assertEquals(bytes, page.raster().usedBytes());
         assertEquals(0, page.raster().activeCount());
-        // Миникарта, её режим и панель выбранного стека совпадают в обоих путях.
-        cropSame(classic, vector, 880, 16, 256, 346);
-        cropSame(classic, vector, 0, 504, 864, 96);
-        assertNotEquals(classic.getRGB(890, 374), vector.getRGB(890, 374));
-        edt(() -> {
-            page.toggle();
-            return null;
-        });
-        same(classic, edt(page::paint));
-        assertEquals(0, page.raster().usedBytes());
         assertTrue(page.sent().isEmpty());
-        edt(() -> {
-            page.toggle();
-            return null;
-        });
-        awaitBackground(page, mountains);
     }
 
     private static void awaitBackground(ComparisonGameFixture page, boolean mountains) throws InterruptedException {
@@ -177,61 +211,8 @@ class MapBackgroundComparisonTest {
         }
     }
 
-    private static void cropSame(BufferedImage a, BufferedImage b, int x, int y, int w, int h) {
+    static void cropSame(BufferedImage a, BufferedImage b, int x, int y, int w, int h) {
         assertArrayEquals(a.getRGB(x, y, w, h, null, 0, w), b.getRGB(x, y, w, h, null, 0, w));
-    }
-
-    @Test
-    void observerCanSwitchAtMinimumScreenAndBothLabelsFit() throws Exception {
-        var initial = new SessionPosition(ComparisonGameFixture.game(Optional.empty()));
-        assertTrue(initial.screen().key().spectator());
-        for (String language : Words.languages()) {
-            var page = edt(() -> new ComparisonGameFixture(initial, language));
-            try {
-                var classic = edt(page::paint);
-                captionsFit(classic, language);
-                edt(() -> {
-                    page.toggle();
-                    return null;
-                });
-                eventually(() -> page.raster().activeCount() == 0);
-                assertTrue(page.raster().usedBytes() > 0);
-                assertNotEquals(classic.getRGB(890, 374), edt(page::paint).getRGB(890, 374));
-                assertTrue(page.sent().isEmpty());
-                edt(() -> {
-                    page.toggle();
-                    page.toggle();
-                    page.toggle();
-                    return null;
-                });
-                eventually(() -> page.raster().activeCount() == 0);
-                assertEquals(0, page.raster().usedBytes());
-                same(classic, edt(page::paint));
-            } finally {
-                page.close();
-            }
-        }
-    }
-
-    private static void captionsFit(BufferedImage image, String language) {
-        var g = image.createGraphics();
-        try {
-            var words = new Words(language);
-            for (String key : List.of("background.classic", "background.vector")) {
-                String label = words.text(key);
-                assertNotEquals(key, label);
-                for (String family : List.of(Font.SANS_SERIF, Font.DIALOG, Font.SERIF,
-                        Font.MONOSPACED, Font.DIALOG_INPUT)) {
-                    var font = g.getFontMetrics(new Font(family, Font.BOLD, 14));
-                    int width = font.stringWidth(label);
-                    // Оставляем запас слева и справа, независимо от подстановки шрифта конкретной ОС.
-                    assertTrue(width <= Camera.MINI - 16,
-                            () -> language + ": " + family + " / " + label + " = " + width);
-                }
-            }
-        } finally {
-            g.dispose();
-        }
     }
 
     private record Played(byte[] map, byte[] position,

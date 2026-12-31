@@ -43,23 +43,26 @@ class MapRouteComparisonTest {
                         .toCompletableFuture().get(10, TimeUnit.SECONDS).changed());
                 var positioned = queue.current();
                 var order = positioned.screen().inspection().ownOrders().getFirst();
+                var control = edt(() -> ComparisonGameFixture.legacy(positioned, "ru"));
                 var page = edt(() -> new ComparisonGameFixture(positioned, "ru"));
                 try {
+                    int x = order.origin().x() * Camera.TILE + 18;
+                    int y = order.origin().y() * Camera.TILE + 18;
                     var classic = edt(() -> {
-                        page.click(order.origin().x() * Camera.TILE + 18, order.origin().y() * Camera.TILE + 18);
-                        return page.paint();
-                    });
-                    edt(() -> {
-                        page.toggle();
-                        return null;
+                        control.click(x, y);
+                        page.click(x, y);
+                        return control.paint();
                     });
                     eventually(() -> page.raster().activeCount() == 0);
                     var route = order.order().route();
                     verifyRoute(classic, edt(page::paint), route.subList(order.order().cursor(), route.size()));
                     assertSame(positioned, queue.current());
                     assertTrue(page.sent().isEmpty());
+                    assertTrue(control.sent().isEmpty());
+                    assertEquals(0, control.raster().usedBytes());
                 } finally {
                     page.close();
+                    control.close();
                 }
             }
         }

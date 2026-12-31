@@ -20,11 +20,14 @@ import com.kniazkov.war.engine.turn.GameState;
 import com.kniazkov.war.session.position.SessionPosition;
 import com.kniazkov.war.ui.desk.GamePanel;
 import com.kniazkov.war.ui.map.MapPage;
+import com.kniazkov.war.ui.map.RasterAssertions;
+import com.kniazkov.war.ui.map.RasterDisplay;
 import java.awt.EventQueue;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -84,25 +87,34 @@ final class BattleFocusTest {
         var game = GameState.start(world, Side.RED, 17).settle(Side.RED).settle(Side.BLUE)
                 .refreshMovement().finishAssessment(Side.BLUE);
         var start = new SessionPosition(game.pickups().afterEvent(Side.RED, world, List.of()));
+        var raster = new AtomicReference<RasterDisplay>();
         EventQueue.invokeAndWait(() -> {
             panel.setSize(1152, 600);
             var page = new MapPage(1, MapLoader.state(start), sent::add, () -> { }, panel::refresh, () -> { });
+            raster.set(new RasterDisplay(panel::repaint));
+            page.useRaster(raster.get());
             panel.showPage(page);
-            click(FROM);
-            click(TO);
-            var result = CommandExecutor.INSTANCE.execute(start.game(), Side.RED, sent.getFirst().command());
-            assertEquals(CommandResult.Applied.INSTANCE, result.result());
-            var next = start.next(result.state(), result.events());
-            page.present(MapLoader.state(next), next.events(), panel::repaint, () -> { });
-            page.skip();
-            if (world.ruins().specs().containsKey(TO)) {
-                var closed = CommandExecutor.INSTANCE.execute(next.game(), Side.RED,
-                        GameCommand.CLOSE_REWARD);
-                assertEquals(CommandResult.Applied.INSTANCE, closed.result());
-                page.present(MapLoader.state(next.next(closed.state())), List.of(), panel::repaint, () -> { });
+            try {
+                click(FROM);
+                click(TO);
+                var result = CommandExecutor.INSTANCE.execute(start.game(), Side.RED, sent.getFirst().command());
+                assertEquals(CommandResult.Applied.INSTANCE, result.result());
+                var next = start.next(result.state(), result.events());
+                page.present(MapLoader.state(next), next.events(), panel::repaint, () -> { });
+                page.skip();
+                if (world.ruins().specs().containsKey(TO)) {
+                    var closed = CommandExecutor.INSTANCE.execute(next.game(), Side.RED,
+                            GameCommand.CLOSE_REWARD);
+                    assertEquals(CommandResult.Applied.INSTANCE, closed.result());
+                    page.present(MapLoader.state(next.next(closed.state())), List.of(), panel::repaint, () -> { });
+                }
+                click(NEXT);
+            } finally {
+                page.closeGraphics();
+                raster.get().close();
             }
-            click(NEXT);
         });
+        RasterAssertions.terminated(raster.get());
     }
 
     private void click(Cell cell) {

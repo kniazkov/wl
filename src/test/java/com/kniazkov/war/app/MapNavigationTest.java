@@ -31,7 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Жесты на игровой панели с перерисовкой между событиями и настоящим выделенным отрядом. */
-final class MapNavigationTest {
+final class MapNavigationTest extends MapPageTestSupport {
     private static final Cell HOME = new Cell(3, 3);
     private static final Cell FIELD = new Cell(6, 3);
     private static final Cell ENEMY = new Cell(15, 10);
@@ -62,6 +62,7 @@ final class MapNavigationTest {
         panel.setSize(1152 * scale, 600 * scale);
         screen = new BufferedImage(panel.getWidth(), panel.getHeight(), BufferedImage.TYPE_INT_RGB);
         page = new MapPage(1, MapLoader.state(start), sent::add, () -> { }, panel::refresh, () -> { });
+        attachBackground(page, panel);
         panel.showPage(page);
         paint();
     }
@@ -147,8 +148,10 @@ final class MapNavigationTest {
 
     @Test
     void allCastleCornersOpenIdenticalSelectionAndMinimapStillUsesWorldCoordinates() throws Exception {
+        EventQueue.invokeAndWait(() -> open(1));
+        readyBackground();
         EventQueue.invokeAndWait(() -> {
-            open(1);
+            paint();
             int[] expected = null;
             for (var cell : List.of(HOME, new Cell(4, 3), new Cell(3, 4), new Cell(4, 4))) {
                 click(cell.x() * 36 + 18, cell.y() * 36 + 18);

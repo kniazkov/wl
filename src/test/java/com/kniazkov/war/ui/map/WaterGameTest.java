@@ -19,6 +19,7 @@ import com.kniazkov.war.engine.turn.GameState;
 import com.kniazkov.war.engine.turn.RoundProgress;
 import com.kniazkov.war.rules.movement.MovementProfile;
 import com.kniazkov.war.session.archive.SavedGames;
+import com.kniazkov.war.session.position.SessionPosition;
 import com.kniazkov.war.session.queue.SaveFailure;
 import com.kniazkov.war.session.queue.CommandQueue;
 import com.kniazkov.war.storage.GameDirectory;
@@ -51,7 +52,6 @@ final class WaterGameTest {
     private static final int LIMIT = 16 * 1024 * 1024;
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-29T12:00:00Z"), ZoneOffset.UTC);
     private static final UnitCatalog TYPES = UnitCatalog.V1;
-
     @TempDir
     Path root;
 
@@ -160,10 +160,11 @@ final class WaterGameTest {
             try (var queue = games.open(number, SaveFailure::exit)) {
                 var initial = queue.current();
                 var before = files.readPosition(number, LIMIT);
-                var page = edt(() -> new ComparisonGameFixture(initial, "ru"));
+                var page = edt(() -> vector ? new ComparisonGameFixture(initial, "ru")
+                        : ComparisonGameFixture.legacy(initial, "ru"));
                 try {
                     if (vector) {
-                        compare(page, visual);
+                        compare(page, initial, visual);
                         assertArrayEquals(before, files.readPosition(number, LIMIT));
                     }
                     events = sail(queue, page, target);
@@ -202,35 +203,36 @@ final class WaterGameTest {
         return events;
     }
 
-    private static void compare(ComparisonGameFixture page, Cell visual) throws Exception {
-        var classic = edt(page::paint);
-        edt(() -> {
-            page.toggle();
-            return null;
-        });
+    private static void compare(ComparisonGameFixture page, SessionPosition initial, Cell visual) throws Exception {
+        var control = edt(() -> ComparisonGameFixture.legacy(initial, "ru"));
+        try {
+            var classic = edt(control::paint);
+            awaitBackground(page);
+            assertTrue(page.raster().usedBytes() > 0);
+            assertEquals(0, page.raster().reservedBytes());
+            var vector = edt(page::paint);
+            compareMinimap(classic, vector);
+            int x = visual.x() * 36 + 18;
+            int y = visual.y() * 36 + 18;
+            assertNotEquals(classic.getRGB(x, y), vector.getRGB(x, y));
+            SwingRasterFixture.same(vector, edt(page::paint));
+            SwingRasterFixture.same(classic, edt(control::paint));
+            assertEquals(0, control.raster().usedBytes());
+            page.reconnect();
+            awaitBackground(page);
+            SwingRasterFixture.same(vector, edt(page::paint));
+        } finally {
+            control.close();
+        }
+    }
+
+    private static void awaitBackground(ComparisonGameFixture page) throws InterruptedException {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(180);
         while (page.raster().activeCount() != 0 && System.nanoTime() < deadline) {
             assertTrue(page.raster().usedBytes() <= RasterCache.DEFAULT_BUDGET);
             TimeUnit.MILLISECONDS.sleep(10);
         }
         assertEquals(0, page.raster().activeCount());
-        assertTrue(page.raster().usedBytes() > 0);
-        assertEquals(0, page.raster().reservedBytes());
-        var vector = edt(page::paint);
-        compareMinimap(classic, vector);
-        int x = visual.x() * 36 + 18;
-        int y = visual.y() * 36 + 18;
-        assertNotEquals(classic.getRGB(x, y), vector.getRGB(x, y));
-        SwingRasterFixture.same(vector, edt(page::paint));
-        edt(() -> {
-            page.toggle();
-            return null;
-        });
-        SwingRasterFixture.same(classic, edt(page::paint));
-        edt(() -> {
-            page.toggle();
-            return null;
-        });
     }
 
     private static void compareMinimap(BufferedImage classic, BufferedImage vector) {
